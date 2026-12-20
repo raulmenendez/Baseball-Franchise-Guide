@@ -36,8 +36,10 @@ const seen = new Set();
 for (const day of data.dates ?? []) {
   for (const g of day.games ?? []) {
     const state = g.status?.detailedState ?? '';
-    // A postponed game shows up again on its make-up date; keep only that one.
-    if (/postponed|cancelled|suspended/i.test(state) && g.status?.abstractGameState !== 'Final') continue;
+    // A postponed game shows up again on its make-up date; keep only that one. Cancelled games
+    // (never made up) come back as "Final" without a score: drop them too.
+    const hasScore = g.teams.away.score != null && g.teams.home.score != null;
+    if (/postponed|cancelled|canceled|suspended/i.test(state) && !hasScore) continue;
     if (seen.has(g.gamePk)) continue;
     seen.add(g.gamePk);
     const date = g.officialDate ?? day.date;
