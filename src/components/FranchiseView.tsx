@@ -8,13 +8,15 @@ import PhotoImport from './PhotoImport';
 import Market from './Market';
 import { rivalTeams, teamColors } from '../league';
 import Disclaimer from './Disclaimer';
+import Agenda from './Agenda';
 
-type Tab = 'summary' | 'roster' | 'market' | 'photo' | 'data';
+type Tab = 'agenda' | 'summary' | 'roster' | 'market' | 'photo' | 'data';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; onDelete: () => void }
 
 export default function FranchiseView({ franchise, onChange, onBack, onDelete }: Props) {
-  const [tab, setTab] = useState<Tab>('summary');
+  const [tab, setTab] = useState<Tab>('agenda');
+  const go = (t: Tab) => { setTab(t); window.scrollTo(0, 0); };
   const [editing, setEditing] = useState<Player | 'new' | null>(null);
   const [newTeam, setNewTeam] = useState<string | undefined>(undefined);
 
@@ -33,22 +35,24 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
       <header className="topbar">
         <button className="ghost" onClick={onBack} aria-label="Volver">‹</button>
         <h1>{franchise.team} <small>{franchise.season}</small></h1>
+        <button className={`ghost settings ${tab === 'data' ? 'on' : ''}`} onClick={() => go('data')} aria-label="Datos y ajustes">⚙︎</button>
       </header>
-      <nav className="tabs">
-        <button className={tab === 'summary' ? 'active' : ''} onClick={() => setTab('summary')}>Equipo</button>
-        <button className={tab === 'roster' ? 'active' : ''} onClick={() => setTab('roster')}>Plantilla</button>
-        <button className={tab === 'market' ? 'active' : ''} onClick={() => setTab('market')}>Mercado</button>
-        <button className={tab === 'photo' ? 'active' : ''} onClick={() => setTab('photo')}>Foto</button>
-        <button className={tab === 'data' ? 'active' : ''} onClick={() => setTab('data')}>Datos</button>
-      </nav>
-      <main className="content">
+      <main className="content withnav">
+        {tab === 'agenda' && <Agenda franchise={franchise} onChange={onChange} goTo={go} />}
         {tab === 'summary' && <Summary franchise={franchise} onSelect={setEditing} />}
         {tab === 'roster' && <Roster players={franchise.players.filter(isMine)} onSelect={setEditing} onAdd={() => { setNewTeam(undefined); setEditing('new'); }} />}
         {tab === 'market' && <Market franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={(team) => { setNewTeam(team); setEditing('new'); }} />}
-        {tab === 'photo' && <PhotoImport franchise={franchise} onChange={onChange} onDone={() => setTab('roster')} />}
+        {tab === 'photo' && <PhotoImport franchise={franchise} onChange={onChange} onDone={() => go('roster')} />}
         {tab === 'data' && <ImportExport franchise={franchise} onChange={onChange} onDelete={onDelete} />}
         <Disclaimer />
       </main>
+      <nav className="bottomnav" aria-label="Secciones">
+        <NavBtn icon="📋" label="Equipo" on={tab === 'summary'} onClick={() => go('summary')} />
+        <NavBtn icon="👥" label="Plantilla" on={tab === 'roster'} onClick={() => go('roster')} />
+        <button className={`navcenter ${tab === 'agenda' ? 'on' : ''}`} onClick={() => go('agenda')} aria-label="Agenda"><span>📅</span></button>
+        <NavBtn icon="🔁" label="Mercado" on={tab === 'market'} onClick={() => go('market')} />
+        <NavBtn icon="📷" label="Foto" on={tab === 'photo'} onClick={() => go('photo')} />
+      </nav>
       {editing && (
         <PlayerForm
           player={editing === 'new' ? null : editing}
@@ -60,5 +64,13 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
         />
       )}
     </div>
+  );
+}
+
+function NavBtn({ icon, label, on, onClick }: { icon: string; label: string; on: boolean; onClick: () => void }) {
+  return (
+    <button className={on ? 'on' : ''} onClick={onClick} aria-current={on ? 'page' : undefined}>
+      <span aria-hidden>{icon}</span><small>{label}</small>
+    </button>
   );
 }

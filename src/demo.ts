@@ -29,5 +29,5 @@ export function demoFranchise(): Franchise {
     p('Leo Campos', 'SS', 27, 86, 18, 3, { team: 'Boston Red Sox' }), p('Iker Marín', 'SP', 25, 83, 3, 4, { team: 'Boston Red Sox', potential: 'A' }),
     p('Dani Ferrer', 'C', 28, 82, 9, 2, { team: 'Tampa Bay Rays' }), p('Sergio Roca', 'RP', 29, 80, 5, 2, { team: 'New York Yankees' }),
   ];
-  return { id: newId(), name: 'Partida de ejemplo', team: 'Toronto Blue Jays', teams: defaultTeams(), myTeamId: 'tor', season: 2026, budget: 150, strategy: 'balanced', players, createdAt: now, updatedAt: now };
+  return { id: newId(), name: 'Partida de ejemplo', team: 'Toronto Blue Jays', teams: defaultTeams(), myTeamId: 'tor', currentDate: '2026-05-12', season: 2026, budget: 150, strategy: 'balanced', players, createdAt: now, updatedAt: now };
 }

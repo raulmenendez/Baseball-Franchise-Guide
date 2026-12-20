@@ -3,14 +3,14 @@ import type { Franchise } from './types';
 import { loadFranchises, saveFranchises, newId } from './storage';
 import FranchiseView from './components/FranchiseView';
 import { demoFranchise } from './demo';
-import { defaultTeams } from './league';
-import TeamSelect from './components/TeamSelect';
+import { byDivision, defaultTeams, myTeam, nickname, type LeagueTeam } from './league';
+import TeamBadge from './components/TeamBadge';
 import Disclaimer from './components/Disclaimer';
+import { OPENING_DAY } from './schedule';
 
 export default function App() {
   const [franchises, setFranchises] = useState<Franchise[]>(loadFranchises);
   const [openId, setOpenId] = useState<string | null>(() => loadFranchises()[0]?.id ?? null);
-  const [creating, setCreating] = useState(false);
 
   useEffect(() => saveFranchises(franchises), [franchises]);
 
@@ -25,67 +25,80 @@ export default function App() {
     setOpenId(null);
   };
 
+  const start = (team: LeagueTeam) => {
+    const now = new Date().toISOString();
+    const teams = defaultTeams();
+    const f: Franchise = {
+      id: newId(), name: team.name, team: team.name, season: 2026, teams, myTeamId: team.id, currentDate: OPENING_DAY,
+      strategy: 'balanced', players: [], createdAt: now, updatedAt: now,
+    };
+    setFranchises((l) => [...l, f]);
+    setOpenId(f.id);
+  };
+
   if (open) return <FranchiseView franchise={open} onChange={update} onBack={() => setOpenId(null)} onDelete={() => remove(open.id)} />;
 
   return (
-    <div className="page">
-      <header className="topbar"><h1>⚾ Baseball Franchise Guide</h1></header>
+    <div className="home">
+      <header className="homehero">
+        <div className="brand">
+          <span className="logo" aria-hidden>⚾</span>
+          <div><p className="kicker">Baseball Franchise Guide</p><p className="brandname">Temporada 2026</p></div>
+        </div>
+        <h1>Lleva tu franquicia al día con el calendario real</h1>
+        <p className="lead">
+          En la primera temporada tu partida juega el calendario real de 2026. La app te dice qué toca cada día, cómo va tu
+          equipo frente a la realidad y te ayuda con fichajes, traspasos y el draft.
+        </p>
+        <div className="chips">
+          <span>📅 Agenda real</span><span>🔁 Traspasos</span><span>✍️ Agentes libres</span><span>📷 Fotos</span>
+        </div>
+      </header>
+
       <main className="content">
-        <h2>Tus franquicias</h2>
-        {franchises.length === 0 && <p className="muted">Todavía no tienes ninguna. Crea la primera para empezar.</p>}
-        <ul className="cards">
-          {franchises.map((f) => (
-            <li key={f.id} className="card clickable" onClick={() => setOpenId(f.id)}>
-              <strong>{f.name}</strong>
-              <span className="muted">{f.team} · Temporada {f.season} · {f.players.filter((p) => !p.team).length} jugadores</span>
-            </li>
-          ))}
-        </ul>
-        {creating ? (
-          <NewFranchiseForm
-            onCancel={() => setCreating(false)}
-            onCreate={(f) => { setFranchises((l) => [...l, f]); setOpenId(f.id); setCreating(false); }}
-          />
-        ) : (
-          <div className="row">
-            <button className="primary" onClick={() => setCreating(true)}>+ Nueva franquicia</button>
-            <button onClick={() => { const d = demoFranchise(); setFranchises((l) => [...l, d]); setOpenId(d.id); }}>Probar con datos de ejemplo</button>
-          </div>
+        {franchises.length > 0 && (
+          <section>
+            <h2 className="eyebrow-dark">Tus partidas</h2>
+            <div className="saves">
+              {franchises.map((f) => {
+                const t = myTeam(f);
+                return (
+                  <button key={f.id} className="save" onClick={() => setOpenId(f.id)} style={{ borderColor: t?.color }}>
+                    <TeamBadge team={t} />
+                    <span><strong>{f.team}</strong><small>Temporada {f.season} · {f.players.filter((p) => !p.team).length} jugadores</small></span>
+                    <span className="go">›</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
         )}
+
+        <section>
+          <h2 className="eyebrow-dark">{franchises.length ? 'Empezar otra partida' : '¿Con qué equipo juegas?'}</h2>
+          <p className="muted">La app toma los colores de tu equipo. Puedes cambiarlo más tarde en Datos.</p>
+          {byDivision(defaultTeams()).map((l) => (
+            <div key={l.league}>
+              <h3 className="leaguetitle">{l.league}</h3>
+              {l.divisions.map((d) => (
+                <div key={d.division}>
+                  <h4 className="divtitle">{d.division}</h4>
+                  <div className="teamgrid">
+                    {d.teams.map((t) => (
+                      <button key={t.id} className="teampick" onClick={() => start(t)}>
+                        <TeamBadge team={t} />
+                        <span><small>{t.city}</small><strong>{nickname(t)}</strong></span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+          <p className="center"><button className="linkish" onClick={() => { const d = demoFranchise(); setFranchises((l) => [...l, d]); setOpenId(d.id); }}>O prueba con una partida de ejemplo</button></p>
+        </section>
         <Disclaimer />
       </main>
     </div>
-  );
-}
-
-function NewFranchiseForm({ onCreate, onCancel }: { onCreate: (f: Franchise) => void; onCancel: () => void }) {
-  const [name, setName] = useState('');
-  const [teams] = useState(defaultTeams);
-  const [team, setTeam] = useState('');
-  const [season, setSeason] = useState(new Date().getFullYear());
-  const [budget, setBudget] = useState('');
-  return (
-    <form
-      className="card form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const now = new Date().toISOString();
-        onCreate({
-          id: newId(), name: name || team, team, season, budget: budget ? Number(budget) : undefined,
-          teams, myTeamId: teams.find((t) => t.name === team)?.id,
-          players: [], createdAt: now, updatedAt: now,
-        });
-      }}
-    >
-      <label>Tu equipo<TeamSelect teams={teams} value={team} onChange={setTeam} placeholder="Elige tu equipo…" /></label>
-      <p className="muted">Puedes cambiar el nombre de cualquier equipo en Datos → Liga.</p>
-      <label>Nombre de la partida<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Opcional" /></label>
-      <label>Temporada<input type="number" value={season} onChange={(e) => setSeason(Number(e.target.value))} /></label>
-      <label>Presupuesto salarial (M$)<input type="number" step="0.1" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="Opcional" /></label>
-      <div className="row">
-        <button type="submit" className="primary" disabled={!team}>Crear</button>
-        <button type="button" onClick={onCancel}>Cancelar</button>
-      </div>
-    </form>
   );
 }
