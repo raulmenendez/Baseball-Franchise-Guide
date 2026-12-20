@@ -1,0 +1,27 @@
+name: Build real schedule
+
+# Downloads the real 2026 schedule with final scores and leaves it as an artifact
+# (schedule-2026). Run by hand; on pull requests that touch the script it runs as a check.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/build-schedule.mjs
+      - .github/workflows/build-schedule.yml
+
+permissions:
+  contents: read
+
+jobs:
+  schedule:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/build-schedule.mjs 2026 out/schedule-2026.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: schedule-2026
+          path: out/schedule-2026.json
