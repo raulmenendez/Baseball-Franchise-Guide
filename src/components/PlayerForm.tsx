@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CONTRACT_STATUSES, LEVELS, POSITIONS, RATING_GROUPS, isPitcher, type Hand, type Player, type Position, type Ratings } from '../types';
+import { CONTRACT_STATUSES, LEVELS, levelLabel, POSITIONS, RATING_GROUPS, isPitcher, type Hand, type Player, type Position, type Ratings } from '../types';
 import { newId } from '../storage';
 
 interface Props { player: Player | null; defaultTeam?: string; onSave: (p: Player) => void; onDelete?: () => void; onClose: () => void }
@@ -46,7 +46,7 @@ export default function PlayerForm({ player, defaultTeam, onSave, onDelete, onCl
           </label>
           <label>Nivel
             <select value={p.level} onChange={(e) => set('level', e.target.value as Player['level'])}>
-              {LEVELS.map((x) => <option key={x}>{x}</option>)}
+              {LEVELS.map((x) => <option key={x} value={x}>{levelLabel(x)}</option>)}
             </select>
           </label>
           <label>OVR<input type="number" min={0} max={99} value={p.overall} onChange={(e) => set('overall', Number(e.target.value))} /></label>

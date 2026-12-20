@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LEVELS, POSITIONS, type Franchise, type Level, type Player, type Position } from '../types';
+import { LEVELS, levelLabel, POSITIONS, type Franchise, type Level, type Player, type Position } from '../types';
 import { DEFAULT_PREP, loadImage, preprocess, recognize, type PrepOptions } from '../ocr';
 import { parseRosterText, type OcrRow } from '../rosterOcr';
 import { closestPlayer, mergeByName } from '../players';
@@ -131,7 +131,7 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
                 {dest === 'other' && <input value={otherTeam} onChange={(e) => setOtherTeam(e.target.value)} placeholder="Nombre del equipo" style={{ width: 'auto' }} />}
                 <label>Nivel{' '}
                   <select value={level} onChange={(e) => setLevel(e.target.value as Level)} style={{ width: 'auto' }}>
-                    {LEVELS.map((l) => <option key={l}>{l}</option>)}
+                    {LEVELS.map((l) => <option key={l} value={l}>{levelLabel(l)}</option>)}
                   </select>
                 </label>
               </div>

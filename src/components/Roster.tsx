@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { LEVELS, POSITIONS, type Player } from '../types';
+import { LEVELS, levelLabel, POSITIONS, type Player } from '../types';
 
 type SortKey = 'overall' | 'age' | 'name' | 'salary' | 'years';
 
@@ -26,7 +26,7 @@ export default function Roster({ players, onSelect, onAdd }: { players: Player[]
         <input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={level} onChange={(e) => setLevel(e.target.value)}>
           <option value="">Todos los niveles</option>
-          {LEVELS.map((l) => <option key={l}>{l}</option>)}
+          {LEVELS.map((l) => <option key={l} value={l}>{levelLabel(l)}</option>)}
         </select>
         <select value={pos} onChange={(e) => setPos(e.target.value)}>
           <option value="">Todas las posiciones</option>

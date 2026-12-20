@@ -1,6 +1,6 @@
 import { isMine, type Player, type Position } from './types';
 
-/** How many MLB roster spots we expect at each position for a healthy depth chart. */
+/** How many first-team roster spots we expect at each position for a healthy depth chart. */
 export const SLOTS: Record<Position, number> = {
   SP: 5, RP: 7, CP: 1, C: 2, '1B': 1, '2B': 1, '3B': 1, SS: 1, LF: 1, CF: 1, RF: 1, DH: 1,
 };
@@ -13,7 +13,7 @@ export const playsPosition = (p: Player, pos: Position) =>
 
 export interface PositionDepth {
   position: Position;
-  players: Player[]; // sorted best first, MLB first then minors
+  players: Player[]; // sorted best first, first team then minors
   starters: Player[];
   starterAvg: number | null;
   flags: string[];
@@ -56,7 +56,7 @@ export function depthChart(all: Player[]): PositionDepth[] {
 
   for (const r of raw) {
     const slots = SLOTS[r.position];
-    if (r.starters.length < slots) { const n = slots - r.starters.length; r.flags.push(n === 1 ? "Falta 1 en MLB" : `Faltan ${n} en MLB`); };
+    if (r.starters.length < slots) { const n = slots - r.starters.length; r.flags.push(n === 1 ? "Falta 1 en el primer equipo" : `Faltan ${n} en el primer equipo`); };
     if (r.starterAvg !== null && r.starterAvg < teamAvg - 5) r.flags.push('Por debajo del nivel del equipo');
     if (r.starters.some((p) => p.age >= 33)) r.flags.push('Titular veterano (33+)');
     if (r.starters.some((p) => p.contract.yearsLeft <= 1 && p.contract.status !== 'Pre-arbitraje'))

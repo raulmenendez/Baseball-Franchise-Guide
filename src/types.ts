@@ -3,13 +3,15 @@ export type Position = (typeof POSITIONS)[number];
 
 export const LEVELS = ['MLB', 'AAA', 'AA', 'A+', 'A', 'Rookie'] as const;
 export type Level = (typeof LEVELS)[number];
+/** Display names: the stored value stays 'MLB' so saved data keeps working. */
+export const levelLabel = (l: Level) => (l === 'MLB' ? 'Primer equipo' : l);
 
 export const CONTRACT_STATUSES = ['Firmado', 'Arbitraje', 'Pre-arbitraje', 'Opción', 'Agente libre'] as const;
 export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
 
 export type Hand = 'R' | 'L' | 'S';
 
-/** Ratings shown in MLB The Show player cards. All optional: fill in what you have. */
+/** Ratings shown on the game's player cards. All optional: fill in what you have. */
 export interface Ratings {
   // Hitting
   contactR?: number;

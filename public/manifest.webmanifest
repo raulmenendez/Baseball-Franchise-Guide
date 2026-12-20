@@ -1,6 +1,6 @@
 {
-  "name": "MLB Franchise Companion",
-  "short_name": "Franchise",
+  "name": "Baseball Franchise Guide",
+  "short_name": "Franchise Guide",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

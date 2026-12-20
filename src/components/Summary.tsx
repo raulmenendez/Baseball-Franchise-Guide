@@ -12,11 +12,11 @@ export default function Summary({ franchise, onSelect }: { franchise: Franchise;
   return (
     <>
       <section className="stats">
-        <Stat label="Jugadores MLB" value={`${s.mlbCount}/26`} />
+        <Stat label="Primer equipo" value={`${s.mlbCount}/26`} />
         <Stat label="Media OVR" value={s.avgOvr.toFixed(1)} />
         <Stat label="Edad media" value={s.avgAge.toFixed(1)} />
         <Stat
-          label="Nómina MLB"
+          label="Nómina"
           value={`${s.payroll.toFixed(1)} M$`}
           sub={franchise.budget ? `de ${franchise.budget} M$` : undefined}
           warn={!!franchise.budget && s.payroll > franchise.budget}

@@ -128,7 +128,7 @@ export function evaluateTrade(f: Franchise, give: Player[], get: Player[]): Trad
   reasons.push(`Nivel del equipo ahora: ${strengthBefore.toFixed(1)} → ${strengthAfter.toFixed(1)} (${dStrength >= 0 ? '+' : ''}${dStrength.toFixed(1)})`);
   reasons.push(`Valor de los jugadores: das ${valueGive.toFixed(0)} y recibes ${valueGet.toFixed(0)} puntos (${dValue >= 0 ? '+' : ''}${dValue.toFixed(0)})`);
   reasons.push(`Nómina: ${sB.payroll.toFixed(1)} → ${sA.payroll.toFixed(1)} M$ (${dPayroll >= 0 ? '+' : ''}${dPayroll.toFixed(1)})${f.budget && sA.payroll > f.budget ? ` · te pasas del presupuesto de ${f.budget} M$` : ''}`);
-  reasons.push(`Edad media MLB: ${sB.avgAge.toFixed(1)} → ${sA.avgAge.toFixed(1)}`);
+  reasons.push(`Edad media: ${sB.avgAge.toFixed(1)} → ${sA.avgAge.toFixed(1)}`);
   const newHoles = dA.filter((d, i) => d.starters.length < dB[i].starters.length && d.starters.length < SLOTS[d.position]);
   if (newHoles.length) reasons.push(`Te deja huecos en ${newHoles.map((d) => d.position).join(', ')}`);
 
