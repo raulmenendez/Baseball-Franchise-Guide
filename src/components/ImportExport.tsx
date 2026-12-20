@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Franchise, Player } from '../types';
 import { parseRosterCsv, CSV_TEMPLATE, type CsvResult } from '../csv';
 import { downloadJson } from '../storage';
+import { mergeByName } from '../players';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onDelete: () => void }
 
@@ -41,7 +42,7 @@ export default function ImportExport({ franchise, onChange, onDelete }: Props) {
         <p className="muted">
           Pega una tabla copiada de una hoja de cálculo o sube un CSV. Columnas mínimas: <b>Nombre</b> y <b>Pos</b>.
           Opcionales: Secundarias, Edad, OVR, Pot, Batea, Lanza, Nivel, Salario, Años, Contrato y ratings (Con R, Pow L, Vis, Velo…).
-          Pronto podrás hacerlo también con una foto de la pantalla.
+          También puedes hacerlo con una foto de la pantalla en la pestaña Foto.
         </p>
         <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={CSV_TEMPLATE} />
         <div className="row">
@@ -90,14 +91,4 @@ export default function ImportExport({ franchise, onChange, onDelete }: Props) {
       {msg && <p className="toast" onClick={() => setMsg('')}>{msg}</p>}
     </>
   );
-}
-
-function mergeByName(current: Player[], incoming: Player[]): Player[] {
-  const key = (p: Player) => p.name.trim().toLowerCase();
-  const map = new Map(current.map((p) => [key(p), p]));
-  for (const p of incoming) {
-    const old = map.get(key(p));
-    map.set(key(p), old ? { ...old, ...p, id: old.id, ratings: { ...old.ratings, ...p.ratings }, notes: p.notes ?? old.notes } : p);
-  }
-  return [...map.values()];
 }

@@ -4,8 +4,9 @@ import Summary from './Summary';
 import Roster from './Roster';
 import ImportExport from './ImportExport';
 import PlayerForm from './PlayerForm';
+import PhotoImport from './PhotoImport';
 
-type Tab = 'summary' | 'roster' | 'data';
+type Tab = 'summary' | 'roster' | 'photo' | 'data';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; onDelete: () => void }
 
@@ -32,11 +33,13 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
       <nav className="tabs">
         <button className={tab === 'summary' ? 'active' : ''} onClick={() => setTab('summary')}>Equipo</button>
         <button className={tab === 'roster' ? 'active' : ''} onClick={() => setTab('roster')}>Plantilla</button>
+        <button className={tab === 'photo' ? 'active' : ''} onClick={() => setTab('photo')}>Foto</button>
         <button className={tab === 'data' ? 'active' : ''} onClick={() => setTab('data')}>Datos</button>
       </nav>
       <main className="content">
         {tab === 'summary' && <Summary franchise={franchise} onSelect={setEditing} />}
         {tab === 'roster' && <Roster players={franchise.players} onSelect={setEditing} onAdd={() => setEditing('new')} />}
+        {tab === 'photo' && <PhotoImport franchise={franchise} onChange={onChange} onDone={() => setTab('roster')} />}
         {tab === 'data' && <ImportExport franchise={franchise} onChange={onChange} onDelete={onDelete} />}
       </main>
       {editing && (
