@@ -1,3 +1,27 @@
 # MLB Franchise Companion
 
-App web (instalable en móvil) para llevar el seguimiento de una franquicia offline de MLB The Show y ayudar a decidir fichajes, traspasos, free agents y draft.
+App web (instalable en el móvil) para llevar el seguimiento de una franquicia offline de MLB The Show (Xbox o PlayStation) y ayudar a decidir fichajes, traspasos, free agents y draft.
+
+## Qué hace ahora (paso 1)
+
+- Varias franquicias, guardadas en el propio dispositivo (localStorage). Sin cuentas ni servidor.
+- Plantilla completa: posición principal y secundarias, nivel (MLB a Rookie), OVR, potencial, edad, mano, contrato y ratings del juego.
+- Vista **Equipo**: resumen (media, edad, nómina frente a presupuesto, contratos que acaban), profundidad por posición y **puntos a reforzar** (huecos, posiciones por debajo del nivel del equipo, titulares veteranos, contratos que acaban, prospectos casi listos).
+- Importación de plantilla desde CSV o tabla pegada (cabeceras en español o inglés) y copia de seguridad en JSON para pasar los datos entre dispositivos.
+
+## Hoja de ruta
+
+1. ~~Base de la app~~
+2. Lectura de fotos de pantalla (plantilla, estadísticas, clasificación, calendario, resultados, ofertas de traspaso)
+3. Asistente de fichajes y traspasos
+4. Draft y seguimiento de temporada
+
+## Desarrollo
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # genera dist/, que se puede publicar en cualquier hosting estático
+```
+
+Para usarla en el móvil: publica `dist/` en un hosting estático (Netlify, Vercel, Cloudflare Pages…), ábrela en el navegador del móvil y elige "Añadir a pantalla de inicio".

@@ -1,0 +1,52 @@
+import { useState } from 'react';
+import type { Franchise, Player } from '../types';
+import Summary from './Summary';
+import Roster from './Roster';
+import ImportExport from './ImportExport';
+import PlayerForm from './PlayerForm';
+
+type Tab = 'summary' | 'roster' | 'data';
+
+interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; onDelete: () => void }
+
+export default function FranchiseView({ franchise, onChange, onBack, onDelete }: Props) {
+  const [tab, setTab] = useState<Tab>('summary');
+  const [editing, setEditing] = useState<Player | 'new' | null>(null);
+
+  const savePlayer = (p: Player) => {
+    const exists = franchise.players.some((x) => x.id === p.id);
+    onChange({ ...franchise, players: exists ? franchise.players.map((x) => (x.id === p.id ? p : x)) : [...franchise.players, p] });
+    setEditing(null);
+  };
+  const deletePlayer = (id: string) => {
+    onChange({ ...franchise, players: franchise.players.filter((x) => x.id !== id) });
+    setEditing(null);
+  };
+
+  return (
+    <div className="page">
+      <header className="topbar">
+        <button className="ghost" onClick={onBack} aria-label="Volver">‹</button>
+        <h1>{franchise.team} <small>{franchise.season}</small></h1>
+      </header>
+      <nav className="tabs">
+        <button className={tab === 'summary' ? 'active' : ''} onClick={() => setTab('summary')}>Equipo</button>
+        <button className={tab === 'roster' ? 'active' : ''} onClick={() => setTab('roster')}>Plantilla</button>
+        <button className={tab === 'data' ? 'active' : ''} onClick={() => setTab('data')}>Datos</button>
+      </nav>
+      <main className="content">
+        {tab === 'summary' && <Summary franchise={franchise} onSelect={setEditing} />}
+        {tab === 'roster' && <Roster players={franchise.players} onSelect={setEditing} onAdd={() => setEditing('new')} />}
+        {tab === 'data' && <ImportExport franchise={franchise} onChange={onChange} onDelete={onDelete} />}
+      </main>
+      {editing && (
+        <PlayerForm
+          player={editing === 'new' ? null : editing}
+          onSave={savePlayer}
+          onDelete={editing === 'new' ? undefined : () => deletePlayer(editing.id)}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </div>
+  );
+}
