@@ -8,13 +8,14 @@ App web (instalable en el móvil) para llevar el seguimiento de una franquicia o
 - Plantilla completa: posición principal y secundarias, nivel (MLB a Rookie), OVR, potencial, edad, mano, contrato y ratings del juego.
 - Vista **Equipo**: resumen (media, edad, nómina frente a presupuesto, contratos que acaban), profundidad por posición y **puntos a reforzar** (huecos, posiciones por debajo del nivel del equipo, titulares veteranos, contratos que acaban, prospectos casi listos).
 - **Foto**: lee la plantilla desde una foto de la tele o una captura con OCR (Tesseract) en el propio dispositivo, gratis y sin internet. Recorte y giro de la imagen, tabla para revisar y corregir, y corrección automática de nombres parecidos a jugadores que ya tienes.
+- **Mercado**: estrategia del equipo (ganar ya, equilibrado, reconstruir); ranking de agentes libres y de objetivos de otros equipos según cuánto mejoran a tus titulares, edad, potencial, contrato y presupuesto; evaluador de traspasos (das / recibes) con veredicto, impacto en el equipo, nómina, edad, huecos y sugerencias para equilibrar; lectura de la oferta de traspaso desde una foto.
 - Importación de plantilla desde CSV o tabla pegada (cabeceras en español o inglés) y copia de seguridad en JSON para pasar los datos entre dispositivos.
 
 ## Hoja de ruta
 
 1. ~~Base de la app~~
 2. ~~Lectura de fotos de la plantilla~~ (estadísticas, clasificación, calendario, resultados y ofertas de traspaso llegarán con los pasos 3 y 4)
-3. Asistente de fichajes y traspasos
+3. ~~Asistente de fichajes y traspasos~~
 4. Draft y seguimiento de temporada
 
 ## Desarrollo

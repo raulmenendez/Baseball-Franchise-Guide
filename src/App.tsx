@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Franchise } from './types';
 import { loadFranchises, saveFranchises, newId } from './storage';
 import FranchiseView from './components/FranchiseView';
+import { demoFranchise } from './demo';
 
 export default function App() {
   const [franchises, setFranchises] = useState<Franchise[]>(loadFranchises);
@@ -33,7 +34,7 @@ export default function App() {
           {franchises.map((f) => (
             <li key={f.id} className="card clickable" onClick={() => setOpenId(f.id)}>
               <strong>{f.name}</strong>
-              <span className="muted">{f.team} · Temporada {f.season} · {f.players.length} jugadores</span>
+              <span className="muted">{f.team} · Temporada {f.season} · {f.players.filter((p) => !p.team).length} jugadores</span>
             </li>
           ))}
         </ul>
@@ -43,7 +44,10 @@ export default function App() {
             onCreate={(f) => { setFranchises((l) => [...l, f]); setOpenId(f.id); setCreating(false); }}
           />
         ) : (
-          <button className="primary" onClick={() => setCreating(true)}>+ Nueva franquicia</button>
+          <div className="row">
+            <button className="primary" onClick={() => setCreating(true)}>+ Nueva franquicia</button>
+            <button onClick={() => { const d = demoFranchise(); setFranchises((l) => [...l, d]); setOpenId(d.id); }}>Probar con datos de ejemplo</button>
+          </div>
         )}
       </main>
     </div>

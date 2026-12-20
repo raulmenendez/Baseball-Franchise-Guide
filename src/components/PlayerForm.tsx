@@ -2,15 +2,15 @@ import { useState } from 'react';
 import { CONTRACT_STATUSES, LEVELS, POSITIONS, RATING_GROUPS, isPitcher, type Hand, type Player, type Position, type Ratings } from '../types';
 import { newId } from '../storage';
 
-interface Props { player: Player | null; onSave: (p: Player) => void; onDelete?: () => void; onClose: () => void }
+interface Props { player: Player | null; defaultTeam?: string; onSave: (p: Player) => void; onDelete?: () => void; onClose: () => void }
 
 const blank = (): Player => ({
   id: newId(), name: '', primaryPosition: 'SP', secondaryPositions: [], age: 25, overall: 60,
   bats: 'R', throws: 'R', level: 'MLB', contract: { salary: 0.7, yearsLeft: 1, status: 'Pre-arbitraje' }, ratings: {},
 });
 
-export default function PlayerForm({ player, onSave, onDelete, onClose }: Props) {
-  const [p, setP] = useState<Player>(() => (player ? structuredClone(player) : blank()));
+export default function PlayerForm({ player, defaultTeam, onSave, onDelete, onClose }: Props) {
+  const [p, setP] = useState<Player>(() => (player ? structuredClone(player) : { ...blank(), team: defaultTeam }));
   const set = <K extends keyof Player>(k: K, v: Player[K]) => setP((x) => ({ ...x, [k]: v }));
   const setC = (k: keyof Player['contract'], v: string | number) => setP((x) => ({ ...x, contract: { ...x.contract, [k]: v } }));
   const setR = (k: keyof Ratings, v: string) =>
@@ -30,6 +30,14 @@ export default function PlayerForm({ player, onSave, onDelete, onClose }: Props)
       >
         <h2>{player ? 'Editar jugador' : 'Nuevo jugador'}</h2>
         <label>Nombre<input required value={p.name} onChange={(e) => set('name', e.target.value)} /></label>
+        <div className="grid">
+          <label>Dónde está
+            <select value={!p.team ? '' : p.team === 'FA' ? 'FA' : 'other'} onChange={(e) => set('team', e.target.value === 'other' ? (p.team && p.team !== 'FA' ? p.team : 'Otro equipo') : e.target.value || undefined)}>
+              <option value="">Mi equipo</option><option value="FA">Agente libre</option><option value="other">Otro equipo</option>
+            </select>
+          </label>
+          {p.team && p.team !== 'FA' && <label>Equipo<input value={p.team} onChange={(e) => set('team', e.target.value || 'Otro equipo')} /></label>}
+        </div>
         <div className="grid">
           <label>Posición
             <select value={p.primaryPosition} onChange={(e) => set('primaryPosition', e.target.value as Position)}>

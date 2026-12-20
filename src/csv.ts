@@ -15,7 +15,7 @@ const ALIASES: Record<string, string> = {
   salario: 'salary', salary: 'salary', sueldo: 'salary',
   anos: 'years', years: 'years', 'anos restantes': 'years', yrs: 'years',
   contrato: 'status', status: 'status', estado: 'status',
-  notas: 'notes', notes: 'notes',
+  notas: 'notes', notes: 'notes', equipo: 'team', team: 'team',
   // ratings
   'con r': 'contactR', 'contact r': 'contactR', contactr: 'contactR',
   'con l': 'contactL', 'contact l': 'contactL', contactl: 'contactL',
@@ -64,6 +64,13 @@ const toNum = (s: string | undefined) => {
   return Number.isFinite(n) ? n : undefined;
 };
 
+const toTeam = (s: string | undefined) => {
+  const n = norm(s || '');
+  if (!n || ['mi equipo', 'yo', 'mine', 'propio'].includes(n)) return undefined;
+  if (['fa', 'agente libre', 'agentes libres', 'libre', 'free agent'].includes(n)) return 'FA';
+  return (s || '').trim();
+};
+
 export interface CsvResult { players: Player[]; errors: string[]; unknownColumns: string[] }
 
 export function parseRosterCsv(text: string): CsvResult {
@@ -104,6 +111,7 @@ export function parseRosterCsv(text: string): CsvResult {
       contract: { salary: toNum(row.salary) ?? 0, yearsLeft: toNum(row.years) ?? 1, status: st ?? 'Firmado' },
       ratings,
       notes: row.notes || undefined,
+      team: toTeam(row.team),
     });
   });
   return { players, errors, unknownColumns };
