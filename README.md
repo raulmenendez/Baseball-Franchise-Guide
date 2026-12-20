@@ -7,12 +7,13 @@ App web (instalable en el móvil) para llevar el seguimiento de una franquicia o
 - Varias franquicias, guardadas en el propio dispositivo (localStorage). Sin cuentas ni servidor.
 - Plantilla completa: posición principal y secundarias, nivel (MLB a Rookie), OVR, potencial, edad, mano, contrato y ratings del juego.
 - Vista **Equipo**: resumen (media, edad, nómina frente a presupuesto, contratos que acaban), profundidad por posición y **puntos a reforzar** (huecos, posiciones por debajo del nivel del equipo, titulares veteranos, contratos que acaban, prospectos casi listos).
+- **Foto**: lee la plantilla desde una foto de la tele o una captura con OCR (Tesseract) en el propio dispositivo, gratis y sin internet. Recorte y giro de la imagen, tabla para revisar y corregir, y corrección automática de nombres parecidos a jugadores que ya tienes.
 - Importación de plantilla desde CSV o tabla pegada (cabeceras en español o inglés) y copia de seguridad en JSON para pasar los datos entre dispositivos.
 
 ## Hoja de ruta
 
 1. ~~Base de la app~~
-2. Lectura de fotos de pantalla (plantilla, estadísticas, clasificación, calendario, resultados, ofertas de traspaso)
+2. ~~Lectura de fotos de la plantilla~~ (estadísticas, clasificación, calendario, resultados y ofertas de traspaso llegarán con los pasos 3 y 4)
 3. Asistente de fichajes y traspasos
 4. Draft y seguimiento de temporada
 
@@ -20,7 +21,7 @@ App web (instalable en el móvil) para llevar el seguimiento de una franquicia o
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
+npm run dev      # http://localhost:5173 (copia antes los ficheros del OCR a public/ocr)
 npm run build    # genera dist/, que se puede publicar en cualquier hosting estático
 ```
 
