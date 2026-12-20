@@ -4,6 +4,8 @@ import { DEFAULT_PREP, loadImage, preprocess, recognize, type PrepOptions } from
 import { parseRosterText, type OcrRow } from '../rosterOcr';
 import { closestPlayer, mergeByName } from '../players';
 import { newId } from '../storage';
+import TeamSelect from './TeamSelect';
+import { rivalTeams } from '../league';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onDone: () => void }
 
@@ -128,7 +130,7 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
                     <option value="">Mi equipo</option><option value="FA">Agentes libres</option><option value="other">Otro equipo</option>
                   </select>
                 </label>
-                {dest === 'other' && <input value={otherTeam} onChange={(e) => setOtherTeam(e.target.value)} placeholder="Nombre del equipo" style={{ width: 'auto' }} />}
+                {dest === 'other' && <span style={{ width: 'auto' }}><TeamSelect teams={rivalTeams(franchise)} value={otherTeam} onChange={setOtherTeam} placeholder="Elige equipo…" /></span>}
                 <label>Nivel{' '}
                   <select value={level} onChange={(e) => setLevel(e.target.value as Level)} style={{ width: 'auto' }}>
                     {LEVELS.map((l) => <option key={l} value={l}>{levelLabel(l)}</option>)}

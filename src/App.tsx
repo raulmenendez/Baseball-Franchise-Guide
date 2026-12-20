@@ -3,6 +3,9 @@ import type { Franchise } from './types';
 import { loadFranchises, saveFranchises, newId } from './storage';
 import FranchiseView from './components/FranchiseView';
 import { demoFranchise } from './demo';
+import { defaultTeams } from './league';
+import TeamSelect from './components/TeamSelect';
+import Disclaimer from './components/Disclaimer';
 
 export default function App() {
   const [franchises, setFranchises] = useState<Franchise[]>(loadFranchises);
@@ -49,6 +52,7 @@ export default function App() {
             <button onClick={() => { const d = demoFranchise(); setFranchises((l) => [...l, d]); setOpenId(d.id); }}>Probar con datos de ejemplo</button>
           </div>
         )}
+        <Disclaimer />
       </main>
     </div>
   );
@@ -56,6 +60,7 @@ export default function App() {
 
 function NewFranchiseForm({ onCreate, onCancel }: { onCreate: (f: Franchise) => void; onCancel: () => void }) {
   const [name, setName] = useState('');
+  const [teams] = useState(defaultTeams);
   const [team, setTeam] = useState('');
   const [season, setSeason] = useState(new Date().getFullYear());
   const [budget, setBudget] = useState('');
@@ -67,16 +72,18 @@ function NewFranchiseForm({ onCreate, onCancel }: { onCreate: (f: Franchise) => 
         const now = new Date().toISOString();
         onCreate({
           id: newId(), name: name || team, team, season, budget: budget ? Number(budget) : undefined,
+          teams, myTeamId: teams.find((t) => t.name === team)?.id,
           players: [], createdAt: now, updatedAt: now,
         });
       }}
     >
-      <label>Equipo<input required value={team} onChange={(e) => setTeam(e.target.value)} placeholder="Ej. Madrid Toros" /></label>
+      <label>Tu equipo<TeamSelect teams={teams} value={team} onChange={setTeam} placeholder="Elige tu equipo…" /></label>
+      <p className="muted">Puedes cambiar el nombre de cualquier equipo en Datos → Liga.</p>
       <label>Nombre de la partida<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Opcional" /></label>
       <label>Temporada<input type="number" value={season} onChange={(e) => setSeason(Number(e.target.value))} /></label>
       <label>Presupuesto salarial (M$)<input type="number" step="0.1" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="Opcional" /></label>
       <div className="row">
-        <button type="submit" className="primary">Crear</button>
+        <button type="submit" className="primary" disabled={!team}>Crear</button>
         <button type="button" onClick={onCancel}>Cancelar</button>
       </div>
     </form>

@@ -1,5 +1,6 @@
 import type { Franchise, Player, Position, Level } from './types';
 import { newId } from './storage';
+import { defaultTeams } from './league';
 
 // Fictional sample team so the app can be explored without entering data.
 const p = (name: string, pos: Position, age: number, ovr: number, salary: number, years: number, extra: Partial<Player> = {}): Player => ({
@@ -25,8 +26,8 @@ export function demoFranchise(): Franchise {
     p('Adrián Peña', 'C', 31, 76, 0, 0, { team: 'FA', contract: { salary: 7, yearsLeft: 0, status: 'Agente libre' } }),
     p('Hugo Navas', 'LF', 23, 71, 0, 0, { team: 'FA', potential: 'A', contract: { salary: 1.5, yearsLeft: 0, status: 'Agente libre' } }),
     // other teams
-    p('Leo Campos', 'SS', 27, 86, 18, 3, { team: 'Boston' }), p('Iker Marín', 'SP', 25, 83, 3, 4, { team: 'Boston', potential: 'A' }),
-    p('Dani Ferrer', 'C', 28, 82, 9, 2, { team: 'Tampa Bay' }), p('Sergio Roca', 'RP', 29, 80, 5, 2, { team: 'New York' }),
+    p('Leo Campos', 'SS', 27, 86, 18, 3, { team: 'Boston Red Sox' }), p('Iker Marín', 'SP', 25, 83, 3, 4, { team: 'Boston Red Sox', potential: 'A' }),
+    p('Dani Ferrer', 'C', 28, 82, 9, 2, { team: 'Tampa Bay Rays' }), p('Sergio Roca', 'RP', 29, 80, 5, 2, { team: 'New York Yankees' }),
   ];
-  return { id: newId(), name: 'Partida de ejemplo', team: 'Equipo de ejemplo', season: 2026, budget: 150, strategy: 'balanced', players, createdAt: now, updatedAt: now };
+  return { id: newId(), name: 'Partida de ejemplo', team: 'Toronto Blue Jays', teams: defaultTeams(), myTeamId: 'tor', season: 2026, budget: 150, strategy: 'balanced', players, createdAt: now, updatedAt: now };
 }

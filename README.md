@@ -18,6 +18,10 @@ App web (instalable en el móvil) para llevar el seguimiento de el modo franquic
 3. ~~Asistente de fichajes y traspasos~~
 4. Draft y seguimiento de temporada
 
+## Liga
+
+Viene con los 30 equipos, 2 ligas y 6 divisiones de la temporada 2026, con su nombre en texto y sus colores. Al crear la franquicia eliges tu equipo, y la app toma sus colores. Los nombres se pueden cambiar en Datos → Liga.
+
 ## Desarrollo
 
 ```bash
@@ -27,3 +31,7 @@ npm run build    # genera dist/, que se puede publicar en cualquier hosting est�
 ```
 
 Para usarla en el móvil: publica `dist/` en un hosting estático (Netlify, Vercel, Cloudflare Pages…), ábrela en el navegador del móvil y elige "Añadir a pantalla de inicio".
+
+## Aviso
+
+App no oficial creada por aficionados. Sin relación con MLB, la MLBPA, sus equipos ni los creadores de ningún videojuego. Los nombres y colores de los equipos se usan solo como referencia, sin logos ni marcas gráficas.
