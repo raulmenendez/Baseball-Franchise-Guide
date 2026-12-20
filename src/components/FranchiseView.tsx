@@ -6,6 +6,8 @@ import ImportExport from './ImportExport';
 import PlayerForm from './PlayerForm';
 import PhotoImport from './PhotoImport';
 import Market from './Market';
+import { rivalTeams, teamColors } from '../league';
+import Disclaimer from './Disclaimer';
 
 type Tab = 'summary' | 'roster' | 'market' | 'photo' | 'data';
 
@@ -27,7 +29,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
   };
 
   return (
-    <div className="page">
+    <div className="page" style={(() => { const c = teamColors(franchise); return c ? ({ '--navy': c.color, '--red': c.color2 } as React.CSSProperties) : undefined; })()}>
       <header className="topbar">
         <button className="ghost" onClick={onBack} aria-label="Volver">‹</button>
         <h1>{franchise.team} <small>{franchise.season}</small></h1>
@@ -45,11 +47,13 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
         {tab === 'market' && <Market franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={(team) => { setNewTeam(team); setEditing('new'); }} />}
         {tab === 'photo' && <PhotoImport franchise={franchise} onChange={onChange} onDone={() => setTab('roster')} />}
         {tab === 'data' && <ImportExport franchise={franchise} onChange={onChange} onDelete={onDelete} />}
+        <Disclaimer />
       </main>
       {editing && (
         <PlayerForm
           player={editing === 'new' ? null : editing}
           defaultTeam={newTeam}
+          teams={rivalTeams(franchise)}
           onSave={savePlayer}
           onDelete={editing === 'new' ? undefined : () => deletePlayer(editing.id)}
           onClose={() => setEditing(null)}

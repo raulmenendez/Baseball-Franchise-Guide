@@ -3,6 +3,7 @@ import { levelLabel, type Franchise, type Player } from '../types';
 import { parseRosterCsv, CSV_TEMPLATE, type CsvResult } from '../csv';
 import { downloadJson } from '../storage';
 import { mergeByName } from '../players';
+import LeagueEditor from './LeagueEditor';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onDelete: () => void }
 
@@ -79,6 +80,8 @@ export default function ImportExport({ franchise, onChange, onDelete }: Props) {
           <label className="filebtn">Restaurar copia<input type="file" accept=".json" hidden onChange={(e) => e.target.files?.[0] && readFile(e.target.files[0], restore)} /></label>
         </div>
       </section>
+
+      <LeagueEditor franchise={franchise} onChange={onChange} />
 
       <section className="card">
         <h2>Ajustes de la franquicia</h2>

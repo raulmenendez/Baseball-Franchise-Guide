@@ -4,6 +4,8 @@ import { evaluateTrade, playerValue, rankCandidates, type Fit } from '../market'
 import { depthChart } from '../analysis';
 import { newId } from '../storage';
 import TradeFromPhoto from './TradeFromPhoto';
+import TeamSelect from './TeamSelect';
+import { rivalTeams } from '../league';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onSelect: (p: Player) => void; onAdd: (team: string) => void }
 type View = 'fa' | 'targets' | 'trade';
@@ -49,7 +51,7 @@ export default function Market({ franchise, onChange, onSelect, onAdd }: Props) 
             <option value="">Todas las posiciones</option>
             {POSITIONS.map((p) => <option key={p}>{p}</option>)}
           </select>
-          <button onClick={() => onAdd(view === 'fa' ? FREE_AGENT : 'Otro equipo')}>+ Añadir {view === 'fa' ? 'agente libre' : 'jugador de otro equipo'}</button>
+          <button onClick={() => onAdd(view === 'fa' ? FREE_AGENT : rivalTeams(franchise)[0]?.name ?? 'Otro equipo')}>+ Añadir {view === 'fa' ? 'agente libre' : 'jugador de otro equipo'}</button>
         </div>
       )}
 
@@ -163,7 +165,7 @@ function TradeBuilder({ franchise, onChange, give, setGive, get, setGet }: TBPro
               <label>Pot<input value={quick.pot} maxLength={1} onChange={(e) => setQuick({ ...quick, pot: e.target.value.toUpperCase() })} /></label>
               <label>Salario M$<input type="number" step="0.1" value={quick.salary} onChange={(e) => setQuick({ ...quick, salary: e.target.value })} /></label>
               <label>Años<input type="number" value={quick.years} onChange={(e) => setQuick({ ...quick, years: e.target.value })} /></label>
-              <label>Equipo<input value={quick.team} onChange={(e) => setQuick({ ...quick, team: e.target.value })} /></label>
+              <label>Equipo<TeamSelect teams={rivalTeams(franchise)} value={quick.team} onChange={(v) => setQuick({ ...quick, team: v })} placeholder="Elige…" /></label>
             </div>
             <button onClick={addQuick} disabled={!quick.name}>Añadir</button>
           </details>

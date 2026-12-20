@@ -72,6 +72,10 @@ export interface Franchise {
   season: number;
   /** Team payroll budget in millions */
   budget?: number;
+  /** League teams (cities by default, renamable on the device) */
+  teams?: import('./league').LeagueTeam[];
+  /** Your team within `teams` */
+  myTeamId?: string;
   /** How the assistant weighs now vs. future */
   strategy?: Strategy;
   players: Player[];
