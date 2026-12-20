@@ -6,6 +6,7 @@ import { closestPlayer, mergeByName } from '../players';
 import { newId } from '../storage';
 import TeamSelect from './TeamSelect';
 import { rivalTeams } from '../league';
+import { t } from '../i18n';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onDone: () => void }
 
@@ -34,7 +35,7 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
   const pick = async (file?: File) => {
     if (!file) return;
     setError(''); setText(''); setRows([]); setConfidence(null); setPrep(DEFAULT_PREP);
-    try { setImg(await loadImage(file)); } catch { setError('No he podido abrir esa imagen.'); }
+    try { setImg(await loadImage(file)); } catch { setError(t('No he podido abrir esa imagen.')); }
   };
 
   const read = async () => {
@@ -46,7 +47,7 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
       setConfidence(r.confidence);
       setRows(snap(parseRosterText(r.text)));
     } catch (e) {
-      setError('El lector de texto ha fallado. Prueba otra vez o con otra foto.');
+      setError(t('El lector de texto ha fallado. Prueba otra vez o con otra foto.'));
       console.error(e);
     } finally { setBusy(false); }
   };
@@ -54,7 +55,7 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
   // Fix small OCR typos in names of players we already have (Bermios → Berrios)
   const snap = (rs: OcrRow[]) => rs.map((r) => {
     const match = r.name ? closestPlayer(r.name, franchise.players) : undefined;
-    return match && match.name !== r.name ? { ...r, name: match.name, warnings: [...r.warnings, `Leído como "${r.name}"`] } : r;
+    return match && match.name !== r.name ? { ...r, name: match.name, warnings: [...r.warnings, t('Leído como "{name}"', { name: r.name })] } : r;
   });
 
   const setRow = (i: number, patch: Partial<OcrRow>) => setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...patch } : r)));
@@ -65,7 +66,7 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
       id: newId(), name: r.name, primaryPosition: r.pos as Position, secondaryPositions: [],
       age: r.age ?? 25, overall: r.ovr ?? 50, potential: r.potential, bats: r.bats ?? 'R', throws: r.throws ?? 'R', level,
       contract: { salary: r.salary ?? 0, yearsLeft: dest === 'FA' ? 0 : r.years ?? 1, status: dest === 'FA' ? 'Agente libre' : 'Firmado' }, ratings: {},
-      team: dest === 'FA' ? 'FA' : dest === 'other' ? otherTeam.trim() || 'Otro equipo' : undefined,
+      team: dest === 'FA' ? 'FA' : dest === 'other' ? otherTeam.trim() || t('Otro equipo') : undefined,
     }));
     // keep what the user already had for existing players (contract, ratings) unless the photo shows it
     const existing = new Map(franchise.players.map((p) => [p.name.trim().toLowerCase(), p]));
@@ -82,33 +83,32 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
   return (
     <>
       <section className="card">
-        <h2>Leer jugadores desde una foto</h2>
+        <h2>{t('Leer jugadores desde una foto')}</h2>
         <p className="muted">
-          Haz una foto a la pantalla de plantilla, de agentes libres o de otro equipo (o una captura de Xbox/PS). Funciona sin internet y sin coste:
-          el texto se lee en tu propio dispositivo. Para mejores resultados, foto recta, sin reflejos y con la tabla ocupando casi toda la imagen.
+          {t('Haz una foto a la pantalla de plantilla, de agentes libres o de otro equipo (o una captura de Xbox/PS). Funciona sin internet y sin coste: el texto se lee en tu propio dispositivo. Para mejores resultados, foto recta, sin reflejos y con la tabla ocupando casi toda la imagen.')}
         </p>
         <div className="row">
-          <label className="filebtn primary-like">📷 Hacer foto<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0])} /></label>
-          <label className="filebtn">Elegir imagen<input type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} /></label>
+          <label className="filebtn primary-like">📷 {t('Hacer foto')}<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0])} /></label>
+          <label className="filebtn">{t('Elegir imagen')}<input type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} /></label>
         </div>
         {error && <p className="error">{error}</p>}
       </section>
 
       {img && (
         <section className="card">
-          <h2>Ajustar la imagen</h2>
-          <p className="muted">Recorta lo que no sea la tabla (menús, bordes de la tele) para que la lectura sea más limpia.</p>
+          <h2>{t('Ajustar la imagen')}</h2>
+          <p className="muted">{t('Recorta lo que no sea la tabla (menús, bordes de la tele) para que la lectura sea más limpia.')}</p>
           <div className="grid">
             {(['cropTop', 'cropBottom', 'cropLeft', 'cropRight'] as const).map((k) => (
               <label key={k} className="range">
-                {{ cropTop: 'Recortar arriba', cropBottom: 'Recortar abajo', cropLeft: 'Recortar izquierda', cropRight: 'Recortar derecha' }[k]} ({prep[k]}%)
+                {t({ cropTop: 'Recortar arriba', cropBottom: 'Recortar abajo', cropLeft: 'Recortar izquierda', cropRight: 'Recortar derecha' }[k])} ({prep[k]}%)
                 <input type="range" min={0} max={45} value={prep[k]} onChange={(e) => setPrep({ ...prep, [k]: Number(e.target.value) })} />
               </label>
             ))}
           </div>
           <div className="row">
-            <button onClick={() => setPrep({ ...prep, rotate: ((prep.rotate + 90) % 360) as PrepOptions['rotate'] })}>↻ Girar</button>
-            <button className="primary" disabled={busy} onClick={read}>{busy ? `Leyendo… ${Math.round(progress * 100)}%` : 'Leer texto'}</button>
+            <button onClick={() => setPrep({ ...prep, rotate: ((prep.rotate + 90) % 360) as PrepOptions['rotate'] })}>↻ {t('Girar')}</button>
+            <button className="primary" disabled={busy} onClick={read}>{busy ? `${t('Leyendo…')} ${Math.round(progress * 100)}%` : t('Leer texto')}</button>
           </div>
           <div className="ocrpreview" ref={preview} />
         </section>
@@ -116,22 +116,22 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
 
       {text && (
         <section className="card">
-          <h2>Revisar jugadores</h2>
+          <h2>{t('Revisar jugadores')}</h2>
           {confidence !== null && confidence < 60 && (
-            <p className="error">La lectura ha salido con poca confianza ({Math.round(confidence)}%). Revisa bien los datos o prueba con una foto más nítida.</p>
+            <p className="error">{t('La lectura ha salido con poca confianza ({n}%). Revisa bien los datos o prueba con una foto más nítida.', { n: Math.round(confidence) })}</p>
           )}
           {rows.length === 0 ? (
-            <p className="muted">No he reconocido filas de jugadores. Puedes corregir el texto de abajo y volver a interpretarlo.</p>
+            <p className="muted">{t('No he reconocido filas de jugadores. Puedes corregir el texto de abajo y volver a interpretarlo.')}</p>
           ) : (
             <>
               <div className="row">
-                <label>Son de{' '}
+                <label>{t('Son de')}{' '}
                   <select value={dest} onChange={(e) => setDest(e.target.value as typeof dest)} style={{ width: 'auto' }}>
-                    <option value="">Mi equipo</option><option value="FA">Agentes libres</option><option value="other">Otro equipo</option>
+                    <option value="">{t('Mi equipo')}</option><option value="FA">{t('Agentes libres')}</option><option value="other">{t('Otro equipo')}</option>
                   </select>
                 </label>
-                {dest === 'other' && <span style={{ width: 'auto' }}><TeamSelect teams={rivalTeams(franchise)} value={otherTeam} onChange={setOtherTeam} placeholder="Elige equipo…" /></span>}
-                <label>Nivel{' '}
+                {dest === 'other' && <span style={{ width: 'auto' }}><TeamSelect teams={rivalTeams(franchise)} value={otherTeam} onChange={setOtherTeam} placeholder={t('Elige equipo…')} /></span>}
+                <label>{t('Nivel')}{' '}
                   <select value={level} onChange={(e) => setLevel(e.target.value as Level)} style={{ width: 'auto' }}>
                     {LEVELS.map((l) => <option key={l} value={l}>{levelLabel(l)}</option>)}
                   </select>
@@ -139,7 +139,7 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
               </div>
               <div className="tablewrap">
                 <table className="roster ocr">
-                  <thead><tr><th></th><th>Nombre</th><th>Pos</th><th>OVR</th><th>Edad</th><th></th></tr></thead>
+                  <thead><tr><th></th><th>{t('Nombre')}</th><th>Pos</th><th>OVR</th><th>{t('Edad')}</th><th></th></tr></thead>
                   <tbody>
                     {rows.map((r, i) => (
                       <tr key={i} className={r.include ? '' : 'off'}>
@@ -159,14 +159,14 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
                   </tbody>
                 </table>
               </div>
-              <button className="primary" disabled={!chosen.length} onClick={save}>Guardar {chosen.length} jugador(es) en la plantilla</button>
-              <p className="muted">Si un jugador ya existe (mismo nombre), se actualiza en vez de duplicarse.</p>
+              <button className="primary" disabled={!chosen.length} onClick={save}>{t('Guardar {n} jugador(es) en la plantilla', { n: chosen.length })}</button>
+              <p className="muted">{t('Si un jugador ya existe (mismo nombre), se actualiza en vez de duplicarse.')}</p>
             </>
           )}
           <details>
-            <summary className="muted">Texto leído (puedes corregirlo)</summary>
+            <summary className="muted">{t('Texto leído (puedes corregirlo)')}</summary>
             <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} />
-            <button onClick={() => setRows(snap(parseRosterText(text)))}>Volver a interpretar</button>
+            <button onClick={() => setRows(snap(parseRosterText(text)))}>{t('Volver a interpretar')}</button>
           </details>
         </section>
       )}

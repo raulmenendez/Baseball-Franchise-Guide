@@ -4,6 +4,7 @@ import { DEFAULT_PREP, loadImage, preprocess, recognize } from '../ocr';
 import { parseRosterText } from '../rosterOcr';
 import { closestPlayer } from '../players';
 import { newId } from '../storage';
+import { t } from '../i18n';
 
 interface Row { side: 'give' | 'get' | 'skip'; player: Player; known: boolean; raw: string }
 
@@ -31,13 +32,13 @@ export default function TradeFromPhoto({ franchise, onRead }: { franchise: Franc
         const p: Player = {
           id: newId(), name: r.name, primaryPosition: (r.pos || 'DH') as Position, secondaryPositions: [], age: r.age ?? 27,
           overall: r.ovr ?? 70, potential: r.potential, bats: r.bats ?? 'R', throws: r.throws ?? 'R', level: 'MLB', ratings: {},
-          contract: { salary: r.salary ?? 0, yearsLeft: r.years ?? 1, status: 'Firmado' }, team: 'Otro equipo',
+          contract: { salary: r.salary ?? 0, yearsLeft: r.years ?? 1, status: 'Firmado' }, team: t('Otro equipo'),
         };
         return { side: 'get', player: p, known: false, raw: r.raw };
       }));
-      if (!parsed.length) setError('No he reconocido jugadores en la foto. Prueba con una foto más recta y cercana a la tabla.');
+      if (!parsed.length) setError(t('No he reconocido jugadores en la foto. Prueba con una foto más recta y cercana a la tabla.'));
     } catch {
-      setError('El lector de texto ha fallado con esta imagen.');
+      setError(t('El lector de texto ha fallado con esta imagen.'));
     } finally { setBusy(false); }
   };
 
@@ -49,10 +50,10 @@ export default function TradeFromPhoto({ franchise, onRead }: { franchise: Franc
   return (
     <section className="card">
       <div className="row" style={{ margin: 0 }}>
-        <label className="filebtn">{busy ? `Leyendo… ${Math.round(progress * 100)}%` : '📷 Leer oferta desde foto'}
+        <label className="filebtn">{busy ? `${t('Leyendo…')} ${Math.round(progress * 100)}%` : `📷 ${t('Leer oferta desde foto')}`}
           <input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => read(e.target.files?.[0])} />
         </label>
-        <span className="muted">Haz una foto a la pantalla de la oferta de traspaso.</span>
+        <span className="muted">{t('Haz una foto a la pantalla de la oferta de traspaso.')}</span>
       </div>
       {error && <p className="error">{error}</p>}
       {rows.length > 0 && (
@@ -61,14 +62,14 @@ export default function TradeFromPhoto({ franchise, onRead }: { franchise: Franc
             {rows.map((r, i) => (
               <li key={i}>
                 <select value={r.side} style={{ width: 'auto' }} onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, side: e.target.value as Row['side'] } : x)))}>
-                  <option value="give">Das</option><option value="get">Recibes</option><option value="skip">Ignorar</option>
+                  <option value="give">{t('Das')}</option><option value="get">{t('Recibes')}</option><option value="skip">{t('Ignorar')}</option>
                 </select>
                 <span className="ovr">{r.player.overall}</span> {r.player.name}
-                <span className="muted">{r.player.primaryPosition}{r.known ? '' : ' · nuevo, revisa sus datos'}</span>
+                <span className="muted">{r.player.primaryPosition}{r.known ? '' : ` · ${t('nuevo, revisa sus datos')}`}</span>
               </li>
             ))}
           </ul>
-          <button className="primary" onClick={apply}>Añadir al traspaso</button>
+          <button className="primary" onClick={apply}>{t('Añadir al traspaso')}</button>
         </>
       )}
     </section>

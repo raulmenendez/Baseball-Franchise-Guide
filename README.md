@@ -18,6 +18,7 @@ El calendario real de 2026 (2.429 partidos con resultado) está en `src/data/sch
 - Vista **Equipo**: resumen (media, edad, nómina frente a presupuesto, contratos que acaban), profundidad por posición y **puntos a reforzar** (huecos, posiciones por debajo del nivel del equipo, titulares veteranos, contratos que acaban, prospectos casi listos).
 - **Foto**: lee la plantilla desde una foto de la tele o una captura con OCR (Tesseract) en el propio dispositivo, gratis y sin internet. Recorte y giro de la imagen, tabla para revisar y corregir, y corrección automática de nombres parecidos a jugadores que ya tienes.
 - **Mercado**: estrategia del equipo (ganar ya, equilibrado, reconstruir); ranking de agentes libres y de objetivos de otros equipos según cuánto mejoran a tus titulares, edad, potencial, contrato y presupuesto; evaluador de traspasos (das / recibes) con veredicto, impacto en el equipo, nómina, edad, huecos y sugerencias para equilibrar; lectura de la oferta de traspaso desde una foto.
+- **Ajustes** (⚙): idioma español o inglés, modo claro u oscuro (se recuerdan en el dispositivo) y **Configurar el juego**: ajustes de franquicia, estilo de juego y sliders recomendados para que la simulación se parezca a la temporada real (con sus fuentes). La Agenda lo recuerda antes del día inaugural.
 - Importación de plantilla desde CSV o tabla pegada (cabeceras en español o inglés) y copia de seguridad en JSON para pasar los datos entre dispositivos.
 
 ## Hoja de ruta

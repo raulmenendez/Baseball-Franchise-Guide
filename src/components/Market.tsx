@@ -6,6 +6,7 @@ import { newId } from '../storage';
 import TradeFromPhoto from './TradeFromPhoto';
 import TeamSelect from './TeamSelect';
 import { rivalTeams } from '../league';
+import { t } from '../i18n';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onSelect: (p: Player) => void; onAdd: (team: string) => void }
 type View = 'fa' | 'targets' | 'trade';
@@ -30,38 +31,38 @@ export default function Market({ franchise, onChange, onSelect, onAdd }: Props) 
   return (
     <>
       <section className="card">
-        <h2 style={{ marginTop: 0 }}>Estrategia</h2>
+        <h2 style={{ marginTop: 0 }}>{t('Estrategia')}</h2>
         <div className="segmented">
           {STRATEGIES.map((s) => (
-            <button key={s.id} className={strategy === s.id ? 'on' : ''} onClick={() => onChange({ ...franchise, strategy: s.id })}>{s.label}</button>
+            <button key={s.id} className={strategy === s.id ? 'on' : ''} onClick={() => onChange({ ...franchise, strategy: s.id })}>{t(s.label)}</button>
           ))}
         </div>
-        <p className="muted">{STRATEGIES.find((s) => s.id === strategy)!.hint}</p>
+        <p className="muted">{t(STRATEGIES.find((s) => s.id === strategy)!.hint)}</p>
       </section>
 
       <nav className="subtabs">
-        <button className={view === 'fa' ? 'active' : ''} onClick={() => setView('fa')}>Agentes libres ({fas.length})</button>
-        <button className={view === 'targets' ? 'active' : ''} onClick={() => setView('targets')}>Objetivos ({targets.length})</button>
-        <button className={view === 'trade' ? 'active' : ''} onClick={() => setView('trade')}>Evaluar traspaso</button>
+        <button className={view === 'fa' ? 'active' : ''} onClick={() => setView('fa')}>{t('Agentes libres')} ({fas.length})</button>
+        <button className={view === 'targets' ? 'active' : ''} onClick={() => setView('targets')}>{t('Objetivos')} ({targets.length})</button>
+        <button className={view === 'trade' ? 'active' : ''} onClick={() => setView('trade')}>{t('Evaluar traspaso')}</button>
       </nav>
 
       {view !== 'trade' && (
         <div className="row">
           <select value={posFilter} onChange={(e) => setPosFilter(e.target.value)} style={{ width: 'auto' }}>
-            <option value="">Todas las posiciones</option>
+            <option value="">{t('Todas las posiciones')}</option>
             {POSITIONS.map((p) => <option key={p}>{p}</option>)}
           </select>
-          <button onClick={() => onAdd(view === 'fa' ? FREE_AGENT : rivalTeams(franchise)[0]?.name ?? 'Otro equipo')}>+ Añadir {view === 'fa' ? 'agente libre' : 'jugador de otro equipo'}</button>
+          <button onClick={() => onAdd(view === 'fa' ? FREE_AGENT : rivalTeams(franchise)[0]?.name ?? 'Otro equipo')}>+ {view === 'fa' ? t('Añadir agente libre') : t('Añadir jugador de otro equipo')}</button>
         </div>
       )}
 
       {view === 'fa' && (
-        <FitList fits={filt(fas)} empty="Añade los agentes libres que veas en el juego (a mano, por CSV o con una foto) y te digo cuáles encajan mejor."
-          action={(f) => <button className="primary" onClick={() => sign(f.player)}>Fichar</button>} onSelect={onSelect} />
+        <FitList fits={filt(fas)} empty={t('Añade los agentes libres que veas en el juego (a mano, por CSV o con una foto) y te digo cuáles encajan mejor.')}
+          action={(f) => <button className="primary" onClick={() => sign(f.player)}>{t('Fichar')}</button>} onSelect={onSelect} />
       )}
       {view === 'targets' && (
-        <FitList fits={filt(targets)} empty="Añade jugadores de otros equipos que te interesen y te los ordeno por encaje y por lo que costarían."
-          action={(f) => <button className="primary" onClick={() => toTrade(f.player)}>Evaluar traspaso</button>} onSelect={onSelect} />
+        <FitList fits={filt(targets)} empty={t('Añade jugadores de otros equipos que te interesen y te los ordeno por encaje y por lo que costarían.')}
+          action={(f) => <button className="primary" onClick={() => toTrade(f.player)}>{t('Evaluar traspaso')}</button>} onSelect={onSelect} />
       )}
       {view === 'trade' && (
         <TradeBuilder franchise={franchise} onChange={onChange} give={give} setGive={setGive} get={get} setGet={setGet} />
@@ -81,11 +82,11 @@ function FitList({ fits, empty, action, onSelect }: { fits: Fit[]; empty: string
             <span className="ovr big">{f.player.overall}</span>
             <div>
               <strong>{f.player.name}</strong>
-              <div className="muted">{f.player.primaryPosition}{f.player.secondaryPositions.length ? `/${f.player.secondaryPositions.join('/')}` : ''} · {f.player.age} años · pot {f.player.potential ?? '–'} · {teamLabel(f.player)}</div>
-              <div className="muted">{f.cost.toFixed(1)} M$/año{f.player.contract.yearsLeft ? ` · ${f.player.contract.yearsLeft} años` : ''} · valor {f.value.toFixed(0)}</div>
+              <div className="muted">{f.player.primaryPosition}{f.player.secondaryPositions.length ? `/${f.player.secondaryPositions.join('/')}` : ''} · {t('{n} años', { n: f.player.age })} · pot {f.player.potential ?? '–'} · {teamLabel(f.player)}</div>
+              <div className="muted">{f.cost.toFixed(1)} {t('M$/año')}{f.player.contract.yearsLeft ? ` · ${t('{n} años', { n: f.player.contract.yearsLeft })}` : ''} · {t('valor')} {f.value.toFixed(0)}</div>
             </div>
           </div>
-          <ul className="reasons">{f.reasons.map((r) => <li key={r} className={r.startsWith('Mejora') || r.startsWith('Cubre') ? 'pro' : r.startsWith('Te pasa') || r.startsWith('Caro') || r.startsWith('No supera') ? 'con' : ''}>{r}</li>)}</ul>
+          <ul className="reasons">{f.reasons.map((r, j) => <li key={r} className={f.tones[j]}>{r}</li>)}</ul>
           <div className="row">{action(f)}</div>
         </li>
       ))}
@@ -107,7 +108,7 @@ function TradeBuilder({ franchise, onChange, give, setGive, get, setGet }: TBPro
     if (!quick.name) return;
     setGet([...get, {
       id: newId(), name: quick.name, primaryPosition: quick.pos, secondaryPositions: [], age: Number(quick.age) || 27, overall: Number(quick.ovr) || 70,
-      potential: quick.pot || undefined, bats: 'R', throws: 'R', level: 'MLB', ratings: {}, team: quick.team || 'Otro equipo',
+      potential: quick.pot || undefined, bats: 'R', throws: 'R', level: 'MLB', ratings: {}, team: quick.team || t('Otro equipo'),
       contract: { salary: Number(quick.salary) || 0, yearsLeft: Number(quick.years) || 1, status: 'Firmado' },
     }]);
     setQuick({ ...quick, name: '', ovr: '', age: '', salary: '', years: '', pot: '' });
@@ -127,14 +128,14 @@ function TradeBuilder({ franchise, onChange, give, setGive, get, setGet }: TBPro
 
   const accept = () => {
     if (!result) return;
-    const otherTeam = get.find((p) => p.team && p.team !== FREE_AGENT)?.team ?? 'Otro equipo';
+    const otherTeam = get.find((p) => p.team && p.team !== FREE_AGENT)?.team ?? t('Otro equipo');
     const getIds = new Set(get.map((p) => p.id));
     const players = franchise.players
       .map((p) => (give.includes(p.id) ? { ...p, team: otherTeam } : getIds.has(p.id) ? { ...p, team: undefined } : p))
       .concat(get.filter((p) => !franchise.players.some((x) => x.id === p.id)).map((p) => ({ ...p, team: undefined })));
     onChange({ ...franchise, players });
     setGive([]); setGet([]);
-    setDone(`Traspaso hecho: llegan ${get.map((p) => p.name).join(', ') || 'nadie'} y se van ${givePlayers.map((p) => p.name).join(', ') || 'nadie'}.`);
+    setDone(t('Traspaso hecho: llegan {a} y se van {b}.', { a: get.map((p) => p.name).join(', ') || t('nadie'), b: givePlayers.map((p) => p.name).join(', ') || t('nadie') }));
   };
 
   return (
@@ -142,32 +143,32 @@ function TradeBuilder({ franchise, onChange, give, setGive, get, setGet }: TBPro
       <TradeFromPhoto franchise={franchise} onRead={(g, r) => { setGive([...new Set([...give, ...g])]); setGet([...get, ...r.filter((p) => !get.some((x) => x.id === p.id))]); }} />
       <div className="tradecols">
         <section className="card">
-          <h2 style={{ marginTop: 0 }}>Das</h2>
+          <h2 style={{ marginTop: 0 }}>{t('Das')}</h2>
           <select value="" onChange={(e) => e.target.value && setGive([...give, e.target.value])}>
-            <option value="">+ Añadir jugador tuyo…</option>
+            <option value="">+ {t('Añadir jugador tuyo…')}</option>
             {mine.filter((p) => !give.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.overall} · {p.name} · {p.primaryPosition}{p.level !== 'MLB' ? ` · ${p.level}` : ''}</option>)}
           </select>
           <PlayerChips players={givePlayers} strategy={franchise.strategy} onRemove={(id) => setGive(give.filter((x) => x !== id))} />
         </section>
         <section className="card">
-          <h2 style={{ marginTop: 0 }}>Recibes</h2>
+          <h2 style={{ marginTop: 0 }}>{t('Recibes')}</h2>
           <select value="" onChange={(e) => { const p = others.find((x) => x.id === e.target.value); if (p) setGet([...get, p]); }}>
-            <option value="">+ Añadir de tu lista de objetivos…</option>
+            <option value="">+ {t('Añadir de tu lista de objetivos…')}</option>
             {others.map((p) => <option key={p.id} value={p.id}>{p.overall} · {p.name} · {p.primaryPosition} · {teamLabel(p)}</option>)}
           </select>
           <details>
-            <summary className="muted">O añade uno rápido</summary>
+            <summary className="muted">{t('O añade uno rápido')}</summary>
             <div className="grid quick">
-              <label>Nombre<input value={quick.name} onChange={(e) => setQuick({ ...quick, name: e.target.value })} /></label>
+              <label>{t('Nombre')}<input value={quick.name} onChange={(e) => setQuick({ ...quick, name: e.target.value })} /></label>
               <label>Pos<select value={quick.pos} onChange={(e) => setQuick({ ...quick, pos: e.target.value as Position })}>{POSITIONS.map((p) => <option key={p}>{p}</option>)}</select></label>
               <label>OVR<input type="number" value={quick.ovr} onChange={(e) => setQuick({ ...quick, ovr: e.target.value })} /></label>
-              <label>Edad<input type="number" value={quick.age} onChange={(e) => setQuick({ ...quick, age: e.target.value })} /></label>
+              <label>{t('Edad')}<input type="number" value={quick.age} onChange={(e) => setQuick({ ...quick, age: e.target.value })} /></label>
               <label>Pot<input value={quick.pot} maxLength={1} onChange={(e) => setQuick({ ...quick, pot: e.target.value.toUpperCase() })} /></label>
-              <label>Salario M$<input type="number" step="0.1" value={quick.salary} onChange={(e) => setQuick({ ...quick, salary: e.target.value })} /></label>
-              <label>Años<input type="number" value={quick.years} onChange={(e) => setQuick({ ...quick, years: e.target.value })} /></label>
-              <label>Equipo<TeamSelect teams={rivalTeams(franchise)} value={quick.team} onChange={(v) => setQuick({ ...quick, team: v })} placeholder="Elige…" /></label>
+              <label>{t('Salario')} M$<input type="number" step="0.1" value={quick.salary} onChange={(e) => setQuick({ ...quick, salary: e.target.value })} /></label>
+              <label>{t('Años')}<input type="number" value={quick.years} onChange={(e) => setQuick({ ...quick, years: e.target.value })} /></label>
+              <label>{t('Equipo')}<TeamSelect teams={rivalTeams(franchise)} value={quick.team} onChange={(v) => setQuick({ ...quick, team: v })} placeholder={t('Elige…')} /></label>
             </div>
-            <button onClick={addQuick} disabled={!quick.name}>Añadir</button>
+            <button onClick={addQuick} disabled={!quick.name}>{t('Añadir')}</button>
           </details>
           <PlayerChips players={get} strategy={franchise.strategy} onRemove={(id) => setGet(get.filter((x) => x.id !== id))} />
         </section>
@@ -178,19 +179,19 @@ function TradeBuilder({ franchise, onChange, give, setGive, get, setGet }: TBPro
         <section className={`card verdict ${result.verdict}`}>
           <h2 style={{ marginTop: 0 }}>{result.headline}</h2>
           <div className="bars">
-            <ValueBar label="Das" value={result.valueGive} max={Math.max(result.valueGive, result.valueGet, 1)} />
-            <ValueBar label="Recibes" value={result.valueGet} max={Math.max(result.valueGive, result.valueGet, 1)} />
+            <ValueBar label={t('Das')} value={result.valueGive} max={Math.max(result.valueGive, result.valueGet, 1)} />
+            <ValueBar label={t('Recibes')} value={result.valueGet} max={Math.max(result.valueGive, result.valueGet, 1)} />
           </div>
           <ul className="reasons">{result.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
           {result.positionChanges.length > 0 && (
-            <p className="muted">Cambios en titulares: {result.positionChanges.map((c) => `${c.position} ${c.before?.toFixed(0) ?? '–'}→${c.after?.toFixed(0) ?? '–'}`).join(' · ')}</p>
+            <p className="muted">{t('Cambios en titulares')}: {result.positionChanges.map((c) => `${c.position} ${c.before?.toFixed(0) ?? '–'}→${c.after?.toFixed(0) ?? '–'}`).join(' · ')}</p>
           )}
           {balancers.length > 0 && (
-            <p className="muted">Si la IA del juego no acepta, podrías añadir: {balancers.map((b) => `${b.p.name} (${b.p.primaryPosition}, valor ${b.v.toFixed(0)})`).join(', ')}.</p>
+            <p className="muted">{t('Si la IA del juego no acepta, podrías añadir')}: {balancers.map((b) => `${b.p.name} (${b.p.primaryPosition}, ${t('valor')} ${b.v.toFixed(0)})`).join(', ')}.</p>
           )}
           <div className="row">
-            <button className="primary" onClick={accept}>Lo he aceptado en el juego: aplicar</button>
-            <button onClick={() => { setGive([]); setGet([]); }}>Limpiar</button>
+            <button className="primary" onClick={accept}>{t('Lo he aceptado en el juego: aplicar')}</button>
+            <button onClick={() => { setGive([]); setGet([]); }}>{t('Limpiar')}</button>
           </div>
         </section>
       )}
@@ -199,13 +200,13 @@ function TradeBuilder({ franchise, onChange, give, setGive, get, setGet }: TBPro
 }
 
 function PlayerChips({ players, strategy, onRemove }: { players: Player[]; strategy: Franchise['strategy']; onRemove: (id: string) => void }) {
-  if (!players.length) return <p className="muted">Nadie todavía.</p>;
+  if (!players.length) return <p className="muted">{t('Nadie todavía.')}</p>;
   return (
     <ul className="chiplist">
       {players.map((p) => (
         <li key={p.id}>
-          <span className="ovr">{p.overall}</span> {p.name} <span className="muted">{p.primaryPosition} · {p.age}a · {p.contract.salary.toFixed(1)} M$ · valor {playerValue(p, strategy).toFixed(0)}</span>
-          <button className="ghost-dark" aria-label={`Quitar a ${p.name}`} onClick={() => onRemove(p.id)}>✕</button>
+          <span className="ovr">{p.overall}</span> {p.name} <span className="muted">{p.primaryPosition} · {p.age}{t('a')} · {p.contract.salary.toFixed(1)} M$ · {t('valor')} {playerValue(p, strategy).toFixed(0)}</span>
+          <button className="ghost-dark" aria-label={t('Quitar a {name}', { name: p.name })} onClick={() => onRemove(p.id)}>✕</button>
         </li>
       ))}
     </ul>

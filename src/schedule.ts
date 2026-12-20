@@ -1,3 +1,5 @@
+import { getLang, t } from './i18n';
+
 /** Real 2026 schedule (first season of the franchise plays it exactly) and helpers around it. */
 
 export interface Game {
@@ -52,11 +54,23 @@ export const addDays = (iso: string, n: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-export const MONTHS_LONG = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const WEEKDAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
-export const shortDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
-export const weekday = (iso: string) => WEEKDAYS[new Date(iso + 'T12:00:00').getDay()];
+const MONTHS = { es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
+const MONTHS_LONG = {
+  es: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+};
+const WEEKDAYS = { es: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
+export const monthName = (m: number) => MONTHS_LONG[getLang()][m - 1];
+/** "12 jul" / "Jul 12" */
+export const shortDate = (iso: string) => {
+  const d = Number(iso.slice(8, 10)), m = MONTHS[getLang()][Number(iso.slice(5, 7)) - 1];
+  return getLang() === 'en' ? `${m} ${d}` : `${d} ${m}`;
+};
+export const weekday = (iso: string) => WEEKDAYS[getLang()][new Date(iso + 'T12:00:00').getDay()];
+export const longDate = (iso: string) =>
+  new Date(iso + 'T12:00:00').toLocaleDateString(getLang() === 'en' ? 'en-US' : 'es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+/** Text of a key date in the current language. */
+export const keyText = (k: (typeof KEY_DATES)[number]) => ({ label: t(k.label), long: t(k.long), tip: k.tip ? t(k.tip) : '' });
 
 /** Wins and losses from a list of games, using real results or your save's results. */
 export function record(games: Game[], pick: (g: Game) => [number, number] | null) {

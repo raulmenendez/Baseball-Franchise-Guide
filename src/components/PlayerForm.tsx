@@ -3,6 +3,7 @@ import { CONTRACT_STATUSES, LEVELS, levelLabel, POSITIONS, RATING_GROUPS, isPitc
 import { newId } from '../storage';
 import type { LeagueTeam } from '../league';
 import TeamSelect from './TeamSelect';
+import { t } from '../i18n';
 
 interface Props { player: Player | null; defaultTeam?: string; teams: LeagueTeam[]; onSave: (p: Player) => void; onDelete?: () => void; onClose: () => void }
 
@@ -30,40 +31,40 @@ export default function PlayerForm({ player, defaultTeam, teams, onSave, onDelet
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); onSave(p); }}
       >
-        <h2>{player ? 'Editar jugador' : 'Nuevo jugador'}</h2>
-        <label>Nombre<input required value={p.name} onChange={(e) => set('name', e.target.value)} /></label>
+        <h2>{player ? t('Editar jugador') : t('Nuevo jugador')}</h2>
+        <label>{t('Nombre')}<input required value={p.name} onChange={(e) => set('name', e.target.value)} /></label>
         <div className="grid">
-          <label>Dónde está
-            <TeamSelect teams={teams} value={p.team ?? ''} onChange={(v) => set('team', v || undefined)} placeholder="Mi equipo" extra={[{ value: 'FA', label: 'Agente libre' }]} />
+          <label>{t('Dónde está')}
+            <TeamSelect teams={teams} value={p.team ?? ''} onChange={(v) => set('team', v || undefined)} placeholder={t('Mi equipo')} extra={[{ value: 'FA', label: t('Agente libre') }]} />
           </label>
         </div>
         <div className="grid">
-          <label>Posición
+          <label>{t('Posición')}
             <select value={p.primaryPosition} onChange={(e) => set('primaryPosition', e.target.value as Position)}>
               {POSITIONS.map((x) => <option key={x}>{x}</option>)}
             </select>
           </label>
-          <label>Nivel
+          <label>{t('Nivel')}
             <select value={p.level} onChange={(e) => set('level', e.target.value as Player['level'])}>
               {LEVELS.map((x) => <option key={x} value={x}>{levelLabel(x)}</option>)}
             </select>
           </label>
           <label>OVR<input type="number" min={0} max={99} value={p.overall} onChange={(e) => set('overall', Number(e.target.value))} /></label>
-          <label>Potencial<input value={p.potential ?? ''} maxLength={2} onChange={(e) => set('potential', e.target.value.toUpperCase() || undefined)} placeholder="A/B/C/D" /></label>
-          <label>Edad<input type="number" min={15} max={50} value={p.age} onChange={(e) => set('age', Number(e.target.value))} /></label>
-          <label>Batea
+          <label>{t('Potencial')}<input value={p.potential ?? ''} maxLength={2} onChange={(e) => set('potential', e.target.value.toUpperCase() || undefined)} placeholder="A/B/C/D" /></label>
+          <label>{t('Edad')}<input type="number" min={15} max={50} value={p.age} onChange={(e) => set('age', Number(e.target.value))} /></label>
+          <label>{t('Batea')}
             <select value={p.bats} onChange={(e) => set('bats', e.target.value as Hand)}>
-              <option value="R">Derecha</option><option value="L">Zurda</option><option value="S">Ambidiestro</option>
+              <option value="R">{t('Derecha')}</option><option value="L">{t('Zurda')}</option><option value="S">{t('Ambidiestro')}</option>
             </select>
           </label>
-          <label>Lanza
+          <label>{t('Lanza')}
             <select value={p.throws} onChange={(e) => set('throws', e.target.value as Hand)}>
-              <option value="R">Derecha</option><option value="L">Zurda</option>
+              <option value="R">{t('Derecha')}</option><option value="L">{t('Zurda')}</option>
             </select>
           </label>
         </div>
         <fieldset>
-          <legend>Posiciones secundarias</legend>
+          <legend>{t('Posiciones secundarias')}</legend>
           <div className="chips">
             {POSITIONS.filter((x) => x !== p.primaryPosition).map((x) => (
               <button type="button" key={x} className={p.secondaryPositions.includes(x) ? 'chip on' : 'chip'} onClick={() => toggleSecondary(x)}>{x}</button>
@@ -71,34 +72,34 @@ export default function PlayerForm({ player, defaultTeam, teams, onSave, onDelet
           </div>
         </fieldset>
         <fieldset>
-          <legend>Contrato</legend>
+          <legend>{t('Contrato')}</legend>
           <div className="grid">
-            <label>Salario (M$)<input type="number" step="0.1" min={0} value={p.contract.salary} onChange={(e) => setC('salary', Number(e.target.value))} /></label>
-            <label>Años restantes<input type="number" min={0} max={15} value={p.contract.yearsLeft} onChange={(e) => setC('yearsLeft', Number(e.target.value))} /></label>
-            <label>Estado
+            <label>{t('Salario')} (M$)<input type="number" step="0.1" min={0} value={p.contract.salary} onChange={(e) => setC('salary', Number(e.target.value))} /></label>
+            <label>{t('Años restantes')}<input type="number" min={0} max={15} value={p.contract.yearsLeft} onChange={(e) => setC('yearsLeft', Number(e.target.value))} /></label>
+            <label>{t('Estado')}
               <select value={p.contract.status} onChange={(e) => setC('status', e.target.value)}>
-                {CONTRACT_STATUSES.map((x) => <option key={x}>{x}</option>)}
+                {CONTRACT_STATUSES.map((x) => <option key={x} value={x}>{t(x)}</option>)}
               </select>
             </label>
           </div>
         </fieldset>
         {groups.map((g) => (
           <fieldset key={g.title}>
-            <legend>{g.title} <span className="muted">(opcional)</span></legend>
+            <legend>{t(g.title)} <span className="muted">({t('opcional')})</span></legend>
             <div className="grid">
               {g.fields.map((f) => (
-                <label key={f.key}>{f.label}
+                <label key={f.key}>{t(f.label)}
                   <input type="number" min={0} max={125} value={p.ratings[f.key] ?? ''} onChange={(e) => setR(f.key, e.target.value)} />
                 </label>
               ))}
             </div>
           </fieldset>
         ))}
-        <label>Notas<textarea value={p.notes ?? ''} onChange={(e) => set('notes', e.target.value || undefined)} /></label>
+        <label>{t('Notas')}<textarea value={p.notes ?? ''} onChange={(e) => set('notes', e.target.value || undefined)} /></label>
         <div className="row">
-          <button type="submit" className="primary">Guardar</button>
-          <button type="button" onClick={onClose}>Cancelar</button>
-          {onDelete && <button type="button" className="danger" onClick={() => window.confirm(`¿Quitar a ${p.name}?`) && onDelete()}>Quitar</button>}
+          <button type="submit" className="primary">{t('Guardar')}</button>
+          <button type="button" onClick={onClose}>{t('Cancelar')}</button>
+          {onDelete && <button type="button" className="danger" onClick={() => window.confirm(t('¿Quitar a {name}?', { name: p.name })) && onDelete()}>{t('Quitar')}</button>}
         </div>
       </form>
     </div>

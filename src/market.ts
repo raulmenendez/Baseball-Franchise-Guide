@@ -1,5 +1,6 @@
 import { depthChart, teamStrength, teamSummary, playsPosition, SLOTS, type PositionDepth } from './analysis';
 import { isMine, type Franchise, type Player, type Position, type Strategy } from './types';
+import { t } from './i18n';
 
 const POT_BONUS: Record<string, number> = { A: 6, B: 3, C: 1, D: 0 };
 
@@ -34,6 +35,8 @@ export interface Fit {
   gain: number; // OVR gained at that spot
   score: number;
   reasons: string[];
+  /** Tone of each reason, same order: highlights pros and cons in the list */
+  tones: ('pro' | 'con' | '')[];
   cost: number; // salary
   overBudget: boolean;
   value: number;
@@ -58,23 +61,25 @@ export function evaluateFit(p: Player, f: Franchise, depth: PositionDepth[] = de
   const gain = best?.gain ?? 0;
 
   const reasons: string[] = [];
+  const tones: Fit['tones'] = [];
+  const add = (r: string, tone: 'pro' | 'con' | '' = '') => { reasons.push(r); tones.push(tone); };
   if (best && gain > 0) {
-    reasons.push(best.replaces ? `Mejora a ${best.replaces.name} en ${best.position} (+${gain.toFixed(0)} OVR)` : `Cubre un hueco en ${best.position}`);
+    add(best.replaces ? t('Mejora a {name} en {pos} (+{n} OVR)', { name: best.replaces.name, pos: best.position, n: gain.toFixed(0) }) : t('Cubre un hueco en {pos}', { pos: best.position }), 'pro');
   } else if (best) {
-    reasons.push(`No supera a tus titulares en ${best.position}; sería suplente`);
+    add(t('No supera a tus titulares en {pos}; sería suplente', { pos: best.position }), 'con');
   }
-  if (p.age <= 25 && (p.potential === 'A' || p.potential === 'B')) reasons.push(`Joven con potencial ${p.potential}`);
-  if (p.age >= 33) reasons.push(`Veterano (${p.age} años): rendimiento a corto plazo`);
-  if (p.contract.salary > fairSalary(p.overall) * 1.3) reasons.push('Caro para su nivel');
-  else if (p.contract.salary < fairSalary(p.overall) * 0.6 && p.contract.salary > 0) reasons.push('Contrato barato para su nivel');
-  if (overBudget) reasons.push(`Te pasa del presupuesto (${(payroll + extra).toFixed(1)} de ${f.budget} M$)`);
+  if (p.age <= 25 && (p.potential === 'A' || p.potential === 'B')) add(t('Joven con potencial {p}', { p: p.potential }));
+  if (p.age >= 33) add(t('Veterano ({n} años): rendimiento a corto plazo', { n: p.age }));
+  if (p.contract.salary > fairSalary(p.overall) * 1.3) add(t('Caro para su nivel'), 'con');
+  else if (p.contract.salary < fairSalary(p.overall) * 0.6 && p.contract.salary > 0) add(t('Contrato barato para su nivel'));
+  if (overBudget) add(t('Te pasa del presupuesto ({a} de {b} M$)', { a: (payroll + extra).toFixed(1), b: f.budget! }), 'con');
 
   // Strategy decides how much "now" (gain) vs "future" (value) matters
   const wNow = strategy === 'win' ? 1.6 : strategy === 'rebuild' ? 0.4 : 1;
   const wFuture = strategy === 'win' ? 0.05 : strategy === 'rebuild' ? 0.25 : 0.12;
   const score = Math.max(gain, -5) * wNow * 3 + value * wFuture * 3 - (overBudget ? 15 : 0);
 
-  return { player: p, position: best?.position ?? null, replaces: best?.replaces ?? null, gain, score, reasons, cost: p.contract.salary, overBudget, value };
+  return { player: p, position: best?.position ?? null, replaces: best?.replaces ?? null, gain, score, reasons, tones, cost: p.contract.salary, overBudget, value };
 }
 
 export function rankCandidates(f: Franchise, candidates: Player[]): Fit[] {
@@ -125,12 +130,12 @@ export function evaluateTrade(f: Franchise, give: Player[], get: Player[]): Trad
   const dPayroll = sA.payroll - sB.payroll;
   const reasons: string[] = [];
 
-  reasons.push(`Nivel del equipo ahora: ${strengthBefore.toFixed(1)} → ${strengthAfter.toFixed(1)} (${dStrength >= 0 ? '+' : ''}${dStrength.toFixed(1)})`);
-  reasons.push(`Valor de los jugadores: das ${valueGive.toFixed(0)} y recibes ${valueGet.toFixed(0)} puntos (${dValue >= 0 ? '+' : ''}${dValue.toFixed(0)})`);
-  reasons.push(`Nómina: ${sB.payroll.toFixed(1)} → ${sA.payroll.toFixed(1)} M$ (${dPayroll >= 0 ? '+' : ''}${dPayroll.toFixed(1)})${f.budget && sA.payroll > f.budget ? ` · te pasas del presupuesto de ${f.budget} M$` : ''}`);
-  reasons.push(`Edad media: ${sB.avgAge.toFixed(1)} → ${sA.avgAge.toFixed(1)}`);
+  reasons.push(`${t('Nivel del equipo ahora')}: ${strengthBefore.toFixed(1)} → ${strengthAfter.toFixed(1)} (${dStrength >= 0 ? '+' : ''}${dStrength.toFixed(1)})`);
+  reasons.push(`${t('Valor de los jugadores: das {a} y recibes {b} puntos', { a: valueGive.toFixed(0), b: valueGet.toFixed(0) })} (${dValue >= 0 ? '+' : ''}${dValue.toFixed(0)})`);
+  reasons.push(`${t('Nómina')}: ${sB.payroll.toFixed(1)} → ${sA.payroll.toFixed(1)} M$ (${dPayroll >= 0 ? '+' : ''}${dPayroll.toFixed(1)})${f.budget && sA.payroll > f.budget ? ` · ${t('te pasas del presupuesto de {n} M$', { n: f.budget })}` : ''}`);
+  reasons.push(`${t('Edad media')}: ${sB.avgAge.toFixed(1)} → ${sA.avgAge.toFixed(1)}`);
   const newHoles = dA.filter((d, i) => d.starters.length < dB[i].starters.length && d.starters.length < SLOTS[d.position]);
-  if (newHoles.length) reasons.push(`Te deja huecos en ${newHoles.map((d) => d.position).join(', ')}`);
+  if (newHoles.length) reasons.push(t('Te deja huecos en {list}', { list: newHoles.map((d) => d.position).join(', ') }));
 
   // Each strategy weighs "now" vs "future" differently
   const wNow = strategy === 'win' ? 12 : strategy === 'rebuild' ? 3 : 7;
@@ -141,9 +146,9 @@ export function evaluateTrade(f: Franchise, give: Player[], get: Player[]): Trad
 
   const verdict: TradeResult['verdict'] = relative > 0.15 ? 'good' : relative < -0.15 ? 'bad' : 'fair';
   const headline =
-    verdict === 'good' ? (dStrength > 0 && dValue >= 0 ? 'Te conviene: mejoras ahora y en valor' : dStrength > 0 ? 'Te conviene para ganar ya' : 'Te conviene a futuro')
-      : verdict === 'bad' ? (dStrength < 0 && dValue < 0 ? 'No te conviene: pierdes nivel y valor' : dStrength < 0 ? 'No te conviene: empeora el equipo' : 'No te conviene: das más de lo que recibes')
-        : 'Equilibrado: depende de lo que busques';
+    verdict === 'good' ? t(dStrength > 0 && dValue >= 0 ? 'Te conviene: mejoras ahora y en valor' : dStrength > 0 ? 'Te conviene para ganar ya' : 'Te conviene a futuro')
+      : verdict === 'bad' ? t(dStrength < 0 && dValue < 0 ? 'No te conviene: pierdes nivel y valor' : dStrength < 0 ? 'No te conviene: empeora el equipo' : 'No te conviene: das más de lo que recibes')
+        : t('Equilibrado: depende de lo que busques');
   return {
     give, get, valueGive, valueGet, strengthBefore, strengthAfter,
     payrollBefore: sB.payroll, payrollAfter: sA.payroll, ageBefore: sB.avgAge, ageAfter: sA.avgAge,

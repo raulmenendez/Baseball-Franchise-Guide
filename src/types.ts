@@ -1,10 +1,12 @@
+import { t } from './i18n';
+
 export const POSITIONS = ['SP', 'RP', 'CP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'] as const;
 export type Position = (typeof POSITIONS)[number];
 
 export const LEVELS = ['MLB', 'AAA', 'AA', 'A+', 'A', 'Rookie'] as const;
 export type Level = (typeof LEVELS)[number];
 /** Display names: the stored value stays 'MLB' so saved data keeps working. */
-export const levelLabel = (l: Level) => (l === 'MLB' ? 'Primer equipo' : l);
+export const levelLabel = (l: Level) => (l === 'MLB' ? t('Primer equipo') : l);
 
 export const CONTRACT_STATUSES = ['Firmado', 'Arbitraje', 'Pre-arbitraje', 'Opción', 'Agente libre'] as const;
 export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
@@ -132,7 +134,7 @@ export const isPitcher = (p: Position) => p === 'SP' || p === 'RP' || p === 'CP'
 export const FREE_AGENT = 'FA';
 export const isMine = (p: Player) => !p.team;
 export const isFreeAgent = (p: Player) => p.team === FREE_AGENT;
-export const teamLabel = (p: Player) => (!p.team ? 'Mi equipo' : p.team === FREE_AGENT ? 'Agente libre' : p.team);
+export const teamLabel = (p: Player) => (!p.team ? t('Mi equipo') : p.team === FREE_AGENT ? t('Agente libre') : p.team);
 
 export type Strategy = 'win' | 'balanced' | 'rebuild';
 export const STRATEGIES: { id: Strategy; label: string; hint: string }[] = [

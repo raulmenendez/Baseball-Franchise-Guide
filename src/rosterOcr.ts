@@ -1,3 +1,4 @@
+import { t as tr } from './i18n';
 import { POSITIONS, type Hand, type Position } from './types';
 
 /** One player row read from a photo, before the user reviews it. */
@@ -101,9 +102,9 @@ export function parseRosterText(text: string): OcrRow[] {
 
     const row: OcrRow = { include: true, name, pos, potential, bats, throws, salary, raw: line, warnings: [] };
     assignNumbers(row, ints, header.numeric);
-    if (!row.pos) row.warnings.push('Sin posición');
-    if (row.ovr === undefined) row.warnings.push('Sin OVR');
-    if (row.name.length < 3) row.warnings.push('Revisa el nombre');
+    if (!row.pos) row.warnings.push(tr('Sin posición'));
+    if (row.ovr === undefined) row.warnings.push(tr('Sin OVR'));
+    if (row.name.length < 3) row.warnings.push(tr('Revisa el nombre'));
     row.include = !!row.pos && row.name.length >= 3;
     rows.push(row);
   });

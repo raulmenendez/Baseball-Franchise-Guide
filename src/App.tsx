@@ -7,8 +7,11 @@ import { byDivision, defaultTeams, myTeam, nickname, type LeagueTeam } from './l
 import TeamBadge from './components/TeamBadge';
 import Disclaimer from './components/Disclaimer';
 import { OPENING_DAY } from './schedule';
+import { t, usePrefs } from './i18n';
+import Preferences from './components/Preferences';
 
 export default function App() {
+  usePrefs(); // re-render everything when the language or theme changes
   const [franchises, setFranchises] = useState<Franchise[]>(loadFranchises);
   const [openId, setOpenId] = useState<string | null>(() => loadFranchises()[0]?.id ?? null);
 
@@ -20,7 +23,7 @@ export default function App() {
     setFranchises((list) => list.map((x) => (x.id === f.id ? { ...f, updatedAt: new Date().toISOString() } : x)));
 
   const remove = (id: string) => {
-    if (!window.confirm('¿Borrar esta franquicia y todos sus datos?')) return;
+    if (!window.confirm(t('¿Borrar esta franquicia y todos sus datos?'))) return;
     setFranchises((list) => list.filter((x) => x.id !== id));
     setOpenId(null);
   };
@@ -43,29 +46,29 @@ export default function App() {
       <header className="homehero">
         <div className="brand">
           <span className="logo" aria-hidden>⚾</span>
-          <div><p className="kicker">Baseball Franchise Guide</p><p className="brandname">Temporada 2026</p></div>
+          <div><p className="kicker">Baseball Franchise Guide</p><p className="brandname">{t('Temporada')} 2026</p></div>
+          <Preferences compact />
         </div>
-        <h1>Lleva tu franquicia al día con el calendario real</h1>
+        <h1>{t('Lleva tu franquicia al día con el calendario real')}</h1>
         <p className="lead">
-          En la primera temporada tu partida juega el calendario real de 2026. La app te dice qué toca cada día, cómo va tu
-          equipo frente a la realidad y te ayuda con fichajes, traspasos y el draft.
+          {t('En la primera temporada tu partida juega el calendario real de 2026. La app te dice qué toca cada día, cómo va tu equipo frente a la realidad y te ayuda con fichajes, traspasos y el draft.')}
         </p>
         <div className="chips">
-          <span>📅 Agenda real</span><span>🔁 Traspasos</span><span>✍️ Agentes libres</span><span>📷 Fotos</span>
+          <span>📅 {t('Agenda real')}</span><span>🔁 {t('Traspasos')}</span><span>✍️ {t('Agentes libres')}</span><span>📷 {t('Fotos')}</span>
         </div>
       </header>
 
       <main className="content">
         {franchises.length > 0 && (
           <section>
-            <h2 className="eyebrow-dark">Tus partidas</h2>
+            <h2 className="eyebrow-dark">{t('Tus partidas')}</h2>
             <div className="saves">
               {franchises.map((f) => {
-                const t = myTeam(f);
+                const tm = myTeam(f);
                 return (
-                  <button key={f.id} className="save" onClick={() => setOpenId(f.id)} style={{ borderColor: t?.color }}>
-                    <TeamBadge team={t} />
-                    <span><strong>{f.team}</strong><small>Temporada {f.season} · {f.players.filter((p) => !p.team).length} jugadores</small></span>
+                  <button key={f.id} className="save" onClick={() => setOpenId(f.id)} style={{ borderColor: tm?.color }}>
+                    <TeamBadge team={tm} />
+                    <span><strong>{f.team}</strong><small>{t('Temporada')} {f.season} · {t('{n} jugadores', { n: f.players.filter((p) => !p.team).length })}</small></span>
                     <span className="go">›</span>
                   </button>
                 );
@@ -75,19 +78,19 @@ export default function App() {
         )}
 
         <section>
-          <h2 className="eyebrow-dark">{franchises.length ? 'Empezar otra partida' : '¿Con qué equipo juegas?'}</h2>
-          <p className="muted">La app toma los colores de tu equipo. Puedes cambiarlo más tarde en Datos.</p>
+          <h2 className="eyebrow-dark">{franchises.length ? t('Empezar otra partida') : t('¿Con qué equipo juegas?')}</h2>
+          <p className="muted">{t('La app toma los colores de tu equipo. Puedes cambiarlo más tarde en Ajustes.')}</p>
           {byDivision(defaultTeams()).map((l) => (
             <div key={l.league}>
-              <h3 className="leaguetitle">{l.league}</h3>
+              <h3 className="leaguetitle">{t(l.league)}</h3>
               {l.divisions.map((d) => (
                 <div key={d.division}>
-                  <h4 className="divtitle">{d.division}</h4>
+                  <h4 className="divtitle">{t(d.division)}</h4>
                   <div className="teamgrid">
-                    {d.teams.map((t) => (
-                      <button key={t.id} className="teampick" onClick={() => start(t)}>
-                        <TeamBadge team={t} />
-                        <span><small>{t.city}</small><strong>{nickname(t)}</strong></span>
+                    {d.teams.map((tm) => (
+                      <button key={tm.id} className="teampick" onClick={() => start(tm)}>
+                        <TeamBadge team={tm} />
+                        <span><small>{tm.city}</small><strong>{nickname(tm)}</strong></span>
                       </button>
                     ))}
                   </div>
@@ -95,7 +98,7 @@ export default function App() {
               ))}
             </div>
           ))}
-          <p className="center"><button className="linkish" onClick={() => { const d = demoFranchise(); setFranchises((l) => [...l, d]); setOpenId(d.id); }}>O prueba con una partida de ejemplo</button></p>
+          <p className="center"><button className="linkish" onClick={() => { const d = demoFranchise(); setFranchises((l) => [...l, d]); setOpenId(d.id); }}>{t('O prueba con una partida de ejemplo')}</button></p>
         </section>
         <Disclaimer />
       </main>
