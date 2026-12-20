@@ -1,19 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Franchise } from '../types';
 import { myTeam, teamByAbbr, teamsOf, nickname } from '../league';
 import {
-  KEY_DATES, MONTHS_LONG, OPENING_DAY, addDays, gameKey, loadSchedule, realResult, record, shortDate, standings, weekday,
+  KEY_DATES, OPENING_DAY, addDays, gameKey, loadSchedule, realResult, record, shortDate, standings, weekday,
   type Game, type Schedule,
 } from '../schedule';
 import { depthChart, teamStrength } from '../analysis';
 import TeamBadge from './TeamBadge';
+import SeasonCalendar from './SeasonCalendar';
 
-interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'market' | 'photo' | 'summary') => void }
+interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'market' | 'photo' | 'summary') => void; calendarSignal?: number }
 
-export default function Agenda({ franchise, onChange, goTo }: Props) {
+export default function Agenda({ franchise, onChange, goTo, calendarSignal = 0 }: Props) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [calOpen, setCalOpen] = useState(false);
   useEffect(() => { loadSchedule().then(setSchedule); }, []);
+  // The centre button of the bottom bar opens the calendar when you are already on the agenda
+  const firstSignal = useRef(calendarSignal);
+  useEffect(() => { if (calendarSignal !== firstSignal.current) setCalOpen(true); }, [calendarSignal]);
 
   const me = myTeam(franchise);
   const day = franchise.currentDate ?? OPENING_DAY;
@@ -52,7 +56,7 @@ export default function Agenda({ franchise, onChange, goTo }: Props) {
         <p className="muted-light">En la primera temporada el juego sigue el calendario real. Pon el día de tu partida y te digo qué toca.</p>
         <div className="daypicker">
           <button aria-label="Día anterior" onClick={() => setDay(addDays(day, -1))}>‹</button>
-          <input type="date" value={day} min="2026-02-01" max="2026-11-30" onChange={(e) => e.target.value && setDay(e.target.value)} />
+          <button className="datebtn" onClick={() => setCalOpen(true)}>📅 {weekday(day)} {shortDate(day)}</button>
           <button aria-label="Día siguiente" onClick={() => setDay(addDays(day, 1))}>›</button>
           {next && next.date !== day && <button className="pill" onClick={() => setDay(next.date)}>Ir al próximo partido</button>}
         </div>
@@ -72,7 +76,7 @@ export default function Agenda({ franchise, onChange, goTo }: Props) {
       </section>
 
       {next ? (
-        <GameCard franchise={franchise} game={next} day={day} strength={hasRoster ? strength : null} schedule={schedule}
+        <GameCard franchise={franchise} game={next} day={day} strength={hasRoster ? strength : null} schedule={schedule} onCalendar={() => setCalOpen(true)}
           result={results[gameKey(next)]} onResult={(r) => onChange({ ...franchise, results: setResult(results, gameKey(next), r) })} />
       ) : (
         <section className="card"><h2 style={{ marginTop: 0 }}>Temporada regular terminada</h2><p className="muted">Tu equipo ya ha jugado sus 162 partidos.</p></section>
@@ -116,13 +120,12 @@ export default function Agenda({ franchise, onChange, goTo }: Props) {
         </table>
       </section>
 
-      <section className="card">
-        <div className="row" style={{ justifyContent: 'space-between', margin: 0 }}>
-          <h3 className="sectiontitle" style={{ margin: 0 }}>Calendario de tu equipo</h3>
-          <button onClick={() => setShowAll(!showAll)}>{showAll ? 'Ocultar' : 'Ver los 162 partidos'}</button>
-        </div>
-        {showAll && <FullCalendar franchise={franchise} games={games} day={day} onPick={setDay} />}
+      <section className="card clickable" onClick={() => setCalOpen(true)}>
+        <h3 className="sectiontitle" style={{ margin: 0 }}>📅 Calendario de la temporada</h3>
+        <p className="muted" style={{ margin: '0.3rem 0 0' }}>Los 162 partidos de tu equipo por meses, con los hitos (draft, All-Star, traspasos…) y tus resultados.</p>
       </section>
+
+      {calOpen && <SeasonCalendar franchise={franchise} schedule={schedule} onChange={onChange} onClose={() => setCalOpen(false)} />}
 
       <section className="card clickable" onClick={() => goTo('photo')}>
         <h3 className="sectiontitle" style={{ margin: 0 }}>📷 Sincroniza con fotos</h3>
@@ -139,8 +142,8 @@ function setResult(results: Record<string, [number, number]>, key: string, r: [n
 
 const daysBetween = (a: string, b: string) => Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 86400000);
 
-function GameCard({ franchise, game, day, strength, schedule, result, onResult }: {
-  franchise: Franchise; game: Game; day: string; strength: number | null; schedule: Schedule;
+function GameCard({ franchise, game, day, strength, schedule, result, onResult, onCalendar }: {
+  franchise: Franchise; game: Game; day: string; strength: number | null; schedule: Schedule; onCalendar: () => void;
   result?: [number, number]; onResult: (r: [number, number] | null) => void;
 }) {
   const me = myTeam(franchise)!;
@@ -160,6 +163,7 @@ function GameCard({ franchise, game, day, strength, schedule, result, onResult }
     <section className="gamecard">
       <div className="gamehead">
         <span className="eyebrow">⚾ Día de partido · {when} · {game.away ? 'Fuera' : 'En casa'}{game.n > 1 ? ' · 2º del doble' : ''}</span>
+        <button className="callink" onClick={onCalendar}>📅 Calendario</button>
       </div>
       <div className="matchup">
         <div className="side">
@@ -185,33 +189,5 @@ function GameCard({ franchise, game, day, strength, schedule, result, onResult }
         </form>
       </div>
     </section>
-  );
-}
-
-function FullCalendar({ franchise, games, day, onPick }: { franchise: Franchise; games: Game[]; day: string; onPick: (d: string) => void }) {
-  const months = new Map<number, Game[]>();
-  for (const g of games) { const m = Number(g.date.slice(5, 7)); months.set(m, [...(months.get(m) ?? []), g]); }
-  const results = franchise.results ?? {};
-  return (
-    <div className="fullcal">
-      {[...months.entries()].map(([m, list]) => (
-        <div key={m}>
-          <h4>{MONTHS_LONG[m - 1]}</h4>
-          <ul>
-            {list.map((g) => {
-              const r = realResult(g); const mine = results[gameKey(g)];
-              return (
-                <li key={gameKey(g)} className={g.date === day ? 'today' : g.date < day ? 'past' : ''} onClick={() => onPick(g.date)}>
-                  <span className="d">{weekday(g.date)} {Number(g.date.slice(8, 10))}</span>
-                  <span className="o">{g.away ? '@' : 'vs'} {g.rival}</span>
-                  <span className={r ? (r[0] > r[1] ? 'win' : 'loss') : ''}>{r ? `${r[0] > r[1] ? 'G' : 'P'} ${r[0]}-${r[1]}` : ''}</span>
-                  <span className="mine">{mine ? `Tú: ${mine[0]}-${mine[1]}` : ''}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </div>
   );
 }
