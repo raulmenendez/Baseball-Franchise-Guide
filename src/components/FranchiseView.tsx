@@ -17,6 +17,7 @@ interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onBack
 export default function FranchiseView({ franchise, onChange, onBack, onDelete }: Props) {
   const [tab, setTab] = useState<Tab>('agenda');
   const go = (t: Tab) => { setTab(t); window.scrollTo(0, 0); };
+  const [calSignal, setCalSignal] = useState(0);
   const [editing, setEditing] = useState<Player | 'new' | null>(null);
   const [newTeam, setNewTeam] = useState<string | undefined>(undefined);
 
@@ -38,7 +39,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
         <button className={`ghost settings ${tab === 'data' ? 'on' : ''}`} onClick={() => go('data')} aria-label="Datos y ajustes">⚙︎</button>
       </header>
       <main className="content withnav">
-        {tab === 'agenda' && <Agenda franchise={franchise} onChange={onChange} goTo={go} />}
+        {tab === 'agenda' && <Agenda franchise={franchise} onChange={onChange} goTo={go} calendarSignal={calSignal} />}
         {tab === 'summary' && <Summary franchise={franchise} onSelect={setEditing} />}
         {tab === 'roster' && <Roster players={franchise.players.filter(isMine)} onSelect={setEditing} onAdd={() => { setNewTeam(undefined); setEditing('new'); }} />}
         {tab === 'market' && <Market franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={(team) => { setNewTeam(team); setEditing('new'); }} />}
@@ -49,7 +50,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
       <nav className="bottomnav" aria-label="Secciones">
         <NavBtn icon="📋" label="Equipo" on={tab === 'summary'} onClick={() => go('summary')} />
         <NavBtn icon="👥" label="Plantilla" on={tab === 'roster'} onClick={() => go('roster')} />
-        <button className={`navcenter ${tab === 'agenda' ? 'on' : ''}`} onClick={() => go('agenda')} aria-label="Agenda"><span>📅</span></button>
+        <button className={`navcenter ${tab === 'agenda' ? 'on' : ''}`} onClick={() => (tab === 'agenda' ? setCalSignal((n) => n + 1) : go('agenda'))} aria-label="Agenda y calendario"><span>📅</span></button>
         <NavBtn icon="🔁" label="Mercado" on={tab === 'market'} onClick={() => go('market')} />
         <NavBtn icon="📷" label="Foto" on={tab === 'photo'} onClick={() => go('photo')} />
       </nav>

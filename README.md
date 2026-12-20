@@ -6,7 +6,8 @@ App web (instalable en el móvil) para llevar el seguimiento de el modo franquic
 
 1. En la pantalla inicial eliges tu equipo (los 30, por liga y división). La app toma sus colores.
 2. La **Agenda** es la pantalla principal: pones el día en que está tu partida y ves el partido que toca, el resultado real, la serie, los próximos rivales, las fechas clave (draft, All-Star, cierre de traspasos, fin de temporada), tu balance frente a la realidad y la clasificación real de tu división a esa fecha. Puedes apuntar el resultado de cada partido de tu partida.
-3. Desde la barra inferior: Equipo, Plantilla, Agenda, Mercado y Foto. Los ajustes y la copia de seguridad están en el engranaje.
+3. El **Calendario** (botón central o desde la agenda) muestra los 162 partidos por meses con el rival y si es fuera, los hitos (inicio, draft, All-Star, cierre de traspasos, fin, playoffs) y los resultados de tu partida o los reales. Tocando un día apuntas el resultado o marcas que tu partida está en ese día.
+4. Desde la barra inferior: Equipo, Plantilla, Agenda, Mercado y Foto. Los ajustes y la copia de seguridad están en el engranaje.
 
 El calendario real de 2026 (2.429 partidos con resultado) está en `src/data/schedule-2026.json`. Se genera con `scripts/build-schedule.mjs` desde la API pública de estadísticas de MLB, mediante el workflow *Build real schedule*.
 
