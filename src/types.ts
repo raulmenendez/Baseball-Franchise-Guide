@@ -76,6 +76,10 @@ export interface Franchise {
   teams?: import('./league').LeagueTeam[];
   /** Your team within `teams` */
   myTeamId?: string;
+  /** Day your save is on (YYYY-MM-DD) */
+  currentDate?: string;
+  /** Results in your save, keyed by gameKey(): [your runs, rival runs] */
+  results?: Record<string, [number, number]>;
   /** How the assistant weighs now vs. future */
   strategy?: Strategy;
   players: Player[];

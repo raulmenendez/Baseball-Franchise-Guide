@@ -2,7 +2,15 @@
 
 App web (instalable en el móvil) para llevar el seguimiento de el modo franquicia offline de videojuegos de béisbol (Xbox o PlayStation) y ayudar a decidir fichajes, traspasos, free agents y draft.
 
-## Qué hace ahora (paso 1)
+## Cómo funciona
+
+1. En la pantalla inicial eliges tu equipo (los 30, por liga y división). La app toma sus colores.
+2. La **Agenda** es la pantalla principal: pones el día en que está tu partida y ves el partido que toca, el resultado real, la serie, los próximos rivales, las fechas clave (draft, All-Star, cierre de traspasos, fin de temporada), tu balance frente a la realidad y la clasificación real de tu división a esa fecha. Puedes apuntar el resultado de cada partido de tu partida.
+3. Desde la barra inferior: Equipo, Plantilla, Agenda, Mercado y Foto. Los ajustes y la copia de seguridad están en el engranaje.
+
+El calendario real de 2026 (2.429 partidos con resultado) está en `src/data/schedule-2026.json`. Se genera con `scripts/build-schedule.mjs` desde la API pública de estadísticas de MLB, mediante el workflow *Build real schedule*.
+
+## Qué más hace
 
 - Varias franquicias, guardadas en el propio dispositivo (localStorage). Sin cuentas ni servidor.
 - Plantilla completa: posición principal y secundarias, nivel (primer equipo a Rookie), OVR, potencial, edad, mano, contrato y ratings del juego.

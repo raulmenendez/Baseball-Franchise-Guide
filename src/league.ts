@@ -9,6 +9,8 @@ export interface LeagueTeam {
   division: string;
   color?: string;
   color2?: string;
+  /** City shown above the nickname */
+  city?: string;
 }
 
 export const LEAGUES = ['Liga Americana', 'Liga Nacional'] as const;
@@ -50,7 +52,13 @@ const raw: [string, string, string, string, string, string][] = [
 ];
 
 export const defaultTeams = (): LeagueTeam[] =>
-  raw.map(([name, abbr, league, division, color, color2]) => ({ id: abbr.toLowerCase(), name, abbr, league, division, color, color2 }));
+  raw.map(([name, abbr, league, division, color, color2]) => ({ id: abbr.toLowerCase(), name, abbr, league, division, color, color2, city: CITIES[abbr] }));
+
+const CITIES: Record<string, string> = { BAL: 'Baltimore', BOS: 'Boston', NYY: 'New York', TB: 'Tampa Bay', TOR: 'Toronto', CWS: 'Chicago', CLE: 'Cleveland', DET: 'Detroit', KC: 'Kansas City', MIN: 'Minnesota', HOU: 'Houston', LAA: 'Los Angeles', ATH: 'Sacramento', SEA: 'Seattle', TEX: 'Texas', ATL: 'Atlanta', MIA: 'Miami', NYM: 'New York', PHI: 'Philadelphia', WSH: 'Washington', CHC: 'Chicago', CIN: 'Cincinnati', MIL: 'Milwaukee', PIT: 'Pittsburgh', STL: 'St. Louis', ARI: 'Arizona', COL: 'Colorado', LAD: 'Los Angeles', SD: 'San Diego', SF: 'San Francisco' };
+
+/** Nickname without the city ("Blue Jays"), or the whole name if it was renamed. */
+export const nickname = (t: LeagueTeam) => (t.city && t.name.startsWith(t.city + ' ') ? t.name.slice(t.city.length + 1) : t.name);
+export const teamByAbbr = (f: Franchise, abbr: string) => teamsOf(f).find((t) => t.abbr === abbr);
 
 /** Colours for a team by name (players store team names). */
 export const teamColors = (f: Franchise, name?: string) => {
@@ -59,7 +67,7 @@ export const teamColors = (f: Franchise, name?: string) => {
 };
 
 /** Teams of a franchise (older saves get the default league). */
-export const teamsOf = (f: Franchise): LeagueTeam[] => f.teams ?? defaultTeams();
+export const teamsOf = (f: Franchise): LeagueTeam[] => (f.teams ? f.teams.map((t) => (t.city ? t : { ...t, city: CITIES[t.abbr] })) : defaultTeams());
 export const myTeam = (f: Franchise): LeagueTeam | undefined => teamsOf(f).find((t) => t.id === f.myTeamId);
 /** Other teams, for "where is this player" pickers. */
 export const rivalTeams = (f: Franchise) => teamsOf(f).filter((t) => t.id !== f.myTeamId);

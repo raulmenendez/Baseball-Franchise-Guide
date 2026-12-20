@@ -1,0 +1,35 @@
+name: Build real schedule
+
+# Downloads the real 2026 schedule with final scores into src/data/schedule-2026.json and commits it
+# to the branch when it changed. Run by hand, or on pull requests that touch the script.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/build-schedule.mjs
+      - .github/workflows/build-schedule.yml
+
+permissions:
+  contents: write
+
+jobs:
+  schedule:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/build-schedule.mjs 2026 src/data/schedule-2026.json
+      - name: Commit the schedule if it changed
+        run: |
+          if git diff --quiet --exit-code -- src/data/schedule-2026.json 2>/dev/null && git ls-files --error-unmatch src/data/schedule-2026.json >/dev/null 2>&1; then
+            echo "No changes"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
+          git add src/data/schedule-2026.json
+          git commit -m "Calendario real 2026 actualizado"
+          git push
