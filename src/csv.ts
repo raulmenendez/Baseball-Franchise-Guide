@@ -15,7 +15,7 @@ const ALIASES: Record<string, string> = {
   salario: 'salary', salary: 'salary', sueldo: 'salary',
   anos: 'years', years: 'years', 'anos restantes': 'years', yrs: 'years',
   contrato: 'status', status: 'status', estado: 'status',
-  notas: 'notes', notes: 'notes',
+  notas: 'notes', notes: 'notes', equipo: 'team', team: 'team',
   // ratings
   'con r': 'contactR', 'contact r': 'contactR', contactr: 'contactR',
   'con l': 'contactL', 'contact l': 'contactL', contactl: 'contactL',
@@ -64,6 +64,13 @@ const toNum = (s: string | undefined) => {
   return Number.isFinite(n) ? n : undefined;
 };
 
+const toTeam = (s: string | undefined) => {
+  const n = norm(s || '');
+  if (!n || ['mi equipo', 'yo', 'mine', 'propio'].includes(n)) return undefined;
+  if (['fa', 'agente libre', 'agentes libres', 'libre', 'free agent'].includes(n)) return 'FA';
+  return (s || '').trim();
+};
+
 export interface CsvResult { players: Player[]; errors: string[]; unknownColumns: string[] }
 
 export function parseRosterCsv(text: string): CsvResult {
@@ -88,7 +95,8 @@ export function parseRosterCsv(text: string): CsvResult {
     for (const [k, v] of Object.entries(row)) if (RATING_KEYS.has(k)) {
       const n = toNum(v); if (n !== undefined) (ratings as Record<string, number>)[k] = n;
     }
-    const lvl = (LEVELS as readonly string[]).find((l) => norm(l) === norm(row.level || '')) as Level | undefined;
+    const lvlRaw = norm(row.level || '');
+    const lvl = (['primer equipo', 'majors', 'grandes ligas', 'gl'].includes(lvlRaw) ? 'MLB' : (LEVELS as readonly string[]).find((l) => norm(l) === lvlRaw)) as Level | undefined;
     const st = (CONTRACT_STATUSES as readonly string[]).find((l) => norm(l) === norm(row.status || '')) as ContractStatus | undefined;
     players.push({
       id: newId(),
@@ -104,6 +112,7 @@ export function parseRosterCsv(text: string): CsvResult {
       contract: { salary: toNum(row.salary) ?? 0, yearsLeft: toNum(row.years) ?? 1, status: st ?? 'Firmado' },
       ratings,
       notes: row.notes || undefined,
+      team: toTeam(row.team),
     });
   });
   return { players, errors, unknownColumns };
@@ -111,5 +120,5 @@ export function parseRosterCsv(text: string): CsvResult {
 
 export const CSV_TEMPLATE =
   'Nombre;Pos;Secundarias;Edad;OVR;Pot;Batea;Lanza;Nivel;Salario;Años;Contrato\n' +
-  'Juan Pérez;SS;2B/3B;27;82;B;R;R;MLB;12.5;3;Firmado\n' +
+  'Juan Pérez;SS;2B/3B;27;82;B;R;R;Primer equipo;12.5;3;Firmado\n' +
   'Mario López;SP;;24;74;A;L;L;AAA;0.7;5;Pre-arbitraje\n';

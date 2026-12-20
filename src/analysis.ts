@@ -1,6 +1,6 @@
-import type { Franchise, Player, Position } from './types';
+import { isMine, type Player, type Position } from './types';
 
-/** How many MLB roster spots we expect at each position for a healthy depth chart. */
+/** How many first-team roster spots we expect at each position for a healthy depth chart. */
 export const SLOTS: Record<Position, number> = {
   SP: 5, RP: 7, CP: 1, C: 2, '1B': 1, '2B': 1, '3B': 1, SS: 1, LF: 1, CF: 1, RF: 1, DH: 1,
 };
@@ -13,27 +13,29 @@ export const playsPosition = (p: Player, pos: Position) =>
 
 export interface PositionDepth {
   position: Position;
-  players: Player[]; // sorted best first, MLB first then minors
+  players: Player[]; // sorted best first, first team then minors
   starters: Player[];
   starterAvg: number | null;
   flags: string[];
 }
 
-export function depthChart(f: Franchise): PositionDepth[] {
+/** Depth chart of your own team. Pass any roster to simulate moves (signings, trades). */
+export function depthChart(all: Player[]): PositionDepth[] {
+  const roster = all.filter(isMine);
   const order = ['MLB', 'AAA', 'AA', 'A+', 'A', 'Rookie'];
   const positions = Object.keys(SLOTS) as Position[];
   // Players who already start at their own primary position aren't counted as starters elsewhere
   // (a closer can still come from the bullpen).
   const startingAtPrimary = new Set<string>();
   for (const pos of positions) {
-    f.players
+    roster
       .filter((p) => p.level === 'MLB' && p.primaryPosition === pos)
       .sort((a, b) => b.overall - a.overall)
       .slice(0, SLOTS[pos])
       .forEach((p) => startingAtPrimary.add(p.id));
   }
   const raw = positions.map((position) => {
-    const players = f.players
+    const players = roster
       .filter((p) => playsPosition(p, position))
       // primary position counts a bit more than a secondary one
       .sort((a, b) =>
@@ -54,7 +56,7 @@ export function depthChart(f: Franchise): PositionDepth[] {
 
   for (const r of raw) {
     const slots = SLOTS[r.position];
-    if (r.starters.length < slots) { const n = slots - r.starters.length; r.flags.push(n === 1 ? "Falta 1 en MLB" : `Faltan ${n} en MLB`); };
+    if (r.starters.length < slots) { const n = slots - r.starters.length; r.flags.push(n === 1 ? "Falta 1 en el primer equipo" : `Faltan ${n} en el primer equipo`); };
     if (r.starterAvg !== null && r.starterAvg < teamAvg - 5) r.flags.push('Por debajo del nivel del equipo');
     if (r.starters.some((p) => p.age >= 33)) r.flags.push('Titular veterano (33+)');
     if (r.starters.some((p) => p.contract.yearsLeft <= 1 && p.contract.status !== 'Pre-arbitraje'))
@@ -66,11 +68,22 @@ export function depthChart(f: Franchise): PositionDepth[] {
   return raw;
 }
 
-export function teamSummary(f: Franchise) {
-  const mlb = f.players.filter((p) => p.level === 'MLB');
+export function teamSummary(all: Player[]) {
+  const mine = all.filter(isMine);
+  const mlb = mine.filter((p) => p.level === 'MLB');
   const payroll = mlb.reduce((s, p) => s + (p.contract.salary || 0), 0);
   const avgAge = mlb.length ? mlb.reduce((s, p) => s + p.age, 0) / mlb.length : 0;
   const avgOvr = mlb.length ? mlb.reduce((s, p) => s + p.overall, 0) / mlb.length : 0;
   const expiring = mlb.filter((p) => p.contract.yearsLeft <= 1).length;
-  return { mlbCount: mlb.length, total: f.players.length, payroll, avgAge, avgOvr, expiring };
+  return { mlbCount: mlb.length, total: mine.length, payroll, avgAge, avgOvr, expiring };
+}
+
+/** Average OVR of the projected starters, weighted by roster spots: one number for "how good is the team now". */
+export function teamStrength(depth: PositionDepth[]): number {
+  let sum = 0, n = 0;
+  for (const d of depth) {
+    if (d.position === 'CP' || d.position === 'DH') continue; // already counted inside RP / hitters
+    for (let i = 0; i < SLOTS[d.position]; i++) { sum += d.starters[i]?.overall ?? 50; n++; }
+  }
+  return n ? sum / n : 0;
 }

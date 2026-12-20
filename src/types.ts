@@ -3,13 +3,15 @@ export type Position = (typeof POSITIONS)[number];
 
 export const LEVELS = ['MLB', 'AAA', 'AA', 'A+', 'A', 'Rookie'] as const;
 export type Level = (typeof LEVELS)[number];
+/** Display names: the stored value stays 'MLB' so saved data keeps working. */
+export const levelLabel = (l: Level) => (l === 'MLB' ? 'Primer equipo' : l);
 
 export const CONTRACT_STATUSES = ['Firmado', 'Arbitraje', 'Pre-arbitraje', 'Opción', 'Agente libre'] as const;
 export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
 
 export type Hand = 'R' | 'L' | 'S';
 
-/** Ratings shown in MLB The Show player cards. All optional: fill in what you have. */
+/** Ratings shown on the game's player cards. All optional: fill in what you have. */
 export interface Ratings {
   // Hitting
   contactR?: number;
@@ -59,6 +61,8 @@ export interface Player {
   contract: Contract;
   ratings: Ratings;
   notes?: string;
+  /** Where the player is: undefined = your team, 'FA' = free agent, otherwise another team's name */
+  team?: string;
 }
 
 export interface Franchise {
@@ -68,6 +72,8 @@ export interface Franchise {
   season: number;
   /** Team payroll budget in millions */
   budget?: number;
+  /** How the assistant weighs now vs. future */
+  strategy?: Strategy;
   players: Player[];
   createdAt: string;
   updatedAt: string;
@@ -114,3 +120,15 @@ export const RATING_GROUPS: { title: string; fields: { key: keyof Ratings; label
 ];
 
 export const isPitcher = (p: Position) => p === 'SP' || p === 'RP' || p === 'CP';
+
+export const FREE_AGENT = 'FA';
+export const isMine = (p: Player) => !p.team;
+export const isFreeAgent = (p: Player) => p.team === FREE_AGENT;
+export const teamLabel = (p: Player) => (!p.team ? 'Mi equipo' : p.team === FREE_AGENT ? 'Agente libre' : p.team);
+
+export type Strategy = 'win' | 'balanced' | 'rebuild';
+export const STRATEGIES: { id: Strategy; label: string; hint: string }[] = [
+  { id: 'win', label: 'Ganar ya', hint: 'Prioriza el rendimiento inmediato aunque sean veteranos caros.' },
+  { id: 'balanced', label: 'Equilibrado', hint: 'Busca mejorar sin hipotecar el futuro.' },
+  { id: 'rebuild', label: 'Reconstruir', hint: 'Prioriza juventud, potencial y contratos baratos.' },
+];

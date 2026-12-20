@@ -1,0 +1,154 @@
+import { depthChart, teamStrength, teamSummary, playsPosition, SLOTS, type PositionDepth } from './analysis';
+import { isMine, type Franchise, type Player, type Position, type Strategy } from './types';
+
+const POT_BONUS: Record<string, number> = { A: 6, B: 3, C: 1, D: 0 };
+
+/** OVR a player is worth looking ahead: young players with potential count higher, veterans lower. */
+export function effectiveOvr(p: Player, strategy: Strategy = 'balanced'): number {
+  const pot = POT_BONUS[(p.potential ?? '').charAt(0)] ?? 1;
+  const youth = p.age <= 25 ? (pot * (26 - p.age)) / 4 : 0;
+  const decline = p.age >= 31 ? (p.age - 30) * 1.5 : 0;
+  const w = strategy === 'win' ? 0.5 : strategy === 'rebuild' ? 1.5 : 1;
+  return p.overall + youth * w - decline * w;
+}
+
+/** Rough market salary (M$/year) for a player of this OVR in the game's economy. */
+export const fairSalary = (ovr: number) => Math.max(0.7, (ovr - 60) * 1.2);
+
+/**
+ * Trade value in points. 85 OVR prime ≈ 90, 75 ≈ 40, 65 ≈ 10.
+ * Cheap contracts add value, overpaid ones take it away (up to 3 years counted).
+ */
+export function playerValue(p: Player, strategy: Strategy = 'balanced'): number {
+  const eff = effectiveOvr(p, strategy);
+  const worth = Math.max(0, eff - 55) ** 2 / 10;
+  const years = p.contract.status === 'Agente libre' ? 0 : Math.min(p.contract.yearsLeft, 3);
+  const surplus = (fairSalary(p.overall) - p.contract.salary) * years * (strategy === 'rebuild' ? 0.5 : 0.3);
+  return Math.max(0, worth + surplus);
+}
+
+export interface Fit {
+  player: Player;
+  position: Position | null;
+  replaces: Player | null;
+  gain: number; // OVR gained at that spot
+  score: number;
+  reasons: string[];
+  cost: number; // salary
+  overBudget: boolean;
+  value: number;
+}
+
+/** How much a player would improve your team, given current depth and strategy. */
+export function evaluateFit(p: Player, f: Franchise, depth: PositionDepth[] = depthChart(f.players)): Fit {
+  const strategy = f.strategy ?? 'balanced';
+  let best: { position: Position; replaces: Player | null; gain: number } | null = null;
+  for (const d of depth) {
+    if (d.position === 'DH' && p.primaryPosition !== 'DH') continue; // judge hitters at their glove position first
+    if (!playsPosition(p, d.position)) continue;
+    const slots = SLOTS[d.position];
+    const weakest = d.starters.length < slots ? null : d.starters[d.starters.length - 1];
+    const gain = (p.overall - (weakest?.overall ?? 55)) - (p.primaryPosition === d.position ? 0 : 2);
+    if (!best || gain > best.gain) best = { position: d.position, replaces: weakest, gain };
+  }
+  const payroll = teamSummary(f.players).payroll;
+  const extra = p.contract.salary - (best?.replaces && best.gain > 0 ? 0 : 0);
+  const overBudget = !!f.budget && payroll + extra > f.budget;
+  const value = playerValue(p, strategy);
+  const gain = best?.gain ?? 0;
+
+  const reasons: string[] = [];
+  if (best && gain > 0) {
+    reasons.push(best.replaces ? `Mejora a ${best.replaces.name} en ${best.position} (+${gain.toFixed(0)} OVR)` : `Cubre un hueco en ${best.position}`);
+  } else if (best) {
+    reasons.push(`No supera a tus titulares en ${best.position}; sería suplente`);
+  }
+  if (p.age <= 25 && (p.potential === 'A' || p.potential === 'B')) reasons.push(`Joven con potencial ${p.potential}`);
+  if (p.age >= 33) reasons.push(`Veterano (${p.age} años): rendimiento a corto plazo`);
+  if (p.contract.salary > fairSalary(p.overall) * 1.3) reasons.push('Caro para su nivel');
+  else if (p.contract.salary < fairSalary(p.overall) * 0.6 && p.contract.salary > 0) reasons.push('Contrato barato para su nivel');
+  if (overBudget) reasons.push(`Te pasa del presupuesto (${(payroll + extra).toFixed(1)} de ${f.budget} M$)`);
+
+  // Strategy decides how much "now" (gain) vs "future" (value) matters
+  const wNow = strategy === 'win' ? 1.6 : strategy === 'rebuild' ? 0.4 : 1;
+  const wFuture = strategy === 'win' ? 0.05 : strategy === 'rebuild' ? 0.25 : 0.12;
+  const score = Math.max(gain, -5) * wNow * 3 + value * wFuture * 3 - (overBudget ? 15 : 0);
+
+  return { player: p, position: best?.position ?? null, replaces: best?.replaces ?? null, gain, score, reasons, cost: p.contract.salary, overBudget, value };
+}
+
+export function rankCandidates(f: Franchise, candidates: Player[]): Fit[] {
+  const depth = depthChart(f.players);
+  return candidates.map((p) => evaluateFit(p, f, depth)).sort((a, b) => b.score - a.score);
+}
+
+export interface TradeResult {
+  give: Player[];
+  get: Player[];
+  valueGive: number;
+  valueGet: number;
+  strengthBefore: number;
+  strengthAfter: number;
+  payrollBefore: number;
+  payrollAfter: number;
+  ageBefore: number;
+  ageAfter: number;
+  positionChanges: { position: Position; before: number | null; after: number | null }[];
+  verdict: 'good' | 'fair' | 'bad';
+  headline: string;
+  reasons: string[];
+}
+
+/** Simulates the trade on your roster and judges it on value, team strength now, payroll and strategy. */
+export function evaluateTrade(f: Franchise, give: Player[], get: Player[]): TradeResult {
+  const strategy = f.strategy ?? 'balanced';
+  const giveIds = new Set(give.map((p) => p.id));
+  const getIds = new Set(get.map((p) => p.id));
+  const before = f.players;
+  const after = f.players
+    .filter((p) => !giveIds.has(p.id))
+    .map((p) => (getIds.has(p.id) ? { ...p, team: undefined, level: p.level } : p))
+    .concat(get.filter((p) => !f.players.some((x) => x.id === p.id)).map((p) => ({ ...p, team: undefined })));
+
+  const dB = depthChart(before), dA = depthChart(after);
+  const sB = teamSummary(before), sA = teamSummary(after);
+  const strengthBefore = teamStrength(dB), strengthAfter = teamStrength(dA);
+  const valueGive = give.reduce((s, p) => s + playerValue(p, strategy), 0);
+  const valueGet = get.reduce((s, p) => s + playerValue(p, strategy), 0);
+
+  const positionChanges = dB
+    .map((d, i) => ({ position: d.position, before: d.starterAvg, after: dA[i].starterAvg }))
+    .filter((c) => Math.abs((c.after ?? 0) - (c.before ?? 0)) >= 0.5);
+
+  const dStrength = strengthAfter - strengthBefore;
+  const dValue = valueGet - valueGive;
+  const dPayroll = sA.payroll - sB.payroll;
+  const reasons: string[] = [];
+
+  reasons.push(`Nivel del equipo ahora: ${strengthBefore.toFixed(1)} → ${strengthAfter.toFixed(1)} (${dStrength >= 0 ? '+' : ''}${dStrength.toFixed(1)})`);
+  reasons.push(`Valor de los jugadores: das ${valueGive.toFixed(0)} y recibes ${valueGet.toFixed(0)} puntos (${dValue >= 0 ? '+' : ''}${dValue.toFixed(0)})`);
+  reasons.push(`Nómina: ${sB.payroll.toFixed(1)} → ${sA.payroll.toFixed(1)} M$ (${dPayroll >= 0 ? '+' : ''}${dPayroll.toFixed(1)})${f.budget && sA.payroll > f.budget ? ` · te pasas del presupuesto de ${f.budget} M$` : ''}`);
+  reasons.push(`Edad media: ${sB.avgAge.toFixed(1)} → ${sA.avgAge.toFixed(1)}`);
+  const newHoles = dA.filter((d, i) => d.starters.length < dB[i].starters.length && d.starters.length < SLOTS[d.position]);
+  if (newHoles.length) reasons.push(`Te deja huecos en ${newHoles.map((d) => d.position).join(', ')}`);
+
+  // Each strategy weighs "now" vs "future" differently
+  const wNow = strategy === 'win' ? 12 : strategy === 'rebuild' ? 3 : 7;
+  const wValue = strategy === 'win' ? 0.4 : strategy === 'rebuild' ? 1 : 0.7;
+  const overBudget = !!f.budget && sA.payroll > f.budget && dPayroll > 0;
+  const score = dStrength * wNow + dValue * wValue - (overBudget ? 10 : 0) - newHoles.length * 10;
+  const relative = score / Math.max(20, valueGive);
+
+  const verdict: TradeResult['verdict'] = relative > 0.15 ? 'good' : relative < -0.15 ? 'bad' : 'fair';
+  const headline =
+    verdict === 'good' ? (dStrength > 0 && dValue >= 0 ? 'Te conviene: mejoras ahora y en valor' : dStrength > 0 ? 'Te conviene para ganar ya' : 'Te conviene a futuro')
+      : verdict === 'bad' ? (dStrength < 0 && dValue < 0 ? 'No te conviene: pierdes nivel y valor' : dStrength < 0 ? 'No te conviene: empeora el equipo' : 'No te conviene: das más de lo que recibes')
+        : 'Equilibrado: depende de lo que busques';
+  return {
+    give, get, valueGive, valueGet, strengthBefore, strengthAfter,
+    payrollBefore: sB.payroll, payrollAfter: sA.payroll, ageBefore: sB.avgAge, ageAfter: sA.avgAge,
+    positionChanges, verdict, headline, reasons,
+  };
+}
+
+export const othersOf = (players: Player[]) => players.filter((p) => !isMine(p));

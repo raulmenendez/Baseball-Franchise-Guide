@@ -1,22 +1,22 @@
-import type { Franchise, Player } from '../types';
+import { isMine, type Franchise, type Player } from '../types';
 import { depthChart, teamSummary, SLOTS } from '../analysis';
 
 export default function Summary({ franchise, onSelect }: { franchise: Franchise; onSelect: (p: Player) => void }) {
-  const s = teamSummary(franchise);
-  const depth = depthChart(franchise);
+  const s = teamSummary(franchise.players);
+  const depth = depthChart(franchise.players);
   const needs = depth.filter((d) => d.flags.length);
 
-  if (franchise.players.length === 0)
+  if (!franchise.players.some(isMine))
     return <p className="muted">Añade jugadores en la pestaña Plantilla o impórtalos desde Datos para ver el análisis del equipo.</p>;
 
   return (
     <>
       <section className="stats">
-        <Stat label="Jugadores MLB" value={`${s.mlbCount}/26`} />
+        <Stat label="Primer equipo" value={`${s.mlbCount}/26`} />
         <Stat label="Media OVR" value={s.avgOvr.toFixed(1)} />
         <Stat label="Edad media" value={s.avgAge.toFixed(1)} />
         <Stat
-          label="Nómina MLB"
+          label="Nómina"
           value={`${s.payroll.toFixed(1)} M$`}
           sub={franchise.budget ? `de ${franchise.budget} M$` : undefined}
           warn={!!franchise.budget && s.payroll > franchise.budget}

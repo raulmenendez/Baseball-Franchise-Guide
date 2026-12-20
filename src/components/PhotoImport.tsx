@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LEVELS, POSITIONS, type Franchise, type Level, type Player, type Position } from '../types';
+import { LEVELS, levelLabel, POSITIONS, type Franchise, type Level, type Player, type Position } from '../types';
 import { DEFAULT_PREP, loadImage, preprocess, recognize, type PrepOptions } from '../ocr';
 import { parseRosterText, type OcrRow } from '../rosterOcr';
 import { closestPlayer, mergeByName } from '../players';
@@ -16,6 +16,8 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
   const [confidence, setConfidence] = useState<number | null>(null);
   const [rows, setRows] = useState<OcrRow[]>([]);
   const [level, setLevel] = useState<Level>('MLB');
+  const [dest, setDest] = useState<'' | 'FA' | 'other'>('');
+  const [otherTeam, setOtherTeam] = useState('');
   const [error, setError] = useState('');
   const preview = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -60,7 +62,8 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
     const players: Player[] = chosen.map((r) => ({
       id: newId(), name: r.name, primaryPosition: r.pos as Position, secondaryPositions: [],
       age: r.age ?? 25, overall: r.ovr ?? 50, potential: r.potential, bats: r.bats ?? 'R', throws: r.throws ?? 'R', level,
-      contract: { salary: r.salary ?? 0, yearsLeft: r.years ?? 1, status: 'Firmado' }, ratings: {},
+      contract: { salary: r.salary ?? 0, yearsLeft: dest === 'FA' ? 0 : r.years ?? 1, status: dest === 'FA' ? 'Agente libre' : 'Firmado' }, ratings: {},
+      team: dest === 'FA' ? 'FA' : dest === 'other' ? otherTeam.trim() || 'Otro equipo' : undefined,
     }));
     // keep what the user already had for existing players (contract, ratings) unless the photo shows it
     const existing = new Map(franchise.players.map((p) => [p.name.trim().toLowerCase(), p]));
@@ -77,9 +80,9 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
   return (
     <>
       <section className="card">
-        <h2>Leer la plantilla desde una foto</h2>
+        <h2>Leer jugadores desde una foto</h2>
         <p className="muted">
-          Haz una foto a la pantalla de plantilla del juego (o una captura de Xbox/PS). Funciona sin internet y sin coste:
+          Haz una foto a la pantalla de plantilla, de agentes libres o de otro equipo (o una captura de Xbox/PS). Funciona sin internet y sin coste:
           el texto se lee en tu propio dispositivo. Para mejores resultados, foto recta, sin reflejos y con la tabla ocupando casi toda la imagen.
         </p>
         <div className="row">
@@ -120,9 +123,15 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
           ) : (
             <>
               <div className="row">
-                <label>Nivel de estos jugadores{' '}
+                <label>Son de{' '}
+                  <select value={dest} onChange={(e) => setDest(e.target.value as typeof dest)} style={{ width: 'auto' }}>
+                    <option value="">Mi equipo</option><option value="FA">Agentes libres</option><option value="other">Otro equipo</option>
+                  </select>
+                </label>
+                {dest === 'other' && <input value={otherTeam} onChange={(e) => setOtherTeam(e.target.value)} placeholder="Nombre del equipo" style={{ width: 'auto' }} />}
+                <label>Nivel{' '}
                   <select value={level} onChange={(e) => setLevel(e.target.value as Level)} style={{ width: 'auto' }}>
-                    {LEVELS.map((l) => <option key={l}>{l}</option>)}
+                    {LEVELS.map((l) => <option key={l} value={l}>{levelLabel(l)}</option>)}
                   </select>
                 </label>
               </div>
