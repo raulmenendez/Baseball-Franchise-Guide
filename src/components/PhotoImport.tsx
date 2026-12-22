@@ -1,3 +1,5 @@
+import SyncPhotos from './SyncPhotos';
+import { loadSchedule, type Schedule } from '../schedule';
 import { Ic } from './Icon';
 import { Camera, RotateCw, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -13,6 +15,8 @@ import { t } from '../i18n';
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onDone: () => void }
 
 export default function PhotoImport({ franchise, onChange, onDone }: Props) {
+  const [schedule, setSchedule] = useState<Schedule | null>(null);
+  useEffect(() => { loadSchedule().then(setSchedule); }, []);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [prep, setPrep] = useState<PrepOptions>(DEFAULT_PREP);
   const [busy, setBusy] = useState(false);
@@ -84,6 +88,13 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
 
   return (
     <>
+      {schedule && (
+        <section className="card hw">
+          <h2>{t('Varias fotos a la vez')}</h2>
+          <p className="muted">{t('Elige o haz varias fotos de tu partida (clasificación, resultados de tus partidos y plantillas). La app reconoce cada pantalla y te enseña una sola revisión.')}</p>
+          <SyncPhotos franchise={franchise} schedule={schedule} onChange={onChange} />
+        </section>
+      )}
       <section className="card">
         <h2>{t('Leer jugadores desde una foto')}</h2>
         <p className="muted">

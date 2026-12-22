@@ -1,6 +1,6 @@
 import { Ic, Baseball } from './Icon';
-import { Camera, Images, ListOrdered, TriangleAlert, Users } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Camera, ChevronDown, Images, ListOrdered, Loader2, TriangleAlert, Users, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Franchise, Player, Position } from '../types';
 import { myTeam, nickname, rivalTeams, teamByAbbr } from '../league';
@@ -53,171 +53,320 @@ export default function SyncPhotos({ franchise, schedule, onChange, compact = fa
   );
 }
 
-interface Photo { url: string; status: 'waiting' | 'reading' | 'done' | 'error'; progress: number; read?: PhotoRead }
+interface Photo { url: string; status: 'waiting' | 'reading' | 'done' | 'error'; progress: number; read?: PhotoRead; found: number }
+type Kind = NonNullable<PhotoRead['kind']>;
 
+/**
+ * One review for every photo, as in the basketball app: photos are read one after another
+ * (you can add more while it reads), each one says which screen it is, and every kind of data
+ * gets its own section that you can switch off before applying it all at once.
+ */
 function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
   franchise: Franchise; schedule: Schedule; onChange: (f: Franchise) => void; files: File[]; onClose: () => void;
 }) {
   const me = myTeam(franchise);
   const games = useMemo(() => (me ? schedule[me.abbr] ?? [] : []), [schedule, me]);
-  const [photos, setPhotos] = useState<Photo[]>(() => files.map((f) => ({ url: URL.createObjectURL(f), status: 'waiting', progress: 0 })));
+  const saved = franchise.saveStandings?.rows ?? {};
+  const [photos, setPhotos] = useState<Photo[]>([]);
   const [stand, setStand] = useState<StandRow[]>([]);
   const [results, setResults] = useState<ResultRow[]>([]);
   const [rosters, setRosters] = useState<{ team: string; rows: PhotoRead['roster'] }[]>([]);
+  const [use, setUse] = useState<Record<Kind, boolean>>({ standings: true, results: true, roster: true });
+  const [open, setOpen] = useState<Record<Kind, boolean>>({ standings: false, results: true, roster: false });
   const [done, setDone] = useState('');
+  const touch = isTouch();
 
-  // Read the photos one after another (one OCR worker)
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      for (let i = 0; i < files.length; i++) {
-        if (cancelled) return;
-        setPhotos((ps) => ps.map((p, k) => (k === i ? { ...p, status: 'reading' } : p)));
-        try {
-          const read = await readSyncPhoto(files[i], franchise, games, (pr) => setPhotos((ps) => ps.map((p, k) => (k === i ? { ...p, progress: pr } : p))));
-          if (cancelled) return;
-          setPhotos((ps) => ps.map((p, k) => (k === i ? { ...p, status: 'done', read } : p)));
-          if (read.kind === 'standings') setStand((prev) => [...prev, ...read.standings.filter((r) => !prev.some((x) => x.abbr === r.abbr))]);
-          if (read.kind === 'results') setResults((prev) => [...prev, ...read.results.filter((r) => !prev.some((x) => x.key === r.key))]);
-          if (read.kind === 'roster') {
-            const next = games.find((g) => g.date >= (franchise.currentDate ?? ''));
-            const team = read.rosterTeam ?? (next ? teamByAbbr(franchise, next.rival)?.name : undefined) ?? '';
-            setRosters((prev) => [...prev, { team, rows: read.roster }]);
-          }
-        } catch {
-          setPhotos((ps) => ps.map((p, k) => (k === i ? { ...p, status: 'error' } : p)));
-        }
+  const queue = useRef<{ file: File; index: number }[]>([]);
+  const count = useRef(0);
+  const busy = useRef(false);
+  const alive = useRef(true);
+  const urls = useRef<string[]>([]);
+  const more = useRef<HTMLInputElement>(null);
+  const moreCamera = useRef<HTMLInputElement>(null);
+  // The reading loop outlives renders: it reads the latest franchise from here.
+  const latest = useRef({ franchise, games });
+  latest.current = { franchise, games };
+
+  const patch = (i: number, p: Partial<Photo>) => setPhotos((prev) => prev.map((x, j) => (j === i ? { ...x, ...p } : x)));
+
+  const take = (read: PhotoRead) => {
+    if (read.kind === 'standings') setStand((prev) => [...prev.filter((x) => !read.standings.some((r) => r.abbr === x.abbr)), ...read.standings]);
+    if (read.kind === 'results') setResults((prev) => [...prev, ...read.results.filter((r) => !prev.some((x) => x.key === r.key))]);
+    if (read.kind === 'roster') {
+      const { franchise: f, games: gs } = latest.current;
+      const next = gs.find((g) => g.date >= (f.currentDate ?? ''));
+      const team = read.rosterTeam ?? (next ? teamByAbbr(f, next.rival)?.name : undefined) ?? '';
+      setRosters((prev) => [...prev, { team, rows: read.roster }]);
+    }
+  };
+
+  const run = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    while (queue.current.length && alive.current) {
+      const { file, index } = queue.current.shift()!;
+      patch(index, { status: 'reading' });
+      try {
+        const { franchise: f, games: gs } = latest.current;
+        const read = await readSyncPhoto(file, f, gs, (pr) => alive.current && patch(index, { progress: pr }));
+        if (!alive.current) break;
+        const found = read.kind === 'standings' ? read.standings.length : read.kind === 'results' ? read.results.length : read.kind === 'roster' ? read.roster.length : 0;
+        patch(index, { status: 'done', progress: 1, read, found });
+        take(read);
+      } catch {
+        if (alive.current) patch(index, { status: 'error' });
       }
-    })();
-    return () => { cancelled = true; };
+    }
+    busy.current = false;
+  };
+
+  const enqueue = (list: File[]) => {
+    const added = list.map((file) => {
+      const url = URL.createObjectURL(file);
+      urls.current.push(url);
+      return { file, index: count.current++, url };
+    });
+    setPhotos((prev) => [...prev, ...added.map(({ url }) => ({ url, status: 'waiting' as const, progress: 0, found: 0 }))]);
+    queue.current.push(...added.map(({ file, index }) => ({ file, index })));
+    void run();
+  };
+
+  useEffect(() => {
+    alive.current = true;
+    enqueue(files);
+    return () => {
+      alive.current = false;
+      urls.current.forEach((u) => URL.revokeObjectURL(u));
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onMore = (e: ChangeEvent<HTMLInputElement>) => {
+    const list = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (list.length) enqueue(list);
+  };
+
+  // Standings: folded, only what needs a look (doubtful readings first, then the teams that change).
+  const setRow = (abbr: string, p: Partial<StandRow>) => setStand((prev) => prev.map((r) => (r.abbr === abbr ? { ...r, ...p } : r)));
+  const doubtful = stand.filter((r) => r.status === 'check');
+  const changed = stand.filter((r) => { const b = saved[r.abbr]; return !b || b[0] !== r.w || b[1] !== r.l; });
+  const standShown = open.standings ? stand : [...doubtful, ...changed.filter((r) => !doubtful.includes(r))].slice(0, Math.max(3, doubtful.length));
+  const resultsToSave = results.filter((r) => r.include && r.game);
+  const rosterRows = rosters.reduce((n, r) => n + r.rows.filter((x) => x.include).length, 0);
 
   const reading = photos.some((p) => p.status === 'waiting' || p.status === 'reading');
-  const count = stand.filter((r) => r.include).length + results.filter((r) => r.include && r.game).length + rosters.reduce((n, r) => n + r.rows.filter((x) => x.include).length, 0);
+  const standToSave = stand.filter((r) => r.include);
+  const willApply = (use.standings && standToSave.length > 0) || (use.results && resultsToSave.length > 0) || (use.roster && rosterRows > 0);
 
   const apply = () => {
     let f = { ...franchise };
-    const st = stand.filter((r) => r.include);
-    if (st.length) f.saveStandings = { date: franchise.currentDate ?? '', rows: { ...(franchise.saveStandings?.rows ?? {}), ...Object.fromEntries(st.map((r) => [r.abbr, [r.w, r.l] as [number, number]])) } };
-    const rs = results.filter((r) => r.include && r.game);
-    if (rs.length) f.results = { ...(f.results ?? {}), ...Object.fromEntries(rs.map((r) => [r.key, [r.mine, r.theirs] as [number, number]])) };
-    for (const r of rosters) {
+    let n = 0;
+    if (use.standings && standToSave.length) {
+      f.saveStandings = { date: franchise.currentDate ?? '', rows: { ...saved, ...Object.fromEntries(standToSave.map((r) => [r.abbr, [r.w, r.l] as [number, number]])) } };
+      n += standToSave.length;
+    }
+    if (use.results && resultsToSave.length) {
+      f.results = { ...(f.results ?? {}), ...Object.fromEntries(resultsToSave.map((r) => [r.key, [r.mine, r.theirs] as [number, number]])) };
+      n += resultsToSave.length;
+    }
+    if (use.roster) for (const r of rosters) {
       const mine = r.team === '' || r.team === me?.name;
       const players: Player[] = r.rows.filter((x) => x.include).map((x) => ({
         id: newId(), name: x.name, primaryPosition: x.pos as Position, secondaryPositions: [], age: x.age ?? 27, overall: x.ovr ?? 60,
         potential: x.potential, bats: x.bats ?? 'R', throws: x.throws ?? 'R', level: 'MLB', ratings: {},
         contract: { salary: x.salary ?? 0, yearsLeft: x.years ?? 1, status: 'Firmado' }, team: mine ? undefined : r.team,
       }));
-      // keep what you already had for known players (contract, ratings) and update OVR/age
+      // Keep what you already had for known players (contract, ratings) and update OVR/age.
       const known = new Map(f.players.map((p) => [p.name.trim().toLowerCase(), p]));
       const merged = players.map((p) => { const old = known.get(p.name.trim().toLowerCase()); return old ? { ...old, overall: p.overall, age: p.age, team: p.team } : p; });
       f = { ...f, players: mergeByName(f.players, merged) };
+      n += players.length;
     }
     onChange(f);
-    setDone(t('Listo: {n} datos actualizados.', { n: count }));
+    setDone(t('Listo: {n} datos actualizados.', { n }));
   };
+
+  const foundLabel = (p: Photo) =>
+    p.read?.kind === 'standings' ? t('{n} equipos leídos', { n: p.found })
+      : p.read?.kind === 'results' ? t('{n} resultados leídos', { n: p.found })
+        : p.read?.kind === 'roster' ? t('{n} jugadores leídos', { n: p.found })
+          : t('No reconocida');
 
   return createPortal(
     <div className="modal top hw" onClick={onClose}>
-      <div className="sheet syncsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t('Sincroniza con fotos')}>
-        <div className="calhead">
-          <h2>{t('Sincroniza con fotos')}</h2>
-          <button className="ghost-dark close" onClick={onClose} aria-label={t('Cerrar')}>✕</button>
-        </div>
-        <p className="calsub">{t('Se leen en tu dispositivo, gratis y sin subir nada. Revisa los datos antes de aplicarlos.')}</p>
-
-        <div className="syncphotos">
-          {photos.map((p, i) => (
-            <figure key={i} className={p.status}>
-              <img src={p.url} alt="" />
-              <figcaption>
-                {p.status === 'waiting' && t('En cola')}
-                {p.status === 'reading' && `${t('Leyendo…')} ${Math.round(p.progress * 100)}%`}
-                {p.status === 'error' && <><Ic as={TriangleAlert} />{t('No se pudo leer')}</>}
-                {p.status === 'done' && (p.read?.kind ? <><Ic as={KIND_ICON[p.read.kind]} />{KIND_LABEL[p.read.kind]()}</> : <><Ic as={TriangleAlert} />{t('No reconocida')}</>)}
-              </figcaption>
-            </figure>
-          ))}
+      <div className="sheet syncsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t('Revisa la sincronización')}>
+        <div className="sy-top">
+          <div className="calhead">
+            <h2>{t('Revisa la sincronización')}</h2>
+            <button className="ghost-dark close" onClick={onClose} aria-label={t('Cerrar')}><X size={20} aria-hidden /></button>
+          </div>
+          <p className="calsub">{t('Una sola revisión para todas las fotos. Corrige lo que haga falta y aplícalo todo de una vez.')}</p>
         </div>
 
-        {stand.length > 0 && (
-          <section className="syncsec">
-            <h3><Ic as={ListOrdered} />{t('Clasificación de tu partida')}</h3>
-            <table className="standings compact">
-              <tbody>
-                {stand.map((r, i) => {
+        <div className="sy-body">
+          <div className="sy-strip">
+            {photos.map((p, i) => (
+              <figure key={i} className="sy-photo">
+                <div className="sy-thumb">
+                  <img src={p.url} alt="" />
+                  {p.status !== 'done' ? (
+                    <div className="sy-over">
+                      {p.status === 'error'
+                        ? <><TriangleAlert size={16} aria-hidden />{t('No se pudo leer')}</>
+                        : <><Loader2 size={16} className="spin" aria-hidden />{p.status === 'waiting' ? t('En cola') : `${Math.round(p.progress * 100)}%`}</>}
+                    </div>
+                  ) : (
+                    <span className={`sy-kind ${p.read?.kind ? '' : 'warn'}`}>{p.read?.kind ? KIND_LABEL[p.read.kind]() : '?'}</span>
+                  )}
+                </div>
+                <figcaption className={p.status === 'done' && !p.read?.kind ? 'warn' : ''}>
+                  {p.status === 'done' ? foundLabel(p) : p.status === 'error' ? t('Prueba otra vez') : t('Leyendo…')}
+                </figcaption>
+              </figure>
+            ))}
+            <input ref={more} type="file" accept="image/*" multiple hidden onChange={onMore} />
+            <input ref={moreCamera} type="file" accept="image/*" capture="environment" hidden onChange={onMore} />
+            <button className="sy-add" onClick={() => (touch ? moreCamera : more).current?.click()}>
+              <Camera size={16} aria-hidden />{touch ? t('Hacer otra') : t('Otra foto')}
+            </button>
+            {touch && <button className="sy-add narrow" onClick={() => more.current?.click()}><Images size={16} aria-hidden />{t('Galería')}</button>}
+          </div>
+
+          {photos.some((p) => p.status === 'done' && !p.read?.kind) && (
+            <p className="sy-hint">{t('Una foto no se ha reconocido. Hazla más recta y cerca de la tele: la clasificación, los resultados de tus partidos o una plantilla.')}</p>
+          )}
+
+          {stand.length > 0 && (
+            <Section icon={<ListOrdered size={16} aria-hidden />} title={t('Clasificación')}
+              badge={doubtful.length ? { text: t('{n} por revisar', { n: doubtful.length }), tone: 'warn' } : { text: t('{n} equipos', { n: stand.length }), tone: 'ok' }}
+              summary={t('{n} de 30 equipos · cambian {c}', { n: stand.length, c: changed.length })}
+              on={use.standings} onToggle={(v) => setUse((u) => ({ ...u, standings: v }))}>
+              <ul className="sy-rows">
+                {standShown.map((r) => {
                   const tm = teamByAbbr(franchise, r.abbr);
+                  const b = saved[r.abbr];
                   return (
-                    <tr key={r.abbr} className={r.include ? '' : 'off'}>
-                      <td><input type="checkbox" checked={r.include} onChange={(e) => setStand(stand.map((x, k) => (k === i ? { ...x, include: e.target.checked } : x)))} /></td>
-                      <td>{tm ? nickname(tm) : r.abbr}</td>
-                      <td><input type="number" value={r.w} onChange={(e) => setStand(stand.map((x, k) => (k === i ? { ...x, w: Number(e.target.value) } : x)))} /></td>
-                      <td><input type="number" value={r.l} onChange={(e) => setStand(stand.map((x, k) => (k === i ? { ...x, l: Number(e.target.value) } : x)))} /></td>
-                    </tr>
+                    <li key={r.abbr} className={`${r.include ? '' : 'off'} ${r.status === 'check' ? 'check' : ''}`}>
+                      <input type="checkbox" checked={r.include} onChange={(e) => setRow(r.abbr, { include: e.target.checked })} aria-label={tm?.name ?? r.abbr} />
+                      <span className="sy-team">{tm ? nickname(tm) : r.abbr}{b && <small>{t('antes')} {b[0]}-{b[1]}</small>}</span>
+                      <input type="number" inputMode="numeric" value={r.w} onChange={(e) => setRow(r.abbr, { w: Number(e.target.value), status: 'unchecked', suggestion: undefined })} aria-label={t('Ganados')} />
+                      <span className="sy-dash">-</span>
+                      <input type="number" inputMode="numeric" value={r.l} onChange={(e) => setRow(r.abbr, { l: Number(e.target.value), status: 'unchecked', suggestion: undefined })} aria-label={t('Perdidos')} />
+                      {r.status === 'check' && (
+                        r.suggestion
+                          ? <button className="sy-fix" onClick={() => setRow(r.abbr, { w: r.suggestion!.w, l: r.suggestion!.l, status: 'ok', suggestion: undefined })}>{t('¿{w}-{l}?', { w: r.suggestion.w, l: r.suggestion.l })}</button>
+                          : <span className="sy-warn" title={t('No cuadra con el porcentaje: revísalo')}><TriangleAlert size={15} aria-hidden /></span>
+                      )}
+                    </li>
                   );
                 })}
-              </tbody>
-            </table>
-          </section>
-        )}
+              </ul>
+              {(stand.length > standShown.length || open.standings) && (
+                <MoreButton open={open.standings} onClick={() => setOpen((o) => ({ ...o, standings: !o.standings }))}>
+                  {open.standings ? t('Ver menos') : t('Ver los {n} equipos', { n: stand.length })}
+                </MoreButton>
+              )}
+            </Section>
+          )}
 
-        {results.length > 0 && (
-          <section className="syncsec">
-            <h3><Ic as={Baseball} />{t('Resultados de tus partidos')}</h3>
-            <ul className="syncresults">
-              {results.map((r, i) => (
-                <li key={r.key} className={r.include ? '' : 'off'}>
-                  <input type="checkbox" disabled={!r.game} checked={r.include} onChange={(e) => setResults(results.map((x, k) => (k === i ? { ...x, include: e.target.checked } : x)))} />
-                  <span>{r.game ? `${shortDate(r.date)} · ${r.game.away ? '@' : 'vs'} ${r.rival}` : <span className="muted">{t('Sin partido que encaje')} · “{r.raw.trim()}”</span>}</span>
-                  <b className={r.mine > r.theirs ? 'w' : 'l'}>{r.mine > r.theirs ? t('G') : t('P')} {r.mine}-{r.theirs}</b>
-                </li>
+          {results.length > 0 && (
+            <Section icon={<Ic as={Baseball} />} title={t('Resultados')}
+              badge={{ text: resultsToSave.length === 1 ? t('1 nuevo') : t('{n} nuevos', { n: resultsToSave.length }), tone: 'ok' }}
+              summary={!me ? t('Elige tu equipo para apuntar tus resultados.') : undefined}
+              on={use.results} onToggle={(v) => setUse((u) => ({ ...u, results: v }))}>
+              <ul className="syncresults">
+                {results.map((r, i) => (
+                  <li key={r.key} className={r.include ? '' : 'off'}>
+                    <input type="checkbox" disabled={!r.game} checked={r.include} onChange={(e) => setResults(results.map((x, k) => (k === i ? { ...x, include: e.target.checked } : x)))} />
+                    <span>{r.game ? `${shortDate(r.date)} · ${r.game.away ? '@' : 'vs'} ${r.rival}` : <span className="muted">{t('Sin partido que encaje')} · “{r.raw.trim()}”</span>}</span>
+                    <b className={r.mine > r.theirs ? 'w' : 'l'}>{r.mine > r.theirs ? t('G') : t('P')} {r.mine}-{r.theirs}</b>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+
+          {rosters.length > 0 && (
+            <Section icon={<Users size={16} aria-hidden />} title={t('Plantillas')}
+              badge={{ text: t('{n} jugadores', { n: rosterRows }), tone: 'ok' }}
+              summary={rosters.map((r) => (r.team && r.team !== me?.name ? r.team : t('Mi equipo'))).join(' · ')}
+              on={use.roster} onToggle={(v) => setUse((u) => ({ ...u, roster: v }))}>
+              {rosters.map((r, i) => (
+                <div key={i} className="sy-roster">
+                  <label className="row" style={{ margin: '0.2rem 0 0.2rem' }}>{t('Equipo')}{' '}
+                    <TeamSelect teams={rivalTeams(franchise)} value={r.team === me?.name ? '' : r.team} placeholder={t('Mi equipo')}
+                      onChange={(v) => setRosters(rosters.map((x, k) => (k === i ? { ...x, team: v } : x)))} />
+                  </label>
+                  {open.roster && (
+                    <ul className="chiplist">
+                      {r.rows.map((x, j) => (
+                        <li key={j}>
+                          <input type="checkbox" checked={x.include} onChange={(e) => setRosters(rosters.map((y, k) => (k === i ? { ...y, rows: y.rows.map((z, m) => (m === j ? { ...z, include: e.target.checked } : z)) } : y)))} />
+                          <span className="ovr">{x.ovr ?? '?'}</span> {x.name} <span className="muted">{x.pos}{x.age ? ` · ${x.age}${t('a')}` : ''}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               ))}
-            </ul>
-          </section>
-        )}
+              <MoreButton open={open.roster} onClick={() => setOpen((o) => ({ ...o, roster: !o.roster }))}>
+                {open.roster ? t('Ver menos') : t('Revisar jugador a jugador')}
+              </MoreButton>
+            </Section>
+          )}
 
-        {rosters.map((r, i) => (
-          <section key={i} className="syncsec">
-            <h3><Ic as={Users} />{t('Plantilla')} ({r.rows.length})</h3>
-            <label className="row" style={{ margin: '0.2rem 0 0.4rem' }}>{t('Equipo')}{' '}
-              <TeamSelect teams={rivalTeams(franchise)} value={r.team === me?.name ? '' : r.team} placeholder={t('Mi equipo')}
-                onChange={(v) => setRosters(rosters.map((x, k) => (k === i ? { ...x, team: v } : x)))} />
-            </label>
-            <ul className="chiplist">
-              {r.rows.map((x, j) => (
-                <li key={j}>
-                  <input type="checkbox" checked={x.include} onChange={(e) => setRosters(rosters.map((y, k) => (k === i ? { ...y, rows: y.rows.map((z, m) => (m === j ? { ...z, include: e.target.checked } : z)) } : y)))} />
-                  <span className="ovr">{x.ovr ?? '?'}</span> {x.name} <span className="muted">{x.pos}{x.age ? ` · ${x.age}${t('a')}` : ''}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+          {!reading && photos.length > 0 && !stand.length && !results.length && !rosters.length && (
+            <p className="error">{t('No he reconocido ninguna pantalla. Prueba con una foto más recta y cercana, sin reflejos.')}</p>
+          )}
+          <p className="small-print muted sy-note">{t('Las fotos se leen en tu dispositivo, gratis, y no se guardan ni se envían. La primera vez se descarga el lector (unos 7 MB).')}</p>
+        </div>
 
-        {!reading && !stand.length && !results.length && !rosters.length && (
-          <p className="error">{t('No he reconocido ninguna pantalla. Prueba con una foto más recta y cercana, sin reflejos.')}</p>
-        )}
-
-        {done ? (
-          <>
-            <p className="toast-inline">✓ {done}</p>
-            <button className="iamon" onClick={onClose}>{t('Cerrar')}</button>
-          </>
-        ) : (
-          <button className="iamon" disabled={reading || count === 0} onClick={apply}>
-            {reading ? t('Leyendo fotos…') : t('Aplicar {n} datos', { n: count })}
-          </button>
-        )}
+        <div className="sy-foot">
+          {done ? (
+            <>
+              <p className="toast-inline">✓ {done}</p>
+              <button className="iamon" onClick={onClose}>{t('Cerrar')}</button>
+            </>
+          ) : (
+            <>
+              <button className="sy-discard" onClick={onClose}>{t('Descartar')}</button>
+              <button className="iamon" disabled={reading || !willApply} onClick={apply}>{reading ? t('Leyendo…') : t('Aplicar todo')}</button>
+            </>
+          )}
+        </div>
       </div>
     </div>,
     document.body,
   );
 }
 
-const KIND_LABEL: Record<NonNullable<PhotoRead['kind']>, () => string> = {
+function Section({ icon, title, badge, summary, on, onToggle, children }: {
+  icon: ReactNode; title: string; badge: { text: string; tone: 'ok' | 'warn' }; summary?: string; on: boolean; onToggle: (on: boolean) => void; children: ReactNode;
+}) {
+  return (
+    <section className="sy-sec">
+      <div className="sy-sechead">
+        <span className="sy-icon">{icon}</span>
+        <b>{title}</b>
+        <span className={`sy-badge ${badge.tone}`}>{badge.text}</span>
+        <label className="sy-apply"><input type="checkbox" checked={on} onChange={(e) => onToggle(e.target.checked)} />{t('Aplicar')}</label>
+      </div>
+      {summary && <p className="sy-sum">{summary}</p>}
+      <div className={on ? '' : 'sy-offsec'}>{children}</div>
+    </section>
+  );
+}
+
+function MoreButton({ open, onClick, children }: { open: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button className="sy-more" onClick={onClick}>
+      {children}<ChevronDown size={16} className={open ? 'flip' : ''} aria-hidden />
+    </button>
+  );
+}
+
+const KIND_LABEL: Record<Kind, () => string> = {
   standings: () => t('Clasificación'),
   results: () => t('Resultados'),
   roster: () => t('Plantilla'),
 };
-const KIND_ICON = { standings: ListOrdered, results: Baseball, roster: Users } as const;
