@@ -11,7 +11,7 @@ import { GameDayCard } from './GameDay';
 import SyncPhotos from './SyncPhotos';
 import { t } from '../i18n';
 
-interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'market' | 'photo' | 'summary' | 'setup') => void; onOpenGameDay: () => void; calendarSignal?: number }
+interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'market' | 'photo' | 'summary' | 'setup' | 'standings') => void; onOpenGameDay: () => void; calendarSignal?: number }
 
 export default function Agenda({ franchise, onChange, goTo, onOpenGameDay, calendarSignal = 0 }: Props) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
@@ -144,6 +144,7 @@ export default function Agenda({ franchise, onChange, goTo, onOpenGameDay, calen
             })}
           </tbody>
         </table>
+        <button className="st-more" onClick={() => goTo('standings')}>{t('Clasificación completa y resultados reales')} ›</button>
       </section>
 
       <section className="card clickable" onClick={() => setCalOpen(true)}>
