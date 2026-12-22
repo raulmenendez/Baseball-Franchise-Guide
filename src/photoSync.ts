@@ -277,6 +277,22 @@ export function parseCalendarWords(words: OcrWord[], year: number, fallbackMonth
 }
 
 
+
+const LOOKALIKE: Record<string, string[]> = { '8': ['6', '3', '0', '9'], '6': ['8', '5'], '5': ['6', '3'], '3': ['8', '5'], '0': ['8', '6'], '9': ['8', '0'], '1': ['7', '4'], '7': ['1'], '4': ['1'] };
+/** A score that agrees with the W/L of its square, one misread digit away from what was read. */
+export function fixScore(mine: number, theirs: number, won: boolean): [number, number] {
+  const ok = (m: number, t: number) => m !== t && m <= 30 && t <= 30 && won === m > t;
+  // "11" read as "1": the number that is 1 gets its other 1 back.
+  if (mine === 1 && ok(11, theirs)) return [11, theirs];
+  if (theirs === 1 && ok(mine, 11)) return [mine, 11];
+  const swaps = (n: number) => { const s = String(n); const out: number[] = []; for (let i = 0; i < s.length; i++) for (const d of LOOKALIKE[s[i]] ?? []) out.push(Number(s.slice(0, i) + d + s.slice(i + 1))); return out; };
+  for (const t of swaps(theirs)) if (ok(mine, t)) return [mine, t];
+  for (const m of swaps(mine)) if (ok(m, theirs)) return [m, theirs];
+  if (ok(Number(`1${mine}`), theirs)) return [Number(`1${mine}`), theirs];
+  if (ok(mine, Number(`1${theirs}`))) return [mine, Number(`1${theirs}`)];
+  return [mine, theirs];
+}
+
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const WEEKDAYS_ES = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 /** Day of the week of a header word ("SUNDAY", "SUN", "Domingo"), allowing an OCR typo. */
@@ -319,19 +335,31 @@ export async function readCalendarGrid(img: HTMLImageElement, words: OcrWord[], 
   const yr = year;
   const first = new Date(Date.UTC(yr, month, 1)).getUTCDay();
   const days = new Date(Date.UTC(yr, month + 1, 0)).getUTCDate();
-  const rows = Math.ceil((first + days) / 7);
+  // The game always draws five weeks: a month that would need six (May 2026) leaves its last days out.
+  const rows = Math.min(5, Math.ceil((first + days) / 7));
   // The grid ends where the footer starts ("Regular Season"…), or after square-ish rows.
   const top = headBottom + lineH * 0.4;
-  const footer = words.filter((w) => w.y0 > top + colW * 0.4 * rows && /^[A-Za-z]{4,}/.test(w.text)).sort((a, b) => a.y0 - b.y0)[0];
-  const bottom = footer ? footer.y0 - lineH * 0.3 : top + rows * colW * 0.53;
-  const rowH = (bottom - top) / rows;
+  // The squares are about half as tall as wide; the footer bar ("Regular Season") confirms it.
+  const guess = colW * 0.51;
+  const footer = words
+    .filter((w) => w.y0 > top + guess * (rows - 0.5) && w.y0 < top + guess * (rows + 1.5) && /^(regular|season|temporada|next|phase|fase)/i.test(w.text))
+    .sort((a, b) => a.y0 - b.y0)[0];
+  const fromFooter = footer ? (footer.y0 - lineH * 0.6 - top) / rows : 0;
+  const rowH = fromFooter && Math.abs(fromFooter - guess) < guess * 0.2 ? fromFooter : guess;
 
   const scale = prepScale(img);
-  const found: { date: string; mine: number; theirs: number; won?: boolean; raw: string; check?: boolean; doubt?: boolean }[] = [];
+  const found: { day: number; date: string; mine: number; theirs: number; won?: boolean; raw: string; check?: boolean; doubt?: boolean }[] = [];
   let done = 0;
+  // Every square is read where the month says it is; the day number printed in its corner then
+  // checks the grid (a photo at an angle can shift it by a column or a row).
+  const offsets: number[] = [];
   for (let day = 1; day <= days; day++) {
     const idx = first + day - 1;
     const r = Math.floor(idx / 7), c = idx % 7;
+    if (r >= rows) break;
+    const label = { x: (x0 + c * colW + colW * 0.02) / scale, y: (top + r * rowH + rowH * 0.04) / scale, w: (colW * 0.22) / scale, h: (rowH * 0.3) / scale };
+    const n = Number((await recognizeRegion(img, label, '0123456789')).replace(/\D/g, '').slice(0, 2));
+    if (n >= 1 && n <= 31) offsets.push(n - day);
     // The lower middle of the square: rival and score (the day number and W/L sit in the corners).
     const rect = { x: (x0 + c * colW + colW * 0.15) / scale, y: (top + r * rowH + rowH * 0.3) / scale, w: (colW * 0.7) / scale, h: (rowH * 0.62) / scale };
     const text = await recognizeRegion(img, rect, '@ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-');
@@ -344,15 +372,20 @@ export async function readCalendarGrid(img: HTMLImageElement, words: OcrWord[], 
     const corner = { x: (x0 + (c + 1) * colW - colW * 0.13) / scale, y: (top + r * rowH + rowH * 0.03) / scale, w: (colW * 0.1) / scale, h: (rowH * 0.2) / scale };
     const won = greenShare(img, corner) > 0.12;
     let [mine, theirs] = [a, b];
-    // A lost "1" is the usual slip (9-11 read as 9-1): when the W/L says otherwise, put it back.
-    if (won !== mine > theirs) {
-      const fix = [Number(`1${theirs}`), Number(`${theirs}1`), Number(`1${mine}`), Number(`${mine}1`)];
-      if (!won && theirs < 10 && fix[0] > mine && fix[0] <= 30) theirs = fix[0];
-      else if (won && mine < 10 && fix[2] > theirs && fix[2] <= 30) mine = fix[2];
-    }
-    found.push({ date: iso(yr, month, day), mine, theirs, won, raw: text.replace(/\s+/g, ' ').trim(), check: won !== a > b, doubt: won !== mine > theirs });
+    // When the W/L says otherwise, one digit was misread: a lost "1" (11 read as 1), or one of
+    // the usual look-alikes (8/6, 8/3, 5/6…). Take the smallest change that agrees with the W/L.
+    if (won !== mine > theirs) [mine, theirs] = fixScore(mine, theirs, won);
+    found.push({ day, date: iso(yr, month, day), mine, theirs, won, raw: text.replace(/\s+/g, ' ').trim(), check: won !== a > b, doubt: won !== mine > theirs });
   }
-  return { month, games: found };
+  // The shift most day numbers agree on (0 when the grid was right).
+  const votes = new Map<number, number>();
+  for (const o of offsets) votes.set(o, (votes.get(o) ?? 0) + 1);
+  const [shift, count] = [...votes.entries()].sort((p, q) => q[1] - p[1])[0] ?? [0, 0];
+  if (shift !== 0 && count >= 3 && count >= offsets.length / 2) {
+    for (const g of found) g.date = iso(yr, month, g.day + shift);
+    return { month, shift, games: found.filter((g) => g.day + shift >= 1 && g.day + shift <= days) };
+  }
+  return { month, shift: 0, games: found };
 }
 
 /** Calendar results matched to your games (first game of the day not already taken). */
