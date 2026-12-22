@@ -10,12 +10,13 @@ import { rivalTeams, teamColors } from '../league';
 import Disclaimer from './Disclaimer';
 import Agenda from './Agenda';
 import GameSetup from './GameSetup';
+import { GameDayPage } from './GameDay';
 import Preferences from './Preferences';
 import { t } from '../i18n';
 import NextUp from './NextUp';
 import { WIDE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 
-type Tab = 'agenda' | 'summary' | 'roster' | 'market' | 'photo' | 'data' | 'setup';
+type Tab = 'agenda' | 'summary' | 'roster' | 'market' | 'photo' | 'data' | 'setup' | 'gameday';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; onDelete: () => void }
 
@@ -40,7 +41,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
   };
 
   const settingsOn = tab === 'data' || tab === 'setup';
-  const agendaEl = <Agenda franchise={franchise} onChange={onChange} goTo={go} calendarSignal={calSignal} />;
+  const agendaEl = <Agenda franchise={franchise} onChange={onChange} goTo={go} onOpenGameDay={() => go('gameday')} calendarSignal={calSignal} />;
 
   return (
     <div className={`page ${wide ? 'layout-wide' : 'layout-narrow'}`} style={(() => { const c = teamColors(franchise); return c ? ({ '--navy': c.color, '--red': c.color2 } as React.CSSProperties) : undefined; })()}>
@@ -79,6 +80,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
             </>
           )}
           {tab === 'setup' && <GameSetup />}
+          {tab === 'gameday' && <GameDayPage franchise={franchise} onChange={onChange} onBack={() => go('agenda')} showBack={!wide} />}
           <Disclaimer />
         </main>
         {/* PC and landscape tablet: the whole agenda, fixed beside every section */}
@@ -90,7 +92,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
       </div>
       {!wide && (
         <>
-          {tab !== 'agenda' && <NextUp franchise={franchise} onOpen={() => go('agenda')} />}
+          {tab !== 'agenda' && tab !== 'gameday' && <NextUp franchise={franchise} onOpen={() => go('agenda')} />}
           <nav className="bottomnav" aria-label={t('Secciones')}>
             <NavBtn icon="📋" label={t('Equipo')} on={tab === 'summary'} onClick={() => go('summary')} />
             <NavBtn icon="👥" label={t('Plantilla')} on={tab === 'roster'} onClick={() => go('roster')} />
@@ -117,6 +119,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
 const SECTIONS: { id: Tab; icon: string; label: string }[] = [
   { id: 'summary', icon: '📋', label: 'Equipo' },
   { id: 'roster', icon: '👥', label: 'Plantilla' },
+  { id: 'gameday', icon: '⚾', label: 'Día de partido' },
   { id: 'market', icon: '🔁', label: 'Mercado' },
   { id: 'photo', icon: '📷', label: 'Foto' },
 ];

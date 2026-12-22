@@ -3,16 +3,17 @@ import type { Franchise } from '../types';
 import { myTeam, teamByAbbr, teamsOf, nickname } from '../league';
 import {
   KEY_DATES, OPENING_DAY, addDays, gameKey, keyText, loadSchedule, realResult, record, shortDate, standings, weekday,
-  type Game, type Schedule,
+  type Schedule,
 } from '../schedule';
-import { depthChart, teamStrength } from '../analysis';
 import TeamBadge from './TeamBadge';
 import SeasonCalendar from './SeasonCalendar';
+import { GameDayCard } from './GameDay';
+import SyncPhotos from './SyncPhotos';
 import { t } from '../i18n';
 
-interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'market' | 'photo' | 'summary' | 'setup') => void; calendarSignal?: number }
+interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'market' | 'photo' | 'summary' | 'setup') => void; onOpenGameDay: () => void; calendarSignal?: number }
 
-export default function Agenda({ franchise, onChange, goTo, calendarSignal = 0 }: Props) {
+export default function Agenda({ franchise, onChange, goTo, onOpenGameDay, calendarSignal = 0 }: Props) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [calOpen, setCalOpen] = useState(false);
   useEffect(() => { loadSchedule().then(setSchedule); }, []);
@@ -27,18 +28,23 @@ export default function Agenda({ franchise, onChange, goTo, calendarSignal = 0 }
 
   const games = useMemo(() => (schedule && me ? schedule[me.abbr] ?? [] : []), [schedule, me]);
   const next = games.find((g) => g.date >= day);
-  const upcoming = games.filter((g) => g.date >= day).slice(1, 7);
   const played = games.filter((g) => g.date < day);
   const mine = record(games, (g) => results[gameKey(g)] ?? null);
   const real = record(played, realResult);
-  const strength = teamStrength(depthChart(franchise.players));
-  const hasRoster = franchise.players.some((p) => !p.team);
+  const [tableView, setTableView] = useState<'save' | 'real'>('save');
 
   if (!me) return <p className="muted">{t('Elige tu equipo en Ajustes (⚙) → Liga para ver tu agenda.')}</p>;
   if (!schedule) return <p className="muted">{t('Cargando calendario…')}</p>;
 
   const division = teamsOf(franchise).filter((t) => t.league === me.league && t.division === me.division);
-  const table = standings(schedule, division.map((t) => t.abbr), day);
+  const saveRows = franchise.saveStandings?.rows ?? {};
+  const hasSave = division.some((x) => saveRows[x.abbr]);
+  const showSave = hasSave && tableView === 'save';
+  const table = showSave
+    ? division.map((x) => ({ abbr: x.abbr, w: saveRows[x.abbr]?.[0] ?? 0, l: saveRows[x.abbr]?.[1] ?? 0 }))
+        .sort((x, y) => y.w / Math.max(1, y.w + y.l) - x.w / Math.max(1, x.w + x.l))
+        .map((r, i, arr) => ({ ...r, gb: i === 0 ? 0 : ((arr[0].w - r.w) + (r.l - arr[0].l)) / 2 }))
+    : standings(schedule, division.map((t) => t.abbr), day);
   const nextKey = KEY_DATES.find((k) => k.date >= day);
   // Stops are evenly spaced; the bar fills between them in proportion to the days passed.
   const progress = (() => {
@@ -83,26 +89,9 @@ export default function Agenda({ franchise, onChange, goTo, calendarSignal = 0 }
         </section>
       )}
 
-      {next ? (
-        <GameCard franchise={franchise} game={next} day={day} strength={hasRoster ? strength : null} schedule={schedule} onCalendar={() => setCalOpen(true)}
-          result={results[gameKey(next)]} onResult={(r) => onChange({ ...franchise, results: setResult(results, gameKey(next), r) })} />
-      ) : (
-        <section className="card"><h2 style={{ marginTop: 0 }}>{t('Temporada regular terminada')}</h2><p className="muted">{t('Tu equipo ya ha jugado sus 162 partidos.')}</p></section>
-      )}
+      <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />
+      <SyncPhotos franchise={franchise} schedule={schedule} onChange={onChange} />
 
-      {upcoming.length > 0 && (
-        <section className="card">
-          <h3 className="sectiontitle">{t('Próximos rivales')}</h3>
-          <div className="rivals">
-            {upcoming.map((g) => (
-              <button key={gameKey(g)} className="rival" onClick={() => setDay(g.date)}>
-                <span className="rivalchip" style={{ background: teamByAbbr(franchise, g.rival)?.color, boxShadow: `inset 0 -3px 0 ${teamByAbbr(franchise, g.rival)?.color2}` }}>{g.away ? '@' : ''}{g.rival}</span>
-                <small>{shortDate(g.date)}</small>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
 
       <section className="stats">
         <div className="stat"><span className="value">{mine.w}–{mine.l}</span><span className="label">{t('Tu partida')}</span></div>
@@ -111,7 +100,13 @@ export default function Agenda({ franchise, onChange, goTo, calendarSignal = 0 }
       </section>
 
       <section className="card">
-        <h3 className="sectiontitle">{t(me.league)} {t(me.division)} · {t('clasificación real a esta fecha')}</h3>
+        <h3 className="sectiontitle">{t(me.league)} {t(me.division)} · {showSave ? t('clasificación de tu partida') : t('clasificación real a esta fecha')}</h3>
+        {hasSave && (
+          <div className="segmented small left">
+            <button className={showSave ? 'on' : ''} onClick={() => setTableView('save')}>{t('Mi partida')}</button>
+            <button className={!showSave ? 'on' : ''} onClick={() => setTableView('real')}>{t('Realidad')}</button>
+          </div>
+        )}
         <table className="standings">
           <thead><tr><th>{t('Equipo')}</th><th>{t('G')}</th><th>{t('P')}</th><th>{t('Dif')}</th></tr></thead>
           <tbody>
@@ -135,67 +130,8 @@ export default function Agenda({ franchise, onChange, goTo, calendarSignal = 0 }
 
       {calOpen && <SeasonCalendar franchise={franchise} schedule={schedule} onChange={onChange} onClose={() => setCalOpen(false)} />}
 
-      <section className="card clickable" onClick={() => goTo('photo')}>
-        <h3 className="sectiontitle" style={{ margin: 0 }}>📷 {t('Sincroniza con fotos')}</h3>
-        <p className="muted" style={{ margin: '0.3rem 0 0' }}>{t('Haz una foto a la plantilla de tu partida para mantener la app al día.')}</p>
-      </section>
     </>
   );
 }
 
-function setResult(results: Record<string, [number, number]>, key: string, r: [number, number] | null) {
-  const { [key]: _, ...rest } = results;
-  return r ? { ...rest, [key]: r } : rest;
-}
-
 const daysBetween = (a: string, b: string) => Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 86400000);
-
-function GameCard({ franchise, game, day, strength, schedule, result, onResult, onCalendar }: {
-  franchise: Franchise; game: Game; day: string; strength: number | null; schedule: Schedule; onCalendar: () => void;
-  result?: [number, number]; onResult: (r: [number, number] | null) => void;
-}) {
-  const me = myTeam(franchise)!;
-  const rival = teamByAbbr(franchise, game.rival);
-  const series = (schedule[me.abbr] ?? []).filter((g) => g.rival === game.rival);
-  const idx = series.findIndex((g) => gameKey(g) === gameKey(game)) + 1;
-  const seriesReal = record(series, realResult);
-  const rivalPlayers = franchise.players.filter((p) => p.team === rival?.name && p.level === 'MLB');
-  const rivalAvg = rivalPlayers.length >= 5 ? rivalPlayers.reduce((s, p) => s + p.overall, 0) / rivalPlayers.length : null;
-  const [mineRuns, setMine] = useState(result ? String(result[0]) : '');
-  const [theirRuns, setTheirs] = useState(result ? String(result[1]) : '');
-  useEffect(() => { setMine(result ? String(result[0]) : ''); setTheirs(result ? String(result[1]) : ''); }, [result, game]);
-  const r = realResult(game);
-  const when = game.date === day ? t('HOY') : `${weekday(game.date).toUpperCase()} ${shortDate(game.date).toUpperCase()}`;
-
-  return (
-    <section className="gamecard">
-      <div className="gamehead">
-        <span className="eyebrow">⚾ {t('Día de partido')} · {when} · {game.away ? t('Fuera') : t('En casa')}{game.n > 1 ? ` · ${t('2º del doble')}` : ''}</span>
-        <button className="callink" onClick={onCalendar}>📅 {t('Calendario')}</button>
-      </div>
-      <div className="matchup">
-        <div className="side">
-          <TeamBadge team={me} size="lg" />
-          <div><strong>{nickname(me)}</strong><small>{strength !== null ? `${t('Media')} ${strength.toFixed(0)}` : t('Añade tu plantilla')}</small></div>
-        </div>
-        <span className="vs">{game.away ? '@' : 'VS'}</span>
-        <div className="side right">
-          <div><strong>{rival ? nickname(rival) : game.rival}</strong><small>{rivalAvg !== null ? `${t('Media')} ${rivalAvg.toFixed(0)}` : rivalPlayers.length ? t('Pocos datos') : t('Sin datos')}</small></div>
-          <TeamBadge team={rival} size="lg" />
-        </div>
-      </div>
-      <div className="gamefoot">
-        <p>{t('En la vida real')}: {r ? <b className={r[0] > r[1] ? 'win' : 'loss'}>{r[0] > r[1] ? t('G') : t('P')} {r[0]}-{r[1]}</b> : '—'} <span className="muted-light">({t('partido {i} de {n} entre ambos', { i: idx, n: series.length })})</span></p>
-        <p>{t('Serie real de la temporada')}: <b>{seriesReal.w}-{seriesReal.l}</b></p>
-        <form className="resultform" onSubmit={(e) => { e.preventDefault(); if (mineRuns !== '' && theirRuns !== '') onResult([Number(mineRuns), Number(theirRuns)]); }}>
-          <span>{t('Tu resultado')}</span>
-          <input type="number" min={0} inputMode="numeric" aria-label={t('Tus carreras')} value={mineRuns} onChange={(e) => setMine(e.target.value)} />
-          <span>-</span>
-          <input type="number" min={0} inputMode="numeric" aria-label={t('Carreras del rival')} value={theirRuns} onChange={(e) => setTheirs(e.target.value)} />
-          <button type="submit" className="pill">{result ? t('Actualizar') : t('Guardar')}</button>
-          {result && <button type="button" className="pill ghosty" onClick={() => onResult(null)}>{t('Borrar')}</button>}
-        </form>
-      </div>
-    </section>
-  );
-}

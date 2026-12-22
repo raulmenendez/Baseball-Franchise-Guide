@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Franchise } from '../types';
-import { myTeam, teamByAbbr } from '../league';
-import { KEY_DATES, gameKey, keyText, longDate, monthName, realResult, record, shortDate, type Game, type Schedule } from '../schedule';
+import { myTeam, nickname, teamByAbbr } from '../league';
+import { KEY_DATES, OPENING_DAY, gameKey, keyText, longDate, monthName, realResult, record, shortDate, type Game, type Schedule } from '../schedule';
+import { resultsText, savedResult } from '../gameday';
+import ScoreSheet from './ScoreSheet';
+import SyncPhotos from './SyncPhotos';
 import { getLang, t } from '../i18n';
 
 interface Props {
@@ -15,144 +19,155 @@ const WEEK = { es: ['L', 'M', 'X', 'J', 'V', 'S', 'D'], en: ['M', 'T', 'W', 'T',
 const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const FIRST_MONTH = 3, LAST_MONTH = 10;
 
-/** Month calendar of your team's season: games, key dates and the results of your save. */
+/**
+ * The season calendar, as in the basketball app: each day shows your game (rival, @ when away,
+ * W/L of your save) and the season milestones. From here you set the day your save is on and
+ * note results.
+ */
 export default function SeasonCalendar({ franchise, schedule, onChange, onClose }: Props) {
   const me = myTeam(franchise)!;
-  const current = franchise.currentDate ?? '2026-03-25';
-  const [selected, setSelected] = useState(current);
-  const [month, setMonth] = useState(Math.min(LAST_MONTH, Math.max(FIRST_MONTH, Number(current.slice(5, 7)))));
-  const [show, setShow] = useState<'mine' | 'real'>('mine');
-  const results = franchise.results ?? {};
-
-  const byDay = useMemo(() => {
-    const m = new Map<string, Game[]>();
-    for (const g of schedule[me.abbr] ?? []) m.set(g.date, [...(m.get(g.date) ?? []), g]);
-    return m;
-  }, [schedule, me.abbr]);
-  const keyByDay = useMemo(() => new Map<string, (typeof KEY_DATES)[number]>(KEY_DATES.map((k) => [k.date, k])), []);
-
-  // Close with Escape, like any sheet
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  const year = 2026;
-  const first = new Date(year, month - 1, 1);
-  const offset = (first.getDay() + 6) % 7; // Monday first
-  const days = new Date(year, month, 0).getDate();
-  const cells: (string | null)[] = [...Array(offset).fill(null), ...Array.from({ length: days }, (_, i) => iso(year, month, i + 1))];
+  const saved = franchise.currentDate ?? OPENING_DAY;
+  const [sel, setSel] = useState(saved);
+  const [month, setMonth] = useState(Math.min(LAST_MONTH, Math.max(FIRST_MONTH, Number(saved.slice(5, 7)))));
+  const [scoring, setScoring] = useState<Game | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const all = schedule[me.abbr] ?? [];
-  const mine = record(all, (g) => results[gameKey(g)] ?? null);
-  const real = record(all.filter((g) => g.date < current), realResult);
-  const monthGames = all.filter((g) => Number(g.date.slice(5, 7)) === month);
-  const monthMine = record(monthGames, (g) => results[gameKey(g)] ?? null);
+  const byDay = useMemo(() => {
+    const m = new Map<string, Game[]>();
+    for (const g of all) m.set(g.date, [...(m.get(g.date) ?? []), g]);
+    return m;
+  }, [all]);
+  const keyByDay = useMemo(() => new Map<string, (typeof KEY_DATES)[number]>(KEY_DATES.map((k) => [k.date, k])), []);
 
-  const setResult = (g: Game, r: [number, number] | null) => {
-    const { [gameKey(g)]: _, ...rest } = results;
-    onChange({ ...franchise, results: r ? { ...rest, [gameKey(g)]: r } : rest });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !scoring && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, scoring]);
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+
+  const year = 2026;
+  const lead = (new Date(year, month - 1, 1).getDay() + 6) % 7; // Monday first
+  const days = new Date(year, month, 0).getDate();
+  const choose = (d: string) => { setSel(d); setMonth(Number(d.slice(5, 7))); };
+  const mine = record(all, (g) => savedResult(franchise, g));
+  const dayGames = byDay.get(sel) ?? [];
+  const dayKey = keyByDay.get(sel);
+
+  const share = async () => {
+    const text = resultsText(franchise, schedule);
+    if (typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+      try { await navigator.share({ title: `${me.name} ${franchise.season}`, text }); return; } catch (e) { if ((e as Error)?.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* ignore */ }
   };
 
-  const dayGames = byDay.get(selected) ?? [];
-  const dayKey = keyByDay.get(selected);
-
-  return (
+  return createPortal(
+    <>
     <div className="modal" onClick={onClose}>
-      <div className="sheet calsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t('Calendario de la temporada')}>
+      <div className="sheet calsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t('Calendario de la temporada')}>
+        <div className="grabber" aria-hidden />
         <div className="calhead">
-          <h2>{t('Calendario')} 2026</h2>
+          <h2>{t('¿En qué día está tu partida?')}</h2>
           <button className="ghost-dark close" onClick={onClose} aria-label={t('Cerrar')}>✕</button>
         </div>
-        <p className="muted" style={{ marginTop: 0 }}>{t('Tus partidos y los hitos de la temporada, día a día. Toca un día para verlo.')}</p>
+        <p className="calsub">{t('Tus partidos y los hitos de la temporada, día a día. Toca un día para verlo.')}</p>
 
         <div className="milestones">
           {KEY_DATES.map((k) => (
-            <button key={k.date} className={`milestone ${selected === k.date ? 'on' : ''}`} onClick={() => { setSelected(k.date); setMonth(Number(k.date.slice(5, 7))); }}>
-              <b>{keyText(k).long}</b> <span>{shortDate(k.date)}</span>
+            <button key={k.date} className={`milestone ${sel === k.date ? 'on' : ''}`} onClick={() => choose(k.date)}>
+              {keyText(k).label} <span>{shortDate(k.date)}</span>
             </button>
           ))}
         </div>
 
         <div className="monthnav">
-          <button onClick={() => setMonth(Math.max(FIRST_MONTH, month - 1))} disabled={month <= FIRST_MONTH} aria-label={t('Mes anterior')}>‹</button>
-          <div><strong>{monthName(month)} {year}</strong><small>{t('{n} partidos', { n: monthGames.length })}{monthMine.w + monthMine.l ? ` · ${t('tu partida')} ${monthMine.w}–${monthMine.l}` : ''}</small></div>
-          <button onClick={() => setMonth(Math.min(LAST_MONTH, month + 1))} disabled={month >= LAST_MONTH} aria-label={t('Mes siguiente')}>›</button>
-        </div>
-
-        <div className="segmented small">
-          <button className={show === 'mine' ? 'on' : ''} onClick={() => setShow('mine')}>{t('Mi partida')}</button>
-          <button className={show === 'real' ? 'on' : ''} onClick={() => setShow('real')}>{t('Realidad')}</button>
+          <button onClick={() => setMonth(month - 1)} disabled={month <= FIRST_MONTH} aria-label={t('Mes anterior')}>‹</button>
+          <strong>{monthName(month)} {year}</strong>
+          <button onClick={() => setMonth(month + 1)} disabled={month >= LAST_MONTH} aria-label={t('Mes siguiente')}>›</button>
         </div>
 
         <div className="calgrid">
           {WEEK[getLang()].map((d, i) => <span key={i} className="wd">{d}</span>)}
-          {cells.map((d, i) => {
-            if (!d) return <span key={`e${i}`} />;
+          {Array.from({ length: lead }, (_, i) => <span key={`b${i}`} />)}
+          {Array.from({ length: days }, (_, i) => {
+            const d = iso(year, month, i + 1);
             const games = byDay.get(d) ?? [];
+            const g = games[0];
+            const rival = g ? teamByAbbr(franchise, g.rival) : undefined;
+            const r = g ? savedResult(franchise, games[games.length - 1]) ?? savedResult(franchise, g) : null;
             const k = keyByDay.get(d);
+            const past = d < sel;
+            const label = [shortDate(d), g ? `${g.away ? '@' : ''}${g.rival}${games.length > 1 ? ' ×2' : ''}` : '', r ? `${r[0] > r[1] ? t('G') : t('P')} ${r[0]}-${r[1]}` : '', k ? keyText(k).label : ''].filter(Boolean).join(' · ');
             return (
-              <button key={d} className={`day ${d === selected ? 'sel' : ''} ${d === current ? 'today' : ''} ${k ? 'key' : ''} ${d < current ? 'past' : ''}`} onClick={() => setSelected(d)}>
-                <span className="num">{Number(d.slice(8, 10))}</span>
-                {games.slice(0, 1).map((g) => {
-                  const tm = teamByAbbr(franchise, g.rival);
-                  const r = show === 'mine' ? results[gameKey(g)] : realResult(g);
-                  return (
-                    <span key={gameKey(g)} className="gamechip-wrap">
-                      <span className="gamechip" style={{ background: tm?.color, boxShadow: `inset 0 -2px 0 ${tm?.color2}` }}>{g.away ? '@' : ''}{g.rival}{games.length > 1 ? '×2' : ''}</span>
-                      {r && <span className={`res ${r[0] > r[1] ? 'w' : 'l'}`}>{r[0] > r[1] ? t('G') : t('P')} {r[0]}-{r[1]}</span>}
-                    </span>
-                  );
-                })}
-                {k && <span className="keytag">{keyText(k).label}</span>}
+              <button key={d} aria-pressed={d === sel} aria-label={label} onClick={() => setSel(d)}
+                className={`day ${d === sel ? 'sel' : ''} ${d === saved ? 'save' : ''} ${k ? 'key' : ''} ${past ? 'past' : ''}`}>
+                <span className="num">{i + 1}</span>
+                {g && (
+                  <span className={`mini ${past && d !== sel ? 'faded' : ''}`} style={{ background: rival?.color, boxShadow: `inset 0 -2px 0 ${rival?.color2}` }}>
+                    {g.away && <i>@</i>}{g.rival}
+                  </span>
+                )}
+                <span className="marks">
+                  {r && <b className={r[0] > r[1] ? 'w' : 'l'}>{r[0] > r[1] ? t('G') : t('P')}</b>}
+                  {games.length > 1 && <small>×2</small>}
+                  {k && <i className="dot" />}
+                </span>
               </button>
             );
           })}
         </div>
-        <p className="legend"><span className="lg key" /> {t('hito')} · <span className="lg today" /> {t('día de tu partida')} · @ {t('fuera')} · <b className="w">{t('G')}</b>/<b className="l">{t('P')}</b> {show === 'mine' ? t('tus resultados') : t('resultados reales')}</p>
+        <div className="legend">
+          <span><i className="dot" /> {t('hito')}</span>
+          <span><i className="ring" /> {t('día de tu partida')}</span>
+          <span>@ = {t('fuera')}</span>
+          <span><b className="w">{t('G')}</b>/<b className="l">{t('P')}</b> {t('tus resultados')}</span>
+        </div>
 
-        <section className="daypanel">
-          <h3>{longDate(selected)}</h3>
-          {dayKey && <p className="keyinfo"><b>{keyText(dayKey).long}.</b> {keyText(dayKey).tip}</p>}
-          {dayGames.length === 0 && <p className="muted">{t('Día sin partido.')}</p>}
-          {dayGames.map((g) => <DayGame key={gameKey(g)} franchise={franchise} game={g} mine={results[gameKey(g)]} onResult={(r) => setResult(g, r)} />)}
-          <button className="primary wide" onClick={() => { onChange({ ...franchise, currentDate: selected }); onClose(); }}>
-            📍 {t('Mi partida está en el {d}', { d: shortDate(selected) })}
-          </button>
-        </section>
+        {(dayGames.length > 0 || dayKey) && (
+          <div className="daypanel">
+            <div className="dp-date">{longDate(sel)}</div>
+            {dayKey && <p className="keyinfo"><i className="dot" /> <b>{keyText(dayKey).long}.</b> {keyText(dayKey).tip}</p>}
+            {dayGames.map((g) => {
+              const rival = teamByAbbr(franchise, g.rival);
+              const r = savedResult(franchise, g);
+              const real = realResult(g);
+              return (
+                <div key={gameKey(g)} className="dp-game">
+                  <span className="mini" style={{ background: rival?.color, boxShadow: `inset 0 -2px 0 ${rival?.color2}` }}>{g.away && <i>@</i>}{g.rival}</span>
+                  <span className="dp-text">
+                    {g.away ? t('Fuera, en') : t('En casa contra')} <b>{rival ? nickname(rival) : g.rival}</b>{g.n > 1 ? ` · ${t('2º partido')}` : ''}
+                    <small>
+                      {r ? <>{t('Tu partida')}: <b className={r[0] > r[1] ? 'w' : 'l'}>{r[0] > r[1] ? t('G') : t('P')} {r[0]}-{r[1]}</b> · </> : null}
+                      {t('Realidad')}: {real ? <b className={real[0] > real[1] ? 'w' : 'l'}>{real[0] > real[1] ? t('G') : t('P')} {real[0]}-{real[1]}</b> : '—'}
+                    </small>
+                  </span>
+                  <button className="dp-edit" onClick={() => setScoring(g)}>✎ {r ? t('Editar') : t('Apuntar resultado')}</button>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
-        <div className="calfoot">
-          <span>{t('Tu partida')} <b>{mine.w}–{mine.l}</b></span>
-          <span>{t('Realidad hasta tu día')} <b>{real.w}–{real.l}</b></span>
-          <span className="muted">{t('{n} partidos', { n: all.length })}</span>
+        <button className="iamon" onClick={() => { onChange({ ...franchise, currentDate: sel }); onClose(); }}>
+          📍 {t('Mi partida está en el {d}', { d: shortDate(sel) })}
+        </button>
+
+        <div className="caltools">
+          <span className="tool">{t('Tu balance')} <b>{mine.w}-{mine.l}</b></span>
+          <SyncPhotos franchise={franchise} schedule={schedule} onChange={onChange} compact />
+          {mine.w + mine.l > 0 && <button className="tool" onClick={share}>{copied ? `✓ ${t('Copiado')}` : `↗ ${t('Enviar resultados')}`}</button>}
+          <span className="muted small">{t('{n} partidos', { n: all.length })}</span>
         </div>
       </div>
     </div>
-  );
-}
-
-function DayGame({ franchise, game, mine, onResult }: { franchise: Franchise; game: Game; mine?: [number, number]; onResult: (r: [number, number] | null) => void }) {
-  const tm = teamByAbbr(franchise, game.rival);
-  const real = realResult(game);
-  const [a, setA] = useState(mine ? String(mine[0]) : '');
-  const [b, setB] = useState(mine ? String(mine[1]) : '');
-  useEffect(() => { setA(mine ? String(mine[0]) : ''); setB(mine ? String(mine[1]) : ''); }, [mine, game]);
-  return (
-    <div className="daygame">
-      <div className="dg-top">
-        <span className="gamechip big" style={{ background: tm?.color, boxShadow: `inset 0 -3px 0 ${tm?.color2}` }}>{game.rival}</span>
-        <span>{game.away ? t('Fuera, en') : t('En casa contra')} <b>{tm?.name ?? game.rival}</b>{game.n > 1 ? ` · ${t('2º partido')}` : ''}</span>
-      </div>
-      <p className="muted" style={{ margin: '0.3rem 0' }}>{t('Realidad')}: {real ? <b className={real[0] > real[1] ? 'w' : 'l'}>{real[0] > real[1] ? t('G') : t('P')} {real[0]}-{real[1]}</b> : '—'}</p>
-      <form className="resultform" onSubmit={(e) => { e.preventDefault(); if (a !== '' && b !== '') onResult([Number(a), Number(b)]); }}>
-        <span>{t('Tu partida')}</span>
-        <input type="number" min={0} inputMode="numeric" aria-label={t('Tus carreras')} value={a} onChange={(e) => setA(e.target.value)} />
-        <span>-</span>
-        <input type="number" min={0} inputMode="numeric" aria-label={t('Carreras del rival')} value={b} onChange={(e) => setB(e.target.value)} />
-        <button type="submit" className="pill">{mine ? t('Actualizar') : t('Guardar')}</button>
-        {mine && <button type="button" className="pill ghosty" onClick={() => onResult(null)}>{t('Borrar')}</button>}
-      </form>
-    </div>
+    {scoring && <ScoreSheet franchise={franchise} games={all} game={scoring} onChange={onChange} onClose={() => setScoring(null)} />}
+    </>,
+    document.body,
   );
 }
