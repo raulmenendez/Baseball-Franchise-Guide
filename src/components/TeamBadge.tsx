@@ -8,7 +8,7 @@ export default function TeamBadge({ team, size = 'md' }: { team?: LeagueTeam; si
   const logo = logos[team.abbr];
   if (logo) {
     return (
-      <span className={`badge logo ${size}`} style={{ boxShadow: `inset 0 -3px 0 ${team.color ?? '#555'}` }} title={team.name}>
+      <span className={`badge logo ${size}`} title={team.name}>
         <img src={logo} alt={team.abbr} draggable={false} />
       </span>
     );
