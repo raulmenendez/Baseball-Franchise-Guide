@@ -96,7 +96,7 @@ function MoveList({ view, franchise, onChange, team, setTeam }: Props & { view: 
         <TeamPick franchise={franchise} value={team} onChange={setTeam} />
         <select value={at} onChange={(e) => setMonth(e.target.value)} disabled={!!q} aria-label={t('Mes')}>
           <option value="">{t('Toda la temporada')}</option>
-          {months.map((x) => <option key={x} value={x}>{monthName(Number(x.slice(5, 7)))}{x === day.slice(0, 7) ? ` (${t('hoy')})` : ''}</option>)}
+          {months.map((x) => <option key={x} value={x}>{monthName(Number(x.slice(5, 7)))}{x.startsWith('2026') ? '' : ` ${x.slice(0, 4)}`}{x === day.slice(0, 7) ? ` (${t('hoy')})` : ''}</option>)}
         </select>
         <select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} disabled={!!q} aria-label={t('Estado')}>
           <option value="all">{t('Todos los estados')}</option>
