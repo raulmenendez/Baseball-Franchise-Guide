@@ -7,6 +7,7 @@ import { myTeam, nickname, teamByAbbr, type LeagueTeam } from '../league';
 import { OPENING_DAY, gameKey, loadSchedule, realResult, record, shortDate, weekday, type Game, type Schedule } from '../schedule';
 import { battingOrder, divisionRank, gameKeys, lineupDuels, namedOnly, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type DuelSource, type Key } from '../gameday';
 import TeamBadge from './TeamBadge';
+import { saveRows } from '../saveStandings';
 import ScoreSheet from './ScoreSheet';
 import SeasonCalendar from './SeasonCalendar';
 import SyncPhotos from './SyncPhotos';
@@ -70,7 +71,7 @@ function MatchHeader({ franchise, m, label, action, onScore }: { franchise: Fran
   const myAvg = sideOvr(m.duels!, 'mine', m.sp!.mine);
   const theirAvg = sideOvr(m.duels!, 'theirs', m.sp!.theirs);
   const rf = m.rivalForm!;
-  const save = franchise.saveStandings?.rows;
+  const save = saveRows(franchise, m.games);
   return (
     <div className="mh">
       <div className="mh-top">
