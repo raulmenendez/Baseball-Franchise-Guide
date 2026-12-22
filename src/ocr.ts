@@ -108,6 +108,47 @@ export function preprocess(img: HTMLImageElement, o: PrepOptions): HTMLCanvasEle
   return c;
 }
 
+/**
+ * Like preprocess(), but decides light or dark text area by area: the game mixes dark rows with
+ * light ones (the selected batter, a highlighted team), and one rule for the whole photo loses
+ * the text of the others. Each pixel is compared with the mean around it: on a light background
+ * ink is what is darker, on a dark one what is lighter.
+ */
+export function preprocessLocal(img: HTMLImageElement): HTMLCanvasElement {
+  const scale = prepScale(img);
+  const c = document.createElement('canvas');
+  const W = (c.width = Math.round(img.naturalWidth * scale));
+  const H = (c.height = Math.round(img.naturalHeight * scale));
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0, W, H);
+  const data = ctx.getImageData(0, 0, W, H);
+  const px = data.data;
+  const gray = new Uint8ClampedArray(W * H);
+  for (let i = 0, j = 0; i < px.length; i += 4, j++) gray[j] = Math.max(px[i], px[i + 1], px[i + 2]) * 0.6 + (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) * 0.4;
+  const integral = new Float64Array((W + 1) * (H + 1));
+  for (let y = 0; y < H; y++) {
+    let row = 0;
+    for (let x = 0; x < W; x++) {
+      row += gray[y * W + x];
+      integral[(y + 1) * (W + 1) + x + 1] = integral[y * (W + 1) + x + 1] + row;
+    }
+  }
+  const r = Math.max(8, Math.round(Math.max(W, H) / 80));
+  for (let y = 0; y < H; y++) {
+    const y0 = Math.max(0, y - r), y1 = Math.min(H, y + r + 1);
+    for (let x = 0; x < W; x++) {
+      const x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1);
+      const mean = (integral[y1 * (W + 1) + x1] - integral[y0 * (W + 1) + x1] - integral[y1 * (W + 1) + x0] + integral[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+      const g = gray[y * W + x];
+      const ink = mean >= 128 ? g < mean - 28 : g > mean + 28;
+      const i = (y * W + x) * 4;
+      px[i] = px[i + 1] = px[i + 2] = ink ? 0 : 255;
+    }
+  }
+  ctx.putImageData(data, 0, 0);
+  return c;
+}
+
 /** Scale preprocess() uses for a photo (no crop), to map word boxes back to the photo. */
 export const prepScale = (img: HTMLImageElement) => Math.min(3, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
 
