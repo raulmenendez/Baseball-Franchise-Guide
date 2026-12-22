@@ -5,6 +5,8 @@ export const EN: Record<string, string> = {
   '30 equipos en 2 ligas y 6 divisiones, con la estructura de la temporada 2026. Puedes cambiar el nombre de cualquier equipo; los cambios se guardan en este dispositivo.':
     '30 teams in 2 leagues and 6 divisions, with the 2026 season alignment. You can rename any team; changes are saved on this device.',
   'Actualizar': 'Update',
+  'Agenda': 'Agenda',
+  'Agenda de la temporada': 'Season agenda',
   'Agenda real': 'Real schedule',
   'Agenda y calendario': 'Agenda and calendar',
   'Agente libre': 'Free agent',

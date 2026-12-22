@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { isMine, type Franchise, type Player } from '../types';
 import Summary from './Summary';
 import Roster from './Roster';
@@ -12,14 +12,19 @@ import Agenda from './Agenda';
 import GameSetup from './GameSetup';
 import Preferences from './Preferences';
 import { t } from '../i18n';
+import NextUp from './NextUp';
+import { WIDE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 
 type Tab = 'agenda' | 'summary' | 'roster' | 'market' | 'photo' | 'data' | 'setup';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; onDelete: () => void }
 
 export default function FranchiseView({ franchise, onChange, onBack, onDelete }: Props) {
-  const [tab, setTab] = useState<Tab>('agenda');
-  const go = (t: Tab) => { setTab(t); window.scrollTo(0, 0); };
+  // PC and landscape tablet show the agenda as a side column, so they open on Equipo instead.
+  const wide = useMediaQuery(WIDE_QUERY);
+  const [tab, setTab] = useState<Tab>(() => (window.matchMedia?.(WIDE_QUERY).matches ? 'summary' : 'agenda'));
+  useEffect(() => { if (wide && tab === 'agenda') setTab('summary'); }, [wide, tab]);
+  const go = (x: Tab) => { setTab(wide && x === 'agenda' ? 'summary' : x); window.scrollTo(0, 0); };
   const [calSignal, setCalSignal] = useState(0);
   const [editing, setEditing] = useState<Player | 'new' | null>(null);
   const [newTeam, setNewTeam] = useState<string | undefined>(undefined);
@@ -34,39 +39,67 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
     setEditing(null);
   };
 
+  const settingsOn = tab === 'data' || tab === 'setup';
+  const agendaEl = <Agenda franchise={franchise} onChange={onChange} goTo={go} calendarSignal={calSignal} />;
+
   return (
-    <div className="page" style={(() => { const c = teamColors(franchise); return c ? ({ '--navy': c.color, '--red': c.color2 } as React.CSSProperties) : undefined; })()}>
+    <div className={`page ${wide ? 'layout-wide' : 'layout-narrow'}`} style={(() => { const c = teamColors(franchise); return c ? ({ '--navy': c.color, '--red': c.color2 } as React.CSSProperties) : undefined; })()}>
       <header className="topbar">
-        <button className="ghost" onClick={onBack} aria-label={t('Volver')}>‹</button>
-        <h1>{franchise.team} <small>{franchise.season}</small></h1>
-        <button className={`ghost settings ${tab === 'data' || tab === 'setup' ? 'on' : ''}`} onClick={() => go('data')} aria-label={t('Ajustes')}>⚙︎</button>
+        <div className="topbar-in">
+          <button className="ghost" onClick={onBack} aria-label={t('Volver')}>‹</button>
+          <h1>{franchise.team} <small>{franchise.season}</small></h1>
+          {/* PC and landscape tablet: sections as tabs in the header */}
+          {wide && (
+            <nav className="topnav" aria-label={t('Secciones')}>
+              {SECTIONS.map((x) => (
+                <button key={x.id} className={tab === x.id ? 'on' : ''} aria-current={tab === x.id ? 'page' : undefined} onClick={() => go(x.id)}>
+                  <span aria-hidden>{x.icon}</span> {t(x.label)}
+                </button>
+              ))}
+            </nav>
+          )}
+          <button className={`ghost settings ${settingsOn ? 'on' : ''}`} onClick={() => go('data')} aria-label={t('Ajustes')} title={t('Ajustes')}>⚙︎</button>
+        </div>
       </header>
-      <main className="content withnav">
-        {tab === 'agenda' && <Agenda franchise={franchise} onChange={onChange} goTo={go} calendarSignal={calSignal} />}
-        {tab === 'summary' && <Summary franchise={franchise} onSelect={setEditing} />}
-        {tab === 'roster' && <Roster players={franchise.players.filter(isMine)} onSelect={setEditing} onAdd={() => { setNewTeam(undefined); setEditing('new'); }} />}
-        {tab === 'market' && <Market franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={(team) => { setNewTeam(team); setEditing('new'); }} />}
-        {tab === 'photo' && <PhotoImport franchise={franchise} onChange={onChange} onDone={() => go('roster')} />}
-        {tab === 'data' && (
-          <>
-            <Preferences />
-            <section className="card clickable setuplink" onClick={() => go('setup')}>
-              <h3 className="sectiontitle" style={{ margin: 0 }}>🎛️ {t('Configurar el juego')}</h3>
-              <p className="muted" style={{ margin: '0.3rem 0 0' }}>{t('Ajustes de franquicia, estilo de juego y sliders recomendados para una simulación realista.')}</p>
-            </section>
-            <ImportExport franchise={franchise} onChange={onChange} onDelete={onDelete} />
-          </>
+      <div className="shell">
+        <main className={`content ${wide ? '' : 'withnav'}`}>
+          {tab === 'agenda' && !wide && <div className="agenda">{agendaEl}</div>}
+          {tab === 'summary' && <Summary franchise={franchise} onSelect={setEditing} />}
+          {tab === 'roster' && <Roster players={franchise.players.filter(isMine)} onSelect={setEditing} onAdd={() => { setNewTeam(undefined); setEditing('new'); }} />}
+          {tab === 'market' && <Market franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={(team) => { setNewTeam(team); setEditing('new'); }} />}
+          {tab === 'photo' && <PhotoImport franchise={franchise} onChange={onChange} onDone={() => go('roster')} />}
+          {tab === 'data' && (
+            <>
+              <Preferences />
+              <section className="card clickable setuplink" onClick={() => go('setup')}>
+                <h3 className="sectiontitle" style={{ margin: 0 }}>🎛️ {t('Configurar el juego')}</h3>
+                <p className="muted" style={{ margin: '0.3rem 0 0' }}>{t('Ajustes de franquicia, estilo de juego y sliders recomendados para una simulación realista.')}</p>
+              </section>
+              <ImportExport franchise={franchise} onChange={onChange} onDelete={onDelete} />
+            </>
+          )}
+          {tab === 'setup' && <GameSetup />}
+          <Disclaimer />
+        </main>
+        {/* PC and landscape tablet: the whole agenda, fixed beside every section */}
+        {wide && (
+          <aside className="agendacol" aria-label={t('Agenda de la temporada')}>
+            <div className="agenda">{agendaEl}</div>
+          </aside>
         )}
-        {tab === 'setup' && <GameSetup />}
-        <Disclaimer />
-      </main>
-      <nav className="bottomnav" aria-label={t('Secciones')}>
-        <NavBtn icon="📋" label={t('Equipo')} on={tab === 'summary'} onClick={() => go('summary')} />
-        <NavBtn icon="👥" label={t('Plantilla')} on={tab === 'roster'} onClick={() => go('roster')} />
-        <button className={`navcenter ${tab === 'agenda' ? 'on' : ''}`} onClick={() => (tab === 'agenda' ? setCalSignal((n) => n + 1) : go('agenda'))} aria-label={t('Agenda y calendario')}><span>📅</span></button>
-        <NavBtn icon="🔁" label={t('Mercado')} on={tab === 'market'} onClick={() => go('market')} />
-        <NavBtn icon="📷" label={t('Foto')} on={tab === 'photo'} onClick={() => go('photo')} />
-      </nav>
+      </div>
+      {!wide && (
+        <>
+          {tab !== 'agenda' && <NextUp franchise={franchise} onOpen={() => go('agenda')} />}
+          <nav className="bottomnav" aria-label={t('Secciones')}>
+            <NavBtn icon="📋" label={t('Equipo')} on={tab === 'summary'} onClick={() => go('summary')} />
+            <NavBtn icon="👥" label={t('Plantilla')} on={tab === 'roster'} onClick={() => go('roster')} />
+            <button className={`navcenter ${tab === 'agenda' ? 'on' : ''}`} onClick={() => (tab === 'agenda' ? setCalSignal((n) => n + 1) : go('agenda'))} aria-label={t('Agenda y calendario')}><span>📅</span></button>
+            <NavBtn icon="🔁" label={t('Mercado')} on={tab === 'market'} onClick={() => go('market')} />
+            <NavBtn icon="📷" label={t('Foto')} on={tab === 'photo'} onClick={() => go('photo')} />
+          </nav>
+        </>
+      )}
       {editing && (
         <PlayerForm
           player={editing === 'new' ? null : editing}
@@ -80,6 +113,13 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
     </div>
   );
 }
+
+const SECTIONS: { id: Tab; icon: string; label: string }[] = [
+  { id: 'summary', icon: '📋', label: 'Equipo' },
+  { id: 'roster', icon: '👥', label: 'Plantilla' },
+  { id: 'market', icon: '🔁', label: 'Mercado' },
+  { id: 'photo', icon: '📷', label: 'Foto' },
+];
 
 function NavBtn({ icon, label, on, onClick }: { icon: string; label: string; on: boolean; onClick: () => void }) {
   return (
