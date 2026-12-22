@@ -21,6 +21,7 @@ export default function RealRosters({ franchise, onChange }: { franchise: Franch
   return (
     <section className="card">
       <h2>{t('Plantillas reales de The Show 26')}</h2>
+      {!file.ratings && <p className="muted">⚠ {t('Esta versión aún no trae las medias: se rellenan al leer fotos de las plantillas.')}</p>}
       <p className="muted">
         {t('Los 30 equipos y los agentes libres del roster Live del juego, con sus medias y ratings ({n} jugadores, actualizado el {date}). Úsalo si creaste la franquicia con el roster Live. Los contratos no vienen: añádelos con una foto de la pantalla de contratos.', { n: rosterCount(file), date: file.built })}
       </p>

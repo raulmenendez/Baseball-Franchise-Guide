@@ -7,6 +7,8 @@ export interface RosterFile {
   season: number;
   built: string;
   activeDate: string;
+  /** false when the game's ratings could not be read: names, teams and positions only */
+  ratings?: boolean;
   fields: string[];
   teams: Record<string, (string | number | null)[][]>;
   freeAgents: (string | number | null)[][];
