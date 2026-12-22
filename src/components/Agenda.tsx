@@ -11,6 +11,7 @@ import TeamBadge from './TeamBadge';
 import SeasonCalendar from './SeasonCalendar';
 import { GameDayCard } from './GameDay';
 import SyncPhotos from './SyncPhotos';
+import { saveRows } from '../saveStandings';
 import { t } from '../i18n';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'market' | 'photo' | 'summary' | 'setup' | 'standings') => void; onOpenGameDay: () => void; calendarSignal?: number }
@@ -39,11 +40,11 @@ export default function Agenda({ franchise, onChange, goTo, onOpenGameDay, calen
   if (!schedule) return <p className="muted">{t('Cargando calendario…')}</p>;
 
   const division = teamsOf(franchise).filter((t) => t.league === me.league && t.division === me.division);
-  const saveRows = franchise.saveStandings?.rows ?? {};
-  const hasSave = division.some((x) => saveRows[x.abbr]);
+  const saveTable = saveRows(franchise, games) ?? {};
+  const hasSave = division.some((x) => saveTable[x.abbr]);
   const showSave = hasSave && tableView === 'save';
   const table = showSave
-    ? division.map((x) => ({ abbr: x.abbr, w: saveRows[x.abbr]?.[0] ?? 0, l: saveRows[x.abbr]?.[1] ?? 0 }))
+    ? division.map((x) => ({ abbr: x.abbr, w: saveTable[x.abbr]?.[0] ?? 0, l: saveTable[x.abbr]?.[1] ?? 0 }))
         .sort((x, y) => y.w / Math.max(1, y.w + y.l) - x.w / Math.max(1, x.w + x.l))
         .map((r, i, arr) => ({ ...r, gb: i === 0 ? 0 : ((arr[0].w - r.w) + (r.l - arr[0].l)) / 2 }))
     : standings(schedule, division.map((t) => t.abbr), day);

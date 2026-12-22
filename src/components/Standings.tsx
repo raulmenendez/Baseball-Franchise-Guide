@@ -7,6 +7,7 @@ import { OPENING_DAY, gameKey, loadSchedule, longDate, type Schedule } from '../
 import { byPct, gamesBehind, gamesOn, myPlaces, playoffPlaces, realLines, realPower, resultDays, type RealGame, type RealLine } from '../realLeague';
 import TeamBadge from './TeamBadge';
 import SyncPhotos from './SyncPhotos';
+import { saveRows } from '../saveStandings';
 import { t } from '../i18n';
 
 type View = 'mine' | 'real' | 'power' | 'results';
@@ -21,7 +22,7 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
   const me = myTeam(franchise);
   const teams = teamsOf(franchise);
   const day = franchise.currentDate ?? OPENING_DAY;
-  const save = franchise.saveStandings?.rows;
+  const save = useMemo(() => (schedule && me ? saveRows(franchise, schedule[me.abbr] ?? []) : franchise.saveStandings?.rows), [franchise, schedule, me]);
   const hasSave = !!save && Object.keys(save).length > 0;
   const [view, setView] = useState<View>(() => (localStorage.getItem(VIEW_KEY) as View) || 'real');
   const pickView = (v: View) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* ignore */ } };
