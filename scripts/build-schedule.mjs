@@ -42,13 +42,16 @@ for (const day of data.dates ?? []) {
     if (/postponed|cancelled|canceled|suspended/i.test(state) && !hasScore) continue;
     if (seen.has(g.gamePk)) continue;
     seen.add(g.gamePk);
-    const date = g.officialDate ?? day.date;
+    // The game's franchise plays the schedule as first published: a game moved by rain stays on
+    // its original day there (Brewers @ Cardinals, 5 May, made up on 7 July). Keep that day.
+    const moved = g.rescheduledFromDate ?? g.rescheduledFrom?.slice(0, 10);
+    const date = moved ?? g.officialDate ?? day.date;
     const away = ABBR[g.teams.away.team.id], home = ABBR[g.teams.home.team.id];
     if (!away || !home) continue;
     const final = g.status?.abstractGameState === 'Final';
     const ar = final ? g.teams.away.score ?? null : null;
     const hr = final ? g.teams.home.score ?? null : null;
-    const n = g.gameNumber ?? 1;
+    const n = moved ? 1 : g.gameNumber ?? 1;
     (teams[away] ??= []).push([date, home, 1, ar, hr, n]);
     (teams[home] ??= []).push([date, away, 0, hr, ar, n]);
     games++;
