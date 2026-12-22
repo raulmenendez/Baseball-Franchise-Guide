@@ -2,7 +2,7 @@
  * «Sincroniza con fotos»: reads photos of your save on the device (Tesseract OCR, free, nothing
  * is uploaded) and tells which screen each one is: standings, results of your games or a roster.
  */
-import { DEFAULT_PREP, loadImage, preprocess, recognize, type OcrWord } from './ocr';
+import { DEFAULT_PREP, greenShare, loadImage, prepScale, preprocess, recognize, recognizeRegion, type OcrWord } from './ocr';
 import { parseRosterText, type OcrRow } from './rosterOcr';
 import { teamsOf, myTeam, nickname, type LeagueTeam } from './league';
 import { gameKey, type Game } from './schedule';
@@ -13,7 +13,7 @@ export type PhotoKind = 'standings' | 'results' | 'calendar' | 'roster';
 /** ok: the W-L agrees with the PCT read beside it · unchecked: no PCT, but the games played look right · check: something doesn't add up. */
 export type ReadStatus = 'ok' | 'unchecked' | 'check';
 export interface StandRow { abbr: string; w: number; l: number; include: boolean; status?: ReadStatus; pct?: number; suggestion?: { w: number; l: number } }
-export interface ResultRow { key: string; game?: Game; date: string; rival: string; mine: number; theirs: number; include: boolean; raw: string }
+export interface ResultRow { key: string; game?: Game; date: string; rival: string; mine: number; theirs: number; include: boolean; raw: string; /** The W/L of the square doesn't match the score read: look at it. */ check?: boolean }
 
 export interface PhotoRead {
   kind: PhotoKind | null;
@@ -276,23 +276,115 @@ export function parseCalendarWords(words: OcrWord[], year: number, fallbackMonth
   return { labels: labels.length, games: [...out.values()].sort((p, q) => p.date.localeCompare(q.date)) };
 }
 
+
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const WEEKDAYS_ES = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+/** Day of the week of a header word ("SUNDAY", "SUN", "Domingo"), allowing an OCR typo. */
+function weekdayOf(word: string): number | null {
+  const w = letters(word).replace(/\s/g, '');
+  if (w.length < 3) return null;
+  for (const list of [WEEKDAYS, WEEKDAYS_ES]) {
+    const i = list.findIndex((d) => d === w || (w.length >= 6 && fuzzyFind(w, d) <= 1 && Math.abs(w.length - d.length) <= 1) || (w.length === 3 && d.startsWith(w)));
+    if (i >= 0) return i;
+  }
+  return null;
+}
+
+/**
+ * The game's season calendar: a header with the seven days of the week over a month grid whose
+ * squares may be light (away) or dark (home). The words of the whole photo give the grid (the
+ * weekday header, the month, the footer under it); then each square is read on its own, with the
+ * contrast of that square, for its rival and score (your runs first, as the game shows them).
+ */
+export async function readCalendarGrid(img: HTMLImageElement, words: OcrWord[], year: number, fallbackMonth: number, onProgress?: (p: number) => void) {
+  const heads = words.map((w) => ({ w, d: weekdayOf(w.text) })).filter((x): x is { w: OcrWord; d: number } => x.d !== null);
+  // The header row: the weekday words that sit on about the same line.
+  const rowY = med(heads.map((x) => x.w.y0), 0);
+  const row = heads.filter((x) => Math.abs(x.w.y0 - rowY) < (x.w.y1 - x.w.y0) * 1.5);
+  const cols = new Map<number, OcrWord>();
+  for (const x of row) if (!cols.has(x.d)) cols.set(x.d, x.w);
+  if (cols.size < 5) return null;
+  const centers = [...cols.entries()].map(([d, w]) => ({ d, cx: (w.x0 + w.x1) / 2 })).sort((a, b) => a.d - b.d);
+  // Column width from the header (a straight line through the centres).
+  const n = centers.length;
+  const mx = centers.reduce((a, c) => a + c.d, 0) / n, my = centers.reduce((a, c) => a + c.cx, 0) / n;
+  const colW = centers.reduce((a, c) => a + (c.d - mx) * (c.cx - my), 0) / centers.reduce((a, c) => a + (c.d - mx) ** 2, 0);
+  const x0 = my - mx * colW - colW / 2;
+  const headBottom = med(row.map((x) => x.w.y1), rowY);
+  const lineH = med(row.map((x) => x.w.y1 - x.w.y0), 20);
+
+  const monthWord = words.find((w) => w.y1 < headBottom && monthOf(w.text) !== null);
+  const month = monthWord ? monthOf(monthWord.text)! : fallbackMonth;
+  // The year is the season's (OCR often reads 2026 as 2028).
+  const yr = year;
+  const first = new Date(Date.UTC(yr, month, 1)).getUTCDay();
+  const days = new Date(Date.UTC(yr, month + 1, 0)).getUTCDate();
+  const rows = Math.ceil((first + days) / 7);
+  // The grid ends where the footer starts ("Regular Season"…), or after square-ish rows.
+  const top = headBottom + lineH * 0.4;
+  const footer = words.filter((w) => w.y0 > top + colW * 0.4 * rows && /^[A-Za-z]{4,}/.test(w.text)).sort((a, b) => a.y0 - b.y0)[0];
+  const bottom = footer ? footer.y0 - lineH * 0.3 : top + rows * colW * 0.53;
+  const rowH = (bottom - top) / rows;
+
+  const scale = prepScale(img);
+  const found: { date: string; mine: number; theirs: number; won?: boolean; raw: string; check?: boolean; doubt?: boolean }[] = [];
+  let done = 0;
+  for (let day = 1; day <= days; day++) {
+    const idx = first + day - 1;
+    const r = Math.floor(idx / 7), c = idx % 7;
+    // The lower middle of the square: rival and score (the day number and W/L sit in the corners).
+    const rect = { x: (x0 + c * colW + colW * 0.15) / scale, y: (top + r * rowH + rowH * 0.3) / scale, w: (colW * 0.7) / scale, h: (rowH * 0.62) / scale };
+    const text = await recognizeRegion(img, rect, '@ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-');
+    onProgress?.(++done / days);
+    const m = text.replace(/[Oo](?=\d)|(?<=\d)[Oo]/g, '0').match(/(\d{1,2})\s*-\s*(\d{1,2})/);
+    if (!m) continue;
+    const a = Number(m[1]), b = Number(m[2]);
+    if (a === b || a > 30 || b > 30) continue;
+    // The W triangle in the top-right corner is green, the L one grey: it checks the score.
+    const corner = { x: (x0 + (c + 1) * colW - colW * 0.13) / scale, y: (top + r * rowH + rowH * 0.03) / scale, w: (colW * 0.1) / scale, h: (rowH * 0.2) / scale };
+    const won = greenShare(img, corner) > 0.12;
+    let [mine, theirs] = [a, b];
+    // A lost "1" is the usual slip (9-11 read as 9-1): when the W/L says otherwise, put it back.
+    if (won !== mine > theirs) {
+      const fix = [Number(`1${theirs}`), Number(`${theirs}1`), Number(`1${mine}`), Number(`${mine}1`)];
+      if (!won && theirs < 10 && fix[0] > mine && fix[0] <= 30) theirs = fix[0];
+      else if (won && mine < 10 && fix[2] > theirs && fix[2] <= 30) mine = fix[2];
+    }
+    found.push({ date: iso(yr, month, day), mine, theirs, won, raw: text.replace(/\s+/g, ' ').trim(), check: won !== a > b, doubt: won !== mine > theirs });
+  }
+  return { month, games: found };
+}
+
 /** Calendar results matched to your games (first game of the day not already taken). */
-function calendarResults(found: ReturnType<typeof parseCalendarWords>['games'], games: Game[]): ResultRow[] {
+function calendarResults(found: { date: string; mine: number; theirs: number; raw: string; check?: boolean; doubt?: boolean }[], games: Game[]): ResultRow[] {
   const taken = new Set<string>();
   return found.map((r, i) => {
-    const game = games.find((g) => g.date === r.date && !taken.has(gameKey(g)));
+    // The game keeps the original schedule: a real game moved by rain (to a doubleheader) is
+    // still on its first day there. Then take the nearest open game, within 3 days, against the
+    // rival named in the square when it was read.
+    const days = (d: string) => Math.abs(Date.parse(d) - Date.parse(r.date)) / 864e5;
+    const named = (g: Game) => new RegExp(`\\b${g.rival === 'ARI' ? '(ARI|AZ)' : g.rival}\\b`).test(r.raw.toUpperCase());
+    const game = games.find((g) => g.date === r.date && !taken.has(gameKey(g)))
+      ?? games.filter((g) => !taken.has(gameKey(g)) && days(g.date) <= 3)
+        .sort((a, b) => Number(named(b)) - Number(named(a)) || days(a.date) - days(b.date))[0];
     if (game) taken.add(gameKey(game));
-    return { key: game ? gameKey(game) : `cal-${i}-${r.date}`, game, date: r.date, rival: game?.rival ?? '?', mine: r.mine, theirs: r.theirs, include: !!game, raw: `${r.date} ${r.raw}` };
+    const check = 'check' in r && !!r.check;
+    return { key: game ? gameKey(game) : `cal-${i}-${r.date}`, game, date: r.date, rival: game?.rival ?? '?', mine: r.mine, theirs: r.theirs, include: !!game && !r.doubt, raw: `${r.date} ${r.raw}`, check };
   });
 }
 
 /** Reads one photo and guesses which screen it is. */
 export async function readSyncPhoto(file: File, f: Franchise, games: Game[], onProgress?: (p: number) => void): Promise<PhotoRead> {
   const img = await loadImage(file);
-  const { text, words } = await recognize(preprocess(img, DEFAULT_PREP), onProgress);
+  const { text, words } = await recognize(preprocess(img, DEFAULT_PREP), (p) => onProgress?.(p * 0.35));
   const teams = teamsOf(f);
   const standings = parseStandings(text, teams);
   const day = f.currentDate ?? `${f.season || 2026}-04-01`;
+  // The game's calendar screen (weekday header over a month grid): read square by square.
+  const grid = await readCalendarGrid(img, words, Number(day.slice(0, 4)) || 2026, Number(day.slice(5, 7)) - 1, (p) => onProgress?.(0.35 + p * 0.65));
+  if (grid && grid.games.length >= 1) {
+    return { kind: 'calendar', text, standings: [], results: calendarResults(grid.games, games), roster: [] };
+  }
   const cal = parseCalendarWords(words, Number(day.slice(0, 4)) || 2026, Number(day.slice(5, 7)) - 1);
   const roster = parseRosterText(text).filter((r) => r.pos && r.name.length >= 3);
   // A month grid with scores in its squares is the calendar: its results go to the days.

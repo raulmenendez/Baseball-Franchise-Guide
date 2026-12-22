@@ -271,7 +271,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
 
           {results.length > 0 && (
             <Section icon={<Ic as={Baseball} />} title={t('Resultados')}
-              badge={{ text: resultsToSave.length === 1 ? t('1 nuevo') : t('{n} nuevos', { n: resultsToSave.length }), tone: 'ok' }}
+              badge={results.some((r) => r.check) ? { text: t('{n} por revisar', { n: results.filter((r) => r.check).length }), tone: 'warn' } : { text: resultsToSave.length === 1 ? t('1 nuevo') : t('{n} nuevos', { n: resultsToSave.length }), tone: 'ok' }}
               summary={!me ? t('Elige tu equipo para apuntar tus resultados.') : undefined}
               on={use.results} onToggle={(v) => setUse((u) => ({ ...u, results: v }))}>
               <ul className="syncresults">
@@ -279,7 +279,16 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
                   <li key={r.key} className={r.include ? '' : 'off'}>
                     <input type="checkbox" disabled={!r.game} checked={r.include} onChange={(e) => setResults(results.map((x, k) => (k === i ? { ...x, include: e.target.checked } : x)))} />
                     <span>{r.game ? `${shortDate(r.date)} · ${r.game.away ? '@' : 'vs'} ${r.rival}` : <span className="muted">{t('Sin partido que encaje')} · “{r.raw.trim()}”</span>}</span>
-                    <b className={r.mine > r.theirs ? 'w' : 'l'}>{r.mine > r.theirs ? t('G') : t('P')} {r.mine}-{r.theirs}</b>
+                    {r.check ? (
+                      <span className="sy-fixscore" title={t('La G/P de la casilla no cuadra con el marcador leído: revísalo')}>
+                        <TriangleAlert size={15} aria-hidden />
+                        <input type="number" inputMode="numeric" value={r.mine} aria-label={t('Tus carreras')} onChange={(e) => setResults(results.map((x, k) => (k === i ? { ...x, mine: Number(e.target.value) } : x)))} />
+                        -
+                        <input type="number" inputMode="numeric" value={r.theirs} aria-label={t('Carreras del rival')} onChange={(e) => setResults(results.map((x, k) => (k === i ? { ...x, theirs: Number(e.target.value) } : x)))} />
+                      </span>
+                    ) : (
+                      <b className={r.mine > r.theirs ? 'w' : 'l'}>{r.mine > r.theirs ? t('G') : t('P')} {r.mine}-{r.theirs}</b>
+                    )}
                   </li>
                 ))}
               </ul>

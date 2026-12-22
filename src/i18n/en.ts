@@ -509,4 +509,5 @@ export const EN: Record<string, string> = {
   'contra {name}': 'vs {name}',
   'no está en tu partida': 'not in your save',
   'en {team} en tu partida': 'with {team} in your save',
+  'La G/P de la casilla no cuadra con el marcador leído: revísalo': 'The W/L of the square does not match the score read: check it',
 };
