@@ -9,6 +9,7 @@ import ImportExport from './ImportExport';
 import PlayerForm from './PlayerForm';
 import PhotoImport from './PhotoImport';
 import Market from './Market';
+import RealMoves from './RealMoves';
 import { rivalTeams, teamColors } from '../league';
 import Disclaimer from './Disclaimer';
 import Agenda from './Agenda';
@@ -23,7 +24,7 @@ import { teamTheme } from '../teamTheme';
 import NextUp from './NextUp';
 import { WIDE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 
-type Tab = 'agenda' | 'summary' | 'roster' | 'market' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings';
+type Tab = 'agenda' | 'summary' | 'roster' | 'market' | 'moves' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; onDelete: () => void }
 
@@ -92,6 +93,14 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
           {tab === 'agenda' && !wide && <div className="agenda hw">{agendaEl}</div>}
           {tab === 'summary' && <Summary franchise={franchise} onSelect={setEditing} />}
           {tab === 'roster' && <Roster players={franchise.players.filter(isMine)} onSelect={setEditing} onAdd={() => { setNewTeam(undefined); setEditing('new'); }} />}
+          {/* Phone: the bottom bar has one Market button for both; PC and landscape tablet have a tab for each */}
+          {!wide && (tab === 'market' || tab === 'moves') && (
+            <div className="segmented mkswitch">
+              <button className={tab === 'market' ? 'on' : ''} aria-pressed={tab === 'market'} onClick={() => go('market')}>{t('Asistente')}</button>
+              <button className={tab === 'moves' ? 'on' : ''} aria-pressed={tab === 'moves'} onClick={() => go('moves')}>{t('Movimientos reales')}</button>
+            </div>
+          )}
+          {tab === 'moves' && <RealMoves franchise={franchise} onChange={onChange} />}
           {tab === 'market' && <Market franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={(team) => { setNewTeam(team); setEditing('new'); }} />}
           {tab === 'photo' && <PhotoImport franchise={franchise} onChange={onChange} onDone={() => go('roster')} />}
           {tab === 'data' && (
@@ -127,7 +136,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
             <button className={`navcenter ${tab === 'agenda' || tab === 'gameday' ? 'on' : ''}`} onClick={() => (tab === 'agenda' ? setCalSignal((n) => n + 1) : go('agenda'))} aria-current={tab === 'agenda' ? 'page' : undefined} aria-label={t('Agenda y calendario')}>
               <span className="navcircle" aria-hidden><CalendarDays size={24} strokeWidth={2} /></span>
             </button>
-            <NavBtn icon={ArrowLeftRight} label={t('Mercado')} on={tab === 'market'} onClick={() => go('market')} />
+            <NavBtn icon={ArrowLeftRight} label={t('Mercado')} on={tab === 'market' || tab === 'moves'} onClick={() => go('market')} />
             <NavBtn icon={Camera} label={t('Foto')} on={tab === 'photo'} onClick={() => go('photo')} />
           </nav>
         </>
@@ -152,6 +161,7 @@ const SECTIONS: { id: Tab; label: string }[] = [
   { id: 'gameday', label: 'Día de partido' },
   { id: 'standings', label: 'Clasificación' },
   { id: 'market', label: 'Mercado' },
+  { id: 'moves', label: 'Movimientos' },
   { id: 'photo', label: 'Foto' },
 ];
 

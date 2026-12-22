@@ -1,0 +1,283 @@
+import { ArrowRight, Check, RotateCcw } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { myTeam, nickname, teamByAbbr, teamsOf } from '../league';
+import {
+  doMove, indexMoves, loadDraft, loadMoves, movedPlayers, skipMove, teamsIn, undoMove,
+  type DraftFile, type Extra, type Move, type MovesFile, type MoveIndex, type MoveStatus, type Single,
+} from '../moves';
+import { norm } from '../realLineups';
+import { OPENING_DAY, monthName, shortDate } from '../schedule';
+import type { Franchise } from '../types';
+import { t, tx } from '../i18n';
+import TeamBadge from './TeamBadge';
+
+interface Props { franchise: Franchise; onChange: (f: Franchise) => void }
+type View = 'trades' | 'signings' | 'draft';
+type StatusFilter = 'all' | 'pending' | 'done';
+
+const PAGE = 40;
+const EXTRA: Record<Extra, string> = { cash: 'dinero', ptbnl: 'jugador por definir', intl: 'dinero para fichajes internacionales', other: 'otras compensaciones' };
+const KIND: Record<Single['k'], string> = { s: 'Agente libre', w: 'Waivers', r: 'Despido', f: 'Agente libre' };
+const LEVEL = ['Menor', 'Importante', 'Bombazo'];
+
+/** Real trades, signings and draft of the season, to copy them in the save (like the basketball app's queues). */
+export default function RealMoves({ franchise, onChange }: Props) {
+  const [view, setView] = useState<View>('trades');
+  const [team, setTeam] = useState('');
+  return (
+    <>
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>{t('Movimientos reales de 2026')}</h2>
+        <p className="muted" style={{ margin: 0 }}>{t('Lo que pasó de verdad esta temporada, con su fecha, por si quieres copiarlo en tu partida. Al marcar «Hecho», la app lleva a los jugadores a su nuevo equipo.')}</p>
+      </section>
+      <nav className="subtabs" aria-label={t('Movimientos reales')}>
+        {([['trades', tx('Traspasos', 'Trades')], ['signings', t('Fichajes')], ['draft', t('Draft')]] as const).map(([id, label]) => (
+          <button key={id} className={view === id ? 'active' : ''} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>
+        ))}
+      </nav>
+      {view === 'draft'
+        ? <Draft franchise={franchise} onChange={onChange} />
+        : <MoveList key={view} view={view} franchise={franchise} onChange={onChange} team={team} setTeam={setTeam} />}
+    </>
+  );
+}
+
+function useFile<T>(load: () => Promise<T | null>): T | null | undefined {
+  const [file, setFile] = useState<T | null | undefined>(undefined);
+  useEffect(() => { let on = true; load().then((x) => on && setFile(x)); return () => { on = false; }; }, [load]);
+  return file;
+}
+
+function TeamPick({ franchise, value, onChange }: { franchise: Franchise; value: string; onChange: (v: string) => void }) {
+  const me = myTeam(franchise);
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={t('Equipo')}>
+      <option value="">{t('Todos los equipos')}</option>
+      {me && <option value={me.abbr}>{me.name}</option>}
+      {teamsOf(franchise).filter((x) => x.id !== me?.id).sort((a, b) => a.name.localeCompare(b.name)).map((x) => <option key={x.id} value={x.abbr}>{x.name}</option>)}
+    </select>
+  );
+}
+
+function MoveList({ view, franchise, onChange, team, setTeam }: Props & { view: 'trades' | 'signings'; team: string; setTeam: (v: string) => void }) {
+  const file = useFile<MovesFile>(loadMoves);
+  const day = franchise.currentDate ?? OPENING_DAY;
+  const list = useMemo(() => (file?.moves ?? []).filter((m) => (view === 'trades' ? m.k === 't' : m.k !== 't' && m.k !== 'f')), [file, view]);
+  const months = useMemo(() => [...new Set(list.map((m) => m.d.slice(0, 7)))], [list]);
+  const [month, setMonth] = useState<string | null>(null); // null: the month your save is on
+  const [status, setStatus] = useState<StatusFilter>('all');
+  const [depth, setDepth] = useState(false);
+  const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(PAGE);
+  const index = useMemo(() => indexMoves(franchise, file?.moves ?? []), [franchise, file]);
+  const at = month ?? months.find((x) => x >= day.slice(0, 7)) ?? '';
+  useEffect(() => setShown(PAGE), [at, status, depth, query, team]);
+
+  if (file === undefined) return <p className="muted">{t('Cargando movimientos…')}</p>;
+  if (!file) return <p className="muted">{t('No he podido cargar los movimientos reales. Comprueba la conexión y vuelve a abrir esta sección.')}</p>;
+
+  const q = norm(query);
+  const me = myTeam(franchise)?.abbr;
+  const matches = list.filter((m) => {
+    if (q) return movedPlayers(m).some(([n]) => norm(n).includes(q)) && (!team || teamsIn(m).includes(team));
+    if (at && m.d.slice(0, 7) !== at) return false;
+    if (team && !teamsIn(m).includes(team)) return false;
+    const s = index.status(m);
+    return status === 'all' || (status === 'pending' ? s === 'pending' : s === 'done');
+  });
+  // Depth moves stay hidden unless you ask for them, look for a player, or they are your team's.
+  const visible = q || depth ? matches : matches.filter((m) => index.level(m) > 0 || (me && teamsIn(m).includes(me)));
+  const hidden = matches.length - visible.length;
+
+  return (
+    <>
+      <div className="mvfilters">
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Buscar jugador…')} aria-label={t('Buscar jugador…')} />
+        <TeamPick franchise={franchise} value={team} onChange={setTeam} />
+        <select value={at} onChange={(e) => setMonth(e.target.value)} disabled={!!q} aria-label={t('Mes')}>
+          <option value="">{t('Toda la temporada')}</option>
+          {months.map((x) => <option key={x} value={x}>{monthName(Number(x.slice(5, 7)))}{x === day.slice(0, 7) ? ` (${t('hoy')})` : ''}</option>)}
+        </select>
+        <select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} disabled={!!q} aria-label={t('Estado')}>
+          <option value="all">{t('Todos los estados')}</option>
+          <option value="pending">{t('Por hacer')}</option>
+          <option value="done">{t('Hechos')}</option>
+        </select>
+      </div>
+      <p className="mvcount muted">
+        {visible.length === 1 ? t('1 movimiento') : t('{n} movimientos', { n: visible.length })}
+        {!q && (hidden > 0 || depth) && <button className="linkish" onClick={() => setDepth(!depth)}>{depth ? t('Ver solo los importantes') : t('Ver también {n} menores', { n: hidden })}</button>}
+      </p>
+      {visible.length === 0 && <p className="muted">{t('No hay movimientos con estos filtros. Prueba otro mes o todos los equipos.')}</p>}
+      <ul className="moves">
+        {visible.slice(0, shown).map((m) => (
+          <MoveCard key={m.id} move={m} franchise={franchise} index={index} status={index.status(m)} later={m.d > day}
+            onDone={() => onChange(doMove(franchise, m, index))}
+            onSkip={() => onChange(skipMove(franchise, m.id))}
+            onUndo={() => onChange(undoMove(franchise, m.id, m))} />
+        ))}
+      </ul>
+      {visible.length > shown && <button onClick={() => setShown(shown + PAGE)}>{t('Ver más')}</button>}
+      <p className="muted small">
+        {t('Para copiar movimientos entre otros equipos tienes que controlarlos en el juego (opción de controlar los 30).')}{' '}
+        {t('Fuente: MLB Stats API, datos del {d}.', { d: shortDate(file.built) })}
+      </p>
+    </>
+  );
+}
+
+function MoveCard({ move: m, franchise, index, status, later, onDone, onSkip, onUndo }: {
+  move: Move; franchise: Franchise; index: MoveIndex; status: MoveStatus; later: boolean; onDone: () => void; onSkip: () => void; onUndo: () => void;
+}) {
+  const level = index.level(m);
+  // Edge in the colour of the team that gets the best player.
+  const star = movedPlayers(m).reduce((a, b) => ((index.player(b[0])?.overall ?? 0) > (index.player(a[0])?.overall ?? 0) ? b : a));
+  const edge = teamByAbbr(franchise, m.k === 'r' ? m.from! : star[2])?.color;
+  const who = (name: string, pos: string): ReactNode => {
+    const ovr = index.player(name)?.overall;
+    return <span key={name} className="mvp"><b>{name}</b> <small>{pos}{ovr ? ` · ${ovr}` : ''}</small></span>;
+  };
+  return (
+    <li className={`move ${status}`} style={{ borderLeftColor: edge }}>
+      <div className="mvdate"><b>{Number(m.d.slice(8))}</b><small>{shortDate(m.d).replace(/[\d ]/g, '')}</small></div>
+      <div className="mvbody">
+        <div className="mvtags">
+          <span className={`mvtag l${level}`}>{t(LEVEL[level])}</span>
+          {m.k !== 't' && <span className="muted">{t(KIND[m.k])}{m.minor ? ` · ${t('contrato de ligas menores')}` : ''}</span>}
+          {m.k === 't' && m.later && <span className="muted">{t('Completa un traspaso anterior')}</span>}
+          {later && status === 'pending' && <span className="muted">{t('Aún no toca')}</span>}
+        </div>
+        {m.k === 't' ? (
+          <ul className="mvlegs">
+            {m.legs.map(([abbr, players, extras]) => (
+              <li key={abbr}>
+                <TeamBadge team={teamByAbbr(franchise, abbr)} size="sm" />
+                <span>
+                  <small className="muted">{t('recibe')}</small>{' '}
+                  {players.map(([n, p]) => who(n, p))}
+                  {extras.map((x) => <span key={x} className="mvp muted">{t(EXTRA[x])}</span>)}
+                  {!players.length && !extras.length && <span className="mvp muted">{t('sin detallar')}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="mvsign">
+            {who(m.n, m.p)}
+            <span className="mvroute">
+              {m.from ? <Team franchise={franchise} abbr={m.from} /> : <span className="muted">{t('Agente libre')}</span>}
+              <ArrowRight size={14} aria-hidden />
+              {m.to ? <Team franchise={franchise} abbr={m.to} /> : <span className="muted">{t('Agente libre')}</span>}
+            </span>
+          </div>
+        )}
+        <div className="mvactions">
+          {status === 'pending' || status === 'absent' ? (
+            <>
+              {status === 'absent' && <span className="muted">{t('Sus jugadores no están en tu partida')}</span>}
+              <button className="primary" onClick={onDone}><Check size={15} aria-hidden /> {t('Hecho en mi partida')}</button>
+              <button onClick={onSkip}>{t('Omitir')}</button>
+            </>
+          ) : status === 'included' ? (
+            <span className="mvstate ok"><Check size={14} aria-hidden /> {t('Ya reflejado en tu plantilla')}</span>
+          ) : (
+            <>
+              <span className={`mvstate ${status === 'done' ? 'ok' : ''}`}>{status === 'done' ? <><Check size={14} aria-hidden /> {t('Hecho')}</> : t('Omitido')}</span>
+              <button className="linkish" onClick={onUndo}><RotateCcw size={13} aria-hidden /> {t('Deshacer')}</button>
+            </>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function Team({ franchise, abbr }: { franchise: Franchise; abbr: string }) {
+  const tm = teamByAbbr(franchise, abbr);
+  return <span className="mvteam"><TeamBadge team={tm} size="sm" /> {tm ? nickname(tm) : abbr}</span>;
+}
+
+function Draft({ franchise, onChange }: Props) {
+  const file = useFile<DraftFile>(loadDraft);
+  const me = myTeam(franchise)?.abbr ?? '';
+  const [team, setTeam] = useState(me);
+  const [round, setRound] = useState('1');
+  const [query, setQuery] = useState('');
+  const rounds = useMemo(() => [...new Set((file?.picks ?? []).map((p) => p[1]))], [file]);
+  if (file === undefined) return <p className="muted">{t('Cargando el draft…')}</p>;
+  if (!file) return <p className="muted">{t('No he podido cargar el draft. Comprueba la conexión y vuelve a abrir esta sección.')}</p>;
+  const q = norm(query);
+  // A team shows all its picks; the whole league, one round at a time.
+  const picks = file.picks.filter((p) => (q ? norm(p[3]).includes(q) : (!team || p[2] === team) && (!!team || p[1] === round)));
+  return (
+    <>
+      <p className="muted">{t('El draft real de julio de 2026. Si un jugador no sale en el draft de tu partida, elige uno de su posición y edad.')}</p>
+      <div className="mvfilters">
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Buscar jugador…')} aria-label={t('Buscar jugador…')} />
+        <TeamPick franchise={franchise} value={team} onChange={setTeam} />
+        {!team && <select value={round} onChange={(e) => setRound(e.target.value)} disabled={!!q} aria-label={t('Ronda')}>{rounds.map((r) => <option key={r} value={r}>{roundName(r)}</option>)}</select>}
+      </div>
+      <p className="mvcount muted">{picks.length === 1 ? t('1 elección') : t('{n} elecciones', { n: picks.length })}</p>
+      <ul className="picks">
+        {picks.map(([n, r, abbr, name, pos, school, hs, age, rank, bonus]) => {
+          const id = `d${n}`, done = !!franchise.moves?.[id];
+          return (
+            <li key={n} className={done ? 'done' : ''}>
+              <span className="pkn"><b>{n}</b><small>{roundName(r, true)}</small></span>
+              <TeamBadge team={teamByAbbr(franchise, abbr)} size="sm" />
+              <span className="pkwho">
+                <span><b>{name}</b> <small>{pos}{age ? ` · ${t('{n} años', { n: age })}` : ''}</small></span>
+                <small className="muted">
+                  {[school, t(hs ? 'instituto' : 'universidad'), rank ? t('n.º {n} del ranking', { n: rank }) : '', bonus ? `${(bonus / 1e6).toFixed(2)} M$` : ''].filter(Boolean).join(' · ')}
+                </small>
+              </span>
+              <button className={`pkdone ${done ? 'on' : ''}`} aria-pressed={done} aria-label={t('Marcar a {name} como elegido en tu partida', { name })}
+                onClick={() => onChange(done ? undoMove(franchise, id) : { ...franchise, moves: { ...franchise.moves, [id]: { s: 'done' } } })}>
+                <Check size={16} aria-hidden />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="muted small">{t('La cifra en M$ es la prima de fichaje. Fuente: MLB Stats API, datos del {d}.', { d: shortDate(file.built) })}</p>
+    </>
+  );
+}
+
+/** Rounds as the draft names them: numbers, prospect promotion picks, competitive balance and compensation picks. */
+function roundName(r: string, short = false) {
+  if (/^\d+$/.test(r)) return short ? `R${r}` : t('Ronda {n}', { n: r });
+  if (short) return r;
+  if (r === 'PPI') return t('Premio por promover prospectos');
+  if (r.startsWith('CB-')) return t('Equilibrio competitivo {x}', { x: r.slice(3) });
+  if (/^\dC$/.test(r)) return t('Compensación, ronda {n}', { n: r[0] });
+  return t('Suplementaria, ronda {n}', { n: r.replace(/\D/g, '') });
+}
+
+/** Agenda card: the real moves of the last days of your save, and how many are left to copy. */
+export function MovesCard({ franchise, day, onOpen }: { franchise: Franchise; day: string; onOpen: () => void }) {
+  const file = useFile<MovesFile>(loadMoves);
+  const index = useMemo(() => indexMoves(franchise, file?.moves ?? []), [franchise, file]);
+  if (!file) return null;
+  const me = myTeam(franchise)?.abbr;
+  const key = file.moves.filter((m) => m.k !== 'f' && m.d <= day && (index.level(m) > 0 || (me && teamsIn(m).includes(me))));
+  const weekAgo = new Date(new Date(`${day}T12:00:00Z`).getTime() - 6 * 86400000).toISOString().slice(0, 10);
+  const week = key.filter((m) => m.d >= weekAgo).sort((a, b) => index.level(b) - index.level(a) || b.d.localeCompare(a.d));
+  const pending = key.filter((m) => index.status(m) === 'pending').length;
+  if (!week.length && !pending) return null;
+  const line = (m: Move) => {
+    const [n, , to] = movedPlayers(m).reduce((a, b) => ((index.player(b[0])?.overall ?? 0) > (index.player(a[0])?.overall ?? 0) ? b : a));
+    return <li key={m.id}><small className="muted">{shortDate(m.d)}</small> <b>{n}</b> → {to === 'FA' ? t('Agente libre') : nicknameOf(franchise, to)}</li>;
+  };
+  return (
+    <section className="card">
+      <h3 className="sectiontitle">{t('Movimientos reales de estos días')}</h3>
+      {week.length > 0 && <ul className="mvweek">{week.slice(0, 4).map(line)}</ul>}
+      <p className="muted" style={{ margin: '0.3rem 0 0' }}>
+        {pending === 0 ? t('Tu partida ya refleja los importantes hasta hoy.') : pending === 1 ? t('Te queda 1 importante por copiar hasta hoy.') : t('Te quedan {n} importantes por copiar hasta hoy.', { n: pending })}
+      </p>
+      <button className="st-more" onClick={onOpen}>{t('Ver traspasos, fichajes y draft')} ›</button>
+    </section>
+  );
+}
+const nicknameOf = (f: Franchise, abbr: string) => { const tm = teamByAbbr(f, abbr); return tm ? nickname(tm) : abbr; };

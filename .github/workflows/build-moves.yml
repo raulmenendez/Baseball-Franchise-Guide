@@ -1,0 +1,35 @@
+name: Build real moves
+
+# Downloads the real 2026 trades, signings and draft into public/data and publishes them when they
+# changed. Run by hand (Actions → Build real moves → Run workflow) to pick up the latest moves.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  moves:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/build-moves.mjs public/data/moves-2026.json public/data/draft-2026.json
+      - name: Commit and publish the moves if they changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The build date changes every day: only the moves themselves count
+          if git diff --quiet --exit-code -I '"built"' -- public/data/moves-2026.json public/data/draft-2026.json; then
+            echo "No changes"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
+          git add public/data/moves-2026.json public/data/draft-2026.json
+          git commit -m "Movimientos reales 2026 actualizados"
+          git push
+          # A push made by a workflow doesn't start the Pages one
+          if [ "$GITHUB_REF_NAME" = main ]; then gh workflow run pages.yml --ref main; fi
