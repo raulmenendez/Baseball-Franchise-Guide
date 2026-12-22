@@ -680,3 +680,11 @@ table.standings { width: 100%; border-collapse: collapse; }
 .st-more { width: 100%; margin-top: 0.6rem; border: none; background: none; color: var(--ink); font-weight: 700; font-size: 0.85rem; text-align: left; padding: 0.2rem 0; }
 .st-card { overflow-x: auto; }
 @media (max-width: 420px) { .st-card { padding: 0.3rem 0.45rem; } .st-table { font-size: 0.8rem; } .st-table th, .st-table td { padding-left: 0.18rem; padding-right: 0.18rem; } .st-table .badge.sm { width: 1.7rem; margin-right: 0.2rem; } }
+
+/* Team logos imported by the player (kept on the device only) */
+.badge.logo { background: #fff; padding: 2px; overflow: hidden; }
+.badge.logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.badge.sm.logo { padding: 1px; }
+.logo-names { font-family: var(--f-mono, monospace); margin: 0.2rem 0 0.6rem; padding-left: 1.1rem; }
+.logo-strip { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
+.logo-strip img { width: 2rem; height: 2rem; object-fit: contain; background: #fff; border-radius: 6px; padding: 2px; border: 1px solid var(--line, #ddd); }
