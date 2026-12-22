@@ -107,3 +107,73 @@ export function preprocess(img: HTMLImageElement, o: PrepOptions): HTMLCanvasEle
   ctx.putImageData(data, 0, 0);
   return c;
 }
+
+/** Scale preprocess() uses for a photo (no crop), to map word boxes back to the photo. */
+export const prepScale = (img: HTMLImageElement) => Math.min(3, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+
+/**
+ * Reads a small region of the photo on its own (a square of the calendar): enlarged, grey,
+ * inverted when the panel is dark (each square can be light or dark) and cut at its own threshold.
+ * `rect` is in pixels of the photo.
+ */
+export async function recognizeRegion(img: HTMLImageElement, rect: { x: number; y: number; w: number; h: number }, chars?: string): Promise<string> {
+  const up = Math.max(1, Math.min(4, 90 / Math.max(1, rect.h * 0.35)));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(rect.w * up));
+  c.height = Math.max(1, Math.round(rect.h * up));
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, c.width, c.height);
+  const data = ctx.getImageData(0, 0, c.width, c.height);
+  const px = data.data;
+  const gray = new Uint8ClampedArray(c.width * c.height);
+  const hist = new Array(256).fill(0);
+  let sum = 0;
+  for (let i = 0, j = 0; i < px.length; i += 4, j++) {
+    const g = Math.round(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+    gray[j] = g;
+    hist[g]++;
+    sum += g;
+  }
+  // Otsu: the threshold that best splits text from panel.
+  let sumB = 0, wB = 0, best = 0, cut = 128;
+  for (let tIdx = 0; tIdx < 256; tIdx++) {
+    wB += hist[tIdx];
+    if (!wB) continue;
+    const wF = gray.length - wB;
+    if (!wF) break;
+    sumB += tIdx * hist[tIdx];
+    const mB = sumB / wB, mF = (sum - sumB) / wF;
+    const between = wB * wF * (mB - mF) ** 2;
+    if (between > best) { best = between; cut = tIdx; }
+  }
+  // Text is the smaller part: if most pixels are dark, the panel is dark and the text light.
+  const darkPanel = hist.slice(0, cut + 1).reduce((a, b) => a + b, 0) > gray.length / 2;
+  for (let j = 0; j < gray.length; j++) {
+    const ink = darkPanel ? gray[j] > cut : gray[j] <= cut;
+    const v = ink ? 0 : 255;
+    px[j * 4] = px[j * 4 + 1] = px[j * 4 + 2] = v;
+  }
+  ctx.putImageData(data, 0, 0);
+  const w = await getWorker();
+  await w.setParameters({ tessedit_pageseg_mode: '6' as never, tessedit_char_whitelist: chars ?? '' });
+  try {
+    const { data: out } = await w.recognize(c);
+    return out.text;
+  } finally {
+    await w.setParameters({ tessedit_pageseg_mode: '6' as never, tessedit_char_whitelist: '' });
+  }
+}
+
+/** Share of clearly green pixels in a region of the photo (the W triangle of a calendar square). */
+export function greenShare(img: HTMLImageElement, rect: { x: number; y: number; w: number; h: number }): number {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(rect.w));
+  c.height = Math.max(1, Math.round(rect.h));
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, c.width, c.height);
+  const px = ctx.getImageData(0, 0, c.width, c.height).data;
+  let green = 0;
+  for (let i = 0; i < px.length; i += 4) if (px[i + 1] > px[i] + 40 && px[i + 1] > px[i + 2] + 15) green++;
+  return green / (px.length / 4);
+}

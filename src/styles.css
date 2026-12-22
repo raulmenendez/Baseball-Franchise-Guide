@@ -777,3 +777,5 @@ table.standings { width: 100%; border-collapse: collapse; }
 [data-theme='dark'] .lu-ref.same { color: #32d583; }
 .gd-lineup { display: flex; align-items: center; width: 100%; border: none; border-top: 1px solid var(--line); background: none; padding: 0.55rem 0.9rem; font-size: 0.82rem; font-weight: 700; color: var(--text); text-align: left; }
 .gd-lineup .ic { color: var(--hw-orange, #e8772e); }
+.sy-fixscore { display: inline-flex; align-items: center; gap: 0.2rem; color: #dc6803; font-weight: 700; }
+.sy-fixscore input { width: 2.8rem; padding: 0.15rem 0.25rem; text-align: center; }
