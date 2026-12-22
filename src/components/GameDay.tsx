@@ -30,7 +30,7 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
       myRank: divisionRank(franchise, schedule, me.abbr, game.date),
       rivalRank: divisionRank(franchise, schedule, game.rival, game.date),
       series: { i: series.findIndex((g) => gameKey(g) === gameKey(game)) + 1, n: series.length, real: record(series, realResult), mine: record(series, (g) => savedResult(franchise, g)) },
-      upcoming: games.filter((g) => g.date > game.date || (g.date === game.date && g.n > game.n)).slice(0, 3),
+      upcoming: games.filter((g) => g.date > game.date || (g.date === game.date && g.n > game.n)).slice(0, 6),
     } as const;
   }, [franchise, schedule, focusKey]);
 }
@@ -90,13 +90,14 @@ function MatchHeader({ franchise, m, label, action, onScore }: { franchise: Fran
 }
 
 /** Tug of war from the centre towards the side that wins (a gap of `scale` fills that half). */
-function TugBar({ a, b, ca, cb, scale = 10 }: { a?: number; b?: number; ca: string; cb: string; scale?: number }) {
-  if (a === undefined || b === undefined) return <div className="tug empty" />;
-  const d = Math.max(-1, Math.min(1, (a - b) / scale));
+function TugBar({ a, b, ca, cb, scale = 10, thin }: { a?: number; b?: number; ca: string; cb: string; scale?: number; thin?: boolean }) {
+  if (a === undefined || b === undefined) return <div className={`tug empty ${thin ? 'thin' : ''}`} />;
+  const w = a > b ? 'a' : b > a ? 'b' : null;
+  const pct = w ? Math.min(50, (Math.abs(a - b) / scale) * 50 + 3) : 0;
   return (
-    <div className="tug">
-      <span className="half left">{d > 0 && <i style={{ width: `${d * 100}%`, background: ca }} />}</span>
-      <span className="half right">{d < 0 && <i style={{ width: `${-d * 100}%`, background: cb }} />}</span>
+    <div className={`tug ${thin ? 'thin' : ''}`}>
+      {w && <i style={{ background: w === 'a' ? ca : cb, width: `${pct}%`, ...(w === 'a' ? { right: '50%' } : { left: '50%' }) }} />}
+      <b />
     </div>
   );
 }
@@ -155,6 +156,36 @@ function DuelRow({ label, a, b, ca, cb }: { label: string; a?: Player; b?: Playe
 const avg = (x?: number, y?: number) => (x === undefined && y === undefined ? undefined : Math.round(((x ?? y)! + (y ?? x)!) / 2));
 const short = (name: string) => { const p = name.split(' '); return p.length > 1 ? `${p[0][0]}. ${p.slice(1).join(' ')}` : name; };
 
+/** Duels at a glance in the card: «Ruiz 78 [C] ——|—— 82 Ferrer». */
+function MatchupStrip({ duels, ca, cb, onOpen }: { duels: Duel[]; ca: string; cb: string; onOpen: () => void }) {
+  const both = duels.filter((d) => d.mine && d.theirs);
+  const won = both.filter((d) => d.mine!.overall > d.theirs!.overall).length;
+  const lost = both.filter((d) => d.mine!.overall < d.theirs!.overall).length;
+  return (
+    <button className="mstrip" onClick={onOpen} aria-label={t('Duelos por posición')}>
+      <span className="ms-head">
+        <span className="gd-sec">{t('Duelos por posición')}</span>
+        {both.length > 0 && <span className="ms-tally">{t('Ganas')} <b style={{ color: ca }}>{won}</b>-{lost}</span>}
+      </span>
+      {duels.filter((d) => d.mine || d.theirs).map((d) => {
+        const a = d.mine, b = d.theirs;
+        const w = a && b ? (a.overall > b.overall ? 'a' : b.overall > a.overall ? 'b' : null) : null;
+        return (
+          <span key={d.position} className="ms-row">
+            <span className={`ms-n left ${w === 'a' ? 'won' : ''}`}>{a ? last(a.name) : '—'}</span>
+            <b className="ms-o" style={{ color: w === 'a' ? ca : undefined }}>{a?.overall ?? ''}</b>
+            <span className="ms-pos">{d.position}</span>
+            <TugBar a={a?.overall} b={b?.overall} ca={ca} cb={cb} thin />
+            <b className="ms-o" style={{ color: w === 'b' ? cb : undefined }}>{b?.overall ?? ''}</b>
+            <span className={`ms-n ${w === 'b' ? 'won' : ''}`}>{b ? last(b.name) : '—'}</span>
+          </span>
+        );
+      })}
+    </button>
+  );
+}
+const last = (name: string) => { const p = name.split(' '); return p.length > 1 ? p.slice(1).join(' ') : name; };
+
 function KeyLine({ k }: { k: Key }) {
   return <p className={`keyline ${k.tone}`}><span aria-hidden>{k.tone === 'good' ? '▲' : k.tone === 'bad' ? '▼' : 'ℹ'}</span> {k.text}</p>;
 }
@@ -175,31 +206,29 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen, onOpenCalen
         action={<button className="mh-link" onClick={onOpenCalendar}>📅 {t('Calendario')}</button>} />
       {(m.sp!.mine || m.sp!.theirs) && (
         <div className="gd-sp">
-          <span className="gd-sec">{t('Abridores probables')}</span>
+          <span className="gd-sec">⭐ {t('Abridores probables')}</span>
           <ul className="duels"><DuelRow label="SP" a={m.sp!.mine} b={m.sp!.theirs} ca={ca} cb={cb} /></ul>
         </div>
       )}
-      {shown.length >= 3 && m.duels!.some((d) => d.theirs) && (
-        <button className="gd-strip" onClick={onOpen} aria-label={t('Duelos por posición')}>
-          {m.duels!.map((d) => (
-            <span key={d.position} className="gs-pos">
-              <small>{d.position}</small>
-              <TugBar a={d.mine?.overall} b={d.theirs?.overall} ca={ca} cb={cb} />
-            </span>
-          ))}
-        </button>
-      )}
+      {shown.length >= 3 && <MatchupStrip duels={m.duels!} ca={ca} cb={cb} onOpen={onOpen} />}
       {m.keys![0] && <div className="gd-key"><KeyLine k={m.keys![0]} /></div>}
       {m.upcoming!.length > 0 && (
         <div className="gd-next">
-          <span className="gd-sec">{t('Después')}</span>
-          {m.upcoming!.map((g) => {
-            const r = teamByAbbr(franchise, g.rival);
-            return <span key={gameKey(g)} className="gn"><TeamBadge team={r} size="sm" />{g.away ? '@' : 'vs'} {g.rival} <small>{weekday(g.date)} {shortDate(g.date)}</small></span>;
-          })}
+          <span className="gd-sub">{t('Próximos rivales')}</span>
+          <ul>
+            {m.upcoming!.map((g) => {
+              const r = teamByAbbr(franchise, g.rival);
+              return (
+                <li key={gameKey(g)}>
+                  <span className="mini" style={{ background: r?.color, boxShadow: `inset 0 -2px 0 ${r?.color2}` }}>{g.away && <i>@</i>}{g.rival}</span>
+                  <small>{shortDate(g.date)}</small>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
-      <div className="gd-foot"><button className="primary wide-btn" onClick={onOpen}>{t('Previa completa')} ›</button></div>
+      <div className="gd-foot"><button className="gd-go" onClick={onOpen}>{t('Previa completa')} ›</button></div>
       {scoring && <ScoreSheet franchise={franchise} games={m.games} game={m.game} onChange={onChange} onClose={() => setScoring(false)} />}
     </section>
   );
@@ -207,27 +236,35 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen, onOpenCalen
 
 /** Your next games in a row, to jump between previews; the calendar itself is the Agenda's. */
 function GamesStrip({ franchise, m, onPick, onCalendar }: { franchise: Franchise; m: Matchup; onPick: (key: string) => void; onCalendar: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLUListElement>(null);
   const from = Math.max(0, m.games.findIndex((g) => m.game && gameKey(g) === gameKey(m.game)) - 2);
-  const list = m.games.slice(from, from + 12);
+  const list = m.games.slice(from, from + 14);
+  const rec = record(m.games, (g) => savedResult(franchise, g));
   useEffect(() => { ref.current?.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [m.game]);
   return (
-    <div className="gstrip">
-      <div className="gs-list" ref={ref}>
+    <section className="gstrip" aria-label={t('Tus partidos')}>
+      <div className="gs-head">
+        <h2>{t('Próximos partidos')}</h2>
+        <span>{t('Tu balance')} <b>{rec.w}-{rec.l}</b></span>
+        <button onClick={onCalendar}>📅 {t('Calendario')}</button>
+      </div>
+      <ul className="gs-list" ref={ref}>
         {list.map((g) => {
           const r = teamByAbbr(franchise, g.rival);
           const s = savedResult(franchise, g);
+          const on = !!m.game && gameKey(g) === gameKey(m.game);
           return (
-            <button key={gameKey(g)} className={`gs-game ${m.game && gameKey(g) === gameKey(m.game) ? 'on' : ''}`} onClick={() => onPick(gameKey(g))}>
-              <small>{weekday(g.date)} {shortDate(g.date)}</small>
-              <span className="mini" style={{ background: r?.color, boxShadow: `inset 0 -2px 0 ${r?.color2}` }}>{g.away && <i>@</i>}{g.rival}</span>
-              {s ? <b className={s[0] > s[1] ? 'w' : 'l'}>{s[0] > s[1] ? t('G') : t('P')} {s[0]}-{s[1]}</b> : <small>&nbsp;</small>}
-            </button>
+            <li key={gameKey(g)}>
+              <button className={`gs-game ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => onPick(gameKey(g))}>
+                <span className="mini" style={{ background: r?.color, boxShadow: `inset 0 -2px 0 ${r?.color2}` }}>{g.away && <i>@</i>}{g.rival}</span>
+                <small>{shortDate(g.date)}</small>
+                {s && <b className={s[0] > s[1] ? 'w' : 'l'}>{s[0] > s[1] ? t('G') : t('P')} {s[0]}-{s[1]}</b>}
+              </button>
+            </li>
           );
         })}
-      </div>
-      <button className="gs-cal" onClick={onCalendar}>📅<small>{t('Calendario')}</small></button>
-    </div>
+      </ul>
+    </section>
   );
 }
 
@@ -246,7 +283,7 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
   const head = (
     <>
       {showBack && <button className="backlink" onClick={onBack}>‹ {t('Agenda')}</button>}
-      <header className="pagehead"><small>{t('Temporada')} 2026</small><h1>{t('Día de partido')}</h1></header>
+      <header className="pagehead hwhead"><small>⚾ {t('Temporada')} 2026</small><h1>{t('Día de partido')}</h1></header>
     </>
   );
   if (!schedule) return <>{head}<p className="muted">{t('Cargando calendario…')}</p></>;
@@ -254,7 +291,7 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
   const { ca, cb } = sideColors(m.me, m.rival);
   const hasRival = rivalPlayers(franchise, m.rival).length > 0;
   return (
-    <div className="gdpage">
+    <div className="gdpage hw">
       {head}
       <GamesStrip franchise={franchise} m={m} onPick={setPicked} onCalendar={() => setCalOpen(true)} />
       <section className="gdcard">
