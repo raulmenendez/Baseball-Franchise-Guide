@@ -157,7 +157,7 @@ export const prepScale = (img: HTMLImageElement) => Math.min(3, 2000 / Math.max(
  * inverted when the panel is dark (each square can be light or dark) and cut at its own threshold.
  * `rect` is in pixels of the photo.
  */
-export async function recognizeRegion(img: HTMLImageElement, rect: { x: number; y: number; w: number; h: number }, chars?: string): Promise<string> {
+export async function recognizeRegion(img: HTMLImageElement, rect: { x: number; y: number; w: number; h: number }, chars?: string, psm: '6' | '7' | '8' | '10' = '6'): Promise<string> {
   const up = Math.max(1, Math.min(4, 90 / Math.max(1, rect.h * 0.35)));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(rect.w * up));
@@ -197,7 +197,7 @@ export async function recognizeRegion(img: HTMLImageElement, rect: { x: number; 
   }
   ctx.putImageData(data, 0, 0);
   const w = await getWorker();
-  await w.setParameters({ tessedit_pageseg_mode: '6' as never, tessedit_char_whitelist: chars ?? '' });
+  await w.setParameters({ tessedit_pageseg_mode: psm as never, tessedit_char_whitelist: chars ?? '' });
   try {
     const { data: out } = await w.recognize(c);
     return out.text;

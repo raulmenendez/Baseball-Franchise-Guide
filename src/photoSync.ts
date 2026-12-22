@@ -4,9 +4,11 @@
  */
 import { DEFAULT_PREP, greenShare, loadImage, prepScale, preprocess, recognize, recognizeRegion, type OcrWord } from './ocr';
 import { parseRosterText, type OcrRow } from './rosterOcr';
+import { readLineupsScreen, type LineupsScreen } from './lineupsScreen';
 import { teamsOf, myTeam, nickname, type LeagueTeam } from './league';
 import { gameKey, type Game } from './schedule';
 import type { Franchise } from './types';
+import { t } from './i18n';
 
 export type PhotoKind = 'standings' | 'results' | 'calendar' | 'roster';
 
@@ -23,6 +25,8 @@ export interface PhotoRead {
   roster: OcrRow[];
   /** Team whose roster it seems to be (a team name in the photo), if any */
   rosterTeam?: string;
+  /** The game's Lineups or Starting Rotation screen: an order to keep, besides the players */
+  lineups?: LineupsScreen;
 }
 
 const letters = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ');
@@ -411,6 +415,17 @@ export async function readSyncPhoto(file: File, f: Franchise, games: Game[], onP
   const img = await loadImage(file);
   const { text, words } = await recognize(preprocess(img, DEFAULT_PREP), (p) => onProgress?.(p * 0.35));
   const teams = teamsOf(f);
+  // The game's Lineups / Starting Rotation screen (PLAYER · POS · BATS · OVR or STARTERS · HAND · OVR).
+  if (/\b(BAT[S8]|HAND)\b/i.test(text) && /[O0]VR|ENERGY/i.test(text)) {
+    const ls = await readLineupsScreen(img, words, text, (p) => onProgress?.(0.35 + p * 0.65));
+    if (ls) {
+      const roster: OcrRow[] = ls.rows.map((r) => ({
+        include: true, name: r.name, pos: r.pos, ovr: r.ovr, bats: r.bats, throws: r.throws, raw: [r.slot ? `${r.slot}.` : '', r.name, r.pos, r.bats ?? r.throws ?? '', r.ovr ?? ''].join(' ').trim(),
+        warnings: r.ovr === undefined ? [t('Sin OVR')] : [],
+      }));
+      return { kind: 'roster', text, standings: [], results: [], roster, rosterTeam: myTeam(f)?.name, lineups: ls };
+    }
+  }
   const standings = parseStandings(text, teams);
   const day = f.currentDate ?? `${f.season || 2026}-04-01`;
   // The game's calendar screen (weekday header over a month grid): read square by square.

@@ -30,3 +30,24 @@ export function closestPlayer(name: string, players: Player[]): Player | undefin
   }
   return best?.p;
 }
+
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\b(jr|sr|ii|iii|iv)\b/g, ' ').replace(/\s+/g, ' ').trim();
+
+/**
+ * The player of the save a name read from a photo is: same name (accents and Jr. aside), first
+ * among `first` (your team), then anyone; else the nearest spelling.
+ */
+export function matchPlayer(name: string, first: Player[], all: Player[]): Player | undefined {
+  const n = plain(name);
+  if (!n) return undefined;
+  const exact = (list: Player[]) => list.find((p) => plain(p.name) === n);
+  const near = (list: Player[]) => {
+    let best: { p: Player; d: number } | undefined;
+    for (const p of list) {
+      const d = distance(n, plain(p.name));
+      if (d <= Math.max(1, Math.round(n.length * 0.15)) && (!best || d < best.d)) best = { p, d };
+    }
+    return best?.p;
+  };
+  return exact(first) ?? exact(all) ?? near(first) ?? near(all);
+}

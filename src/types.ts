@@ -86,6 +86,8 @@ export interface Franchise {
   saveStandings?: { date: string; rows: Record<string, [number, number]> };
   /** Batting orders read from a photo of the game's lineup screen, by game key: player ids of each side, in order. */
   lineups?: Record<string, { mine?: string[]; theirs?: string[] }>;
+  /** Your team as set in the game's Lineups screens: batting orders vs right/left-handers and the rotation (player ids, in order). */
+  myLineups?: { RHP?: string[]; LHP?: string[]; rotation?: string[]; /** Positions of each order, as in the photo */ pos?: { RHP?: string[]; LHP?: string[] } };
   /** How the assistant weighs now vs. future */
   strategy?: Strategy;
   players: Player[];

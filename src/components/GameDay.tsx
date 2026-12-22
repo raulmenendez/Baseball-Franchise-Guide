@@ -30,21 +30,31 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
     const rival = teamByAbbr(franchise, game.rival);
     const real = file ? realLineup(file, game, me.abbr) : null;
     const saved = franchise.lineups?.[lineupKey(game)];
+    const rot = probableStarters(franchise, schedule, game, rival);
+    // Your batting order: the photo of this game, else the one you set in the game against the
+    // rival starter's hand (photo of the Lineups screen).
+    const hand = rot.theirs?.throws === 'L' ? 'LHP' : 'RHP';
+    const set = franchise.myLineups;
+    const myOrderFrom = saved?.mine?.length ? 'game' : set?.[hand]?.length ? hand : set?.[hand === 'RHP' ? 'LHP' : 'RHP']?.length ? (hand === 'RHP' ? 'LHP' : 'RHP') : null;
+    const myOrder = myOrderFrom === 'game' ? saved!.mine! : myOrderFrom ? set![myOrderFrom]! : [];
+    const photoOf = (ids: string[], pos?: string[]) => {
+      const found = ids.map((id, i) => ({ p: franchise.players.find((x) => x.id === id), pos: pos?.[i] })).filter((x): x is { p: Player; pos: string | undefined } => !!x.p);
+      return { photo: found.map((x) => x.p), photoPos: found.map((x) => x.pos) };
+    };
     const sideOf = (side: 'mine' | 'theirs') => {
       const players = side === 'mine' ? franchise.players.filter((p) => !p.team) : rivalPlayers(franchise, rival);
       return {
         real: (real?.[side].order ?? []).map((x) => ({ player: findByName(players, x.name), name: x.name, pos: x.pos })),
-        photo: (saved?.[side] ?? []).map((id) => franchise.players.find((p) => p.id === id)).filter((p): p is Player => !!p),
+        ...photoOf(side === 'mine' ? myOrder : saved?.theirs ?? [], side === 'mine' && myOrderFrom && myOrderFrom !== 'game' ? set?.pos?.[myOrderFrom] : undefined),
       };
     };
     const { duels, source } = lineupDuels(positionDuels(franchise, rival), { mine: sideOf('mine'), theirs: sideOf('theirs') });
-    const rot = probableStarters(franchise, schedule, game, rival);
     // Without rosters in the save, the real probable starters by name.
     const sp = { mine: rot.mine ?? (real?.mine.sp ? namedOnly(real.mine.sp, 'SP') : undefined), theirs: rot.theirs ?? (real?.theirs.sp ? namedOnly(real.theirs.sp, 'SP') : undefined) };
     const series = games.filter((g) => g.rival === game.rival);
     const before = games.filter((g) => gameKey(g) !== gameKey(game) && (g.date < game.date || (g.date === game.date && g.n < game.n)));
     return {
-      me, day, games, game, rival, duels, sp, real, source,
+      me, day, games, game, rival, duels, sp, real, source, myOrder, myOrderFrom,
       keys: gameKeys(franchise, schedule, game, duels, sp),
       myRecord: record(before, (g) => savedResult(franchise, g)),
       rivalForm: realForm(schedule, game.rival, game.date),
@@ -194,7 +204,7 @@ function Lineup({ franchise, m, ca, cb, onChange }: { franchise: Franchise; m: M
   const [view, setView] = useState<LineupView>('suggested');
   const real: RealLineup | null = m.real ?? null;
   const saved = m.game ? franchise.lineups?.[lineupKey(m.game)] : undefined;
-  const savedIds = saved?.[side];
+  const savedIds = side === 'mine' ? m.myOrder : saved?.theirs;
   const pitcher = side === 'mine' ? m.sp!.theirs : m.sp!.mine;
   const suggested = battingOrder(m.duels!, side, pitcher);
   const team = side === 'mine' ? m.me : m.rival;
@@ -216,7 +226,8 @@ function Lineup({ franchise, m, ca, cb, onChange }: { franchise: Franchise; m: M
     const elsewhere = here ? undefined : findByName(franchise.players, x.name);
     return { ...rowOf(here, x.name, x.pos), elsewhere: elsewhere ? elsewhere.team ?? (m.me?.name ?? '') : undefined };
   });
-  const saveRows: LineRow[] = (savedIds ?? []).map((id) => franchise.players.find((p) => p.id === id)).filter((p): p is Player => !!p).map((p) => rowOf(p, p.name, p.primaryPosition));
+  const savedPos = side === 'mine' && m.myOrderFrom && m.myOrderFrom !== 'game' ? franchise.myLineups?.pos?.[m.myOrderFrom] : undefined;
+  const saveRows: LineRow[] = (savedIds ?? []).map((id, i) => ({ p: franchise.players.find((p) => p.id === id), pos: savedPos?.[i] })).filter((x): x is { p: Player; pos: string | undefined } => !!x.p).map(({ p, pos }) => rowOf(p, p.name, pos || p.primaryPosition));
 
   const views: { id: LineupView; label: string; on: boolean }[] = [
     { id: 'suggested', label: t('Sugerida'), on: true },
@@ -254,7 +265,7 @@ function Lineup({ franchise, m, ca, cb, onChange }: { franchise: Franchise; m: M
           {rivalSp ? ` · ${t('contra {name}', { name: rivalSp })}` : ''}
         </p>
       )}
-      {shown === 'save' && <p className="lu-vs">{t('Leída de la foto de tu partida')}</p>}
+      {shown === 'save' && <p className="lu-vs">{side === 'mine' && m.myOrderFrom === 'RHP' ? t('Tu orden contra diestros, de la foto de Lineups') : side === 'mine' && m.myOrderFrom === 'LHP' ? t('Tu orden contra zurdos, de la foto de Lineups') : t('Leída de la foto de tu partida')}</p>}
       {rows.length < 9 && shown === 'suggested' ? (
         <p className="muted">{side === 'mine' ? t('Faltan titulares en tu plantilla para completar los 9 bateadores.') : t('Haz una foto a la plantilla de {team} en tu partida para ver sus titulares.', { team: team?.name ?? m.game!.rival })}</p>
       ) : rows.length === 0 ? (
@@ -509,7 +520,7 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
       <section className="card">
         <h3 className="sectiontitle">{t('Abridores probables')}</h3>
         <ul className="duels"><DuelRow label="SP" a={m.sp!.mine} b={m.sp!.theirs} ca={ca} cb={cb} /></ul>
-        <p className="small-print muted">{t('Según tu rotación de 5 abridores (por OVR) y el orden de los partidos. Puede variar por descansos o lesiones.')}</p>
+        <p className="small-print muted">{franchise.myLineups?.rotation?.length ? t('Según la rotación de tu partida (foto de Starting Rotation) y el orden de los partidos. Puede variar por descansos o lesiones.') : t('Según tu rotación de 5 abridores (por OVR) y el orden de los partidos. Puede variar por descansos o lesiones.')}</p>
       </section>
 
       <Lineup franchise={franchise} m={m} ca={ca} cb={cb} onChange={onChange} />
