@@ -117,7 +117,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
   };
 
   return createPortal(
-    <div className="modal top" onClick={onClose}>
+    <div className="modal top hw" onClick={onClose}>
       <div className="sheet syncsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t('Sincroniza con fotos')}>
         <div className="calhead">
           <h2>{t('Sincroniza con fotos')}</h2>

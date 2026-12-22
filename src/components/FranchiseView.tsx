@@ -45,7 +45,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
   const agendaEl = <Agenda franchise={franchise} onChange={onChange} goTo={go} onOpenGameDay={() => go('gameday')} calendarSignal={calSignal} />;
 
   return (
-    <div className={`page ${wide ? 'layout-wide' : 'layout-narrow'}`} style={(() => { const c = teamColors(franchise); return c ? ({ '--navy': c.color, '--red': c.color2 } as React.CSSProperties) : undefined; })()}>
+    <div className={`page ${wide ? 'layout-wide' : 'layout-narrow'} ${tab === 'agenda' || tab === 'gameday' ? 'hwbg' : ''}`} style={(() => { const c = teamColors(franchise); return c ? ({ '--navy': c.color, '--red': c.color2 } as React.CSSProperties) : undefined; })()}>
       <header className="topbar">
         <div className="topbar-in">
           <button className="ghost" onClick={onBack} aria-label={t('Volver')}>‹</button>
@@ -65,7 +65,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
       </header>
       <div className="shell">
         <main className={`content ${wide ? '' : 'withnav'}`}>
-          {tab === 'agenda' && !wide && <div className="agenda">{agendaEl}</div>}
+          {tab === 'agenda' && !wide && <div className="agenda hw">{agendaEl}</div>}
           {tab === 'summary' && <Summary franchise={franchise} onSelect={setEditing} />}
           {tab === 'roster' && <Roster players={franchise.players.filter(isMine)} onSelect={setEditing} onAdd={() => { setNewTeam(undefined); setEditing('new'); }} />}
           {tab === 'market' && <Market franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={(team) => { setNewTeam(team); setEditing('new'); }} />}
@@ -88,7 +88,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
         {/* PC and landscape tablet: the whole agenda, fixed beside every section */}
         {wide && (
           <aside className="agendacol" aria-label={t('Agenda de la temporada')}>
-            <div className="agenda">{agendaEl}</div>
+            <div className="agenda hw">{agendaEl}</div>
           </aside>
         )}
       </div>
