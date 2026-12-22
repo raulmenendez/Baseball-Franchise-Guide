@@ -1,0 +1,143 @@
+/** Game Day: everything about one game of your team (rival, records, probable starters, duels by position, keys). */
+import { depthChart, SLOTS } from './analysis';
+import { myTeam, teamByAbbr, teamsOf, type LeagueTeam } from './league';
+import { gameKey, realResult, record, standings, type Game, type Schedule } from './schedule';
+import { isMine, type Franchise, type Player, type Position } from './types';
+import { t } from './i18n';
+
+export const DUEL_POSITIONS: Position[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'];
+
+export interface Duel { position: Position; mine?: Player; theirs?: Player }
+
+/** Results noted in your save, keyed by game. */
+export const savedResult = (f: Franchise, g: Game) => f.results?.[gameKey(g)] ?? null;
+
+export interface Form { w: number; l: number; last10: { w: number; l: number }; streak: string; home: { w: number; l: number }; away: { w: number; l: number } }
+
+/** Real form of a team before a day: record, last 10, streak and home/away record. */
+export function realForm(s: Schedule, abbr: string, before: string): Form {
+  const played = (s[abbr] ?? []).filter((g) => g.date < before && realResult(g));
+  const all = record(played, realResult);
+  const last10 = record(played.slice(-10), realResult);
+  let first: boolean | null = null, n = 0;
+  for (let i = played.length - 1; i >= 0; i--) {
+    const r = realResult(played[i])!;
+    const won = r[0] > r[1];
+    if (first === null) first = won;
+    if (won !== first) break;
+    n++;
+  }
+  const streak = first === null ? '' : `${first ? 'W' : 'L'}${n}`;
+  return {
+    ...all, last10, streak,
+    home: record(played.filter((g) => !g.away), realResult),
+    away: record(played.filter((g) => g.away), realResult),
+  };
+}
+
+/** The other team's players, as a roster of "mine" so the depth chart can be reused. */
+const asMine = (players: Player[]) => players.map((p) => ({ ...p, team: undefined }));
+
+export function rivalPlayers(f: Franchise, rival?: LeagueTeam) {
+  return rival ? f.players.filter((p) => p.team === rival.name) : [];
+}
+
+/** Starter of each position on both sides (from the rosters you loaded). */
+export function positionDuels(f: Franchise, rival?: LeagueTeam): Duel[] {
+  const mine = depthChart(f.players);
+  const theirs = depthChart(asMine(rivalPlayers(f, rival)));
+  return DUEL_POSITIONS.map((position) => ({
+    position,
+    mine: mine.find((d) => d.position === position)?.starters[0],
+    theirs: theirs.find((d) => d.position === position)?.starters[0],
+  }));
+}
+
+/** Five-man rotation, best first: the probable starter of a game goes by how many games came before it. */
+function rotation(players: Player[]) {
+  const sp = depthChart(asMine(players)).find((d) => d.position === 'SP');
+  return (sp?.starters ?? []).slice(0, SLOTS.SP);
+}
+
+export function probableStarters(f: Franchise, s: Schedule, game: Game, rival?: LeagueTeam) {
+  const me = myTeam(f);
+  const idx = me ? (s[me.abbr] ?? []).findIndex((g) => gameKey(g) === gameKey(game)) : 0;
+  const mineRot = rotation(f.players.filter(isMine));
+  const theirRot = rotation(rivalPlayers(f, rival));
+  const rivalIdx = (s[game.rival] ?? []).findIndex((g) => g.date === game.date && g.n === game.n);
+  return {
+    mine: mineRot.length ? mineRot[Math.max(0, idx) % mineRot.length] : undefined,
+    theirs: theirRot.length ? theirRot[Math.max(0, rivalIdx) % theirRot.length] : undefined,
+  };
+}
+
+/** Average OVR of a side's starters (the nine positions plus the starting pitcher). */
+export function sideOvr(duels: Duel[], side: 'mine' | 'theirs', sp?: Player) {
+  const list = [...duels.map((d) => d[side]), sp].filter((p): p is Player => !!p);
+  return list.length >= 5 ? Math.round(list.reduce((a, p) => a + p.overall, 0) / list.length) : null;
+}
+
+/** Rank inside the division by real standings before the day: "2º AL Este". */
+export function divisionRank(f: Franchise, s: Schedule, abbr: string, before: string) {
+  const team = teamByAbbr(f, abbr);
+  if (!team) return null;
+  const div = teamsOf(f).filter((x) => x.league === team.league && x.division === team.division);
+  const table = standings(s, div.map((x) => x.abbr), before);
+  const i = table.findIndex((r) => r.abbr === abbr);
+  return i >= 0 ? i + 1 : null;
+}
+
+export interface Key { tone: 'good' | 'bad' | 'info'; text: string }
+
+/** Keys to the game, from the real form of both teams and the duels you can see. */
+export function gameKeys(f: Franchise, s: Schedule, game: Game, duels: Duel[], sp: { mine?: Player; theirs?: Player }): Key[] {
+  const me = myTeam(f)!;
+  const rival = teamByAbbr(f, game.rival);
+  const name = rival?.name ?? game.rival;
+  const keys: Key[] = [];
+  const rf = realForm(s, game.rival, game.date);
+  if (rf.last10.w + rf.last10.l >= 5) {
+    if (rf.last10.w >= 7) keys.push({ tone: 'bad', text: t('{team} llega en racha: {w}-{l} en sus últimos 10 en la realidad.', { team: name, w: rf.last10.w, l: rf.last10.l }) });
+    else if (rf.last10.l >= 7) keys.push({ tone: 'good', text: t('{team} llega en mala racha: {w}-{l} en sus últimos 10 en la realidad.', { team: name, w: rf.last10.w, l: rf.last10.l }) });
+  }
+  const venue = game.away ? rf.home : rf.away;
+  if (venue.w + venue.l >= 6) {
+    const pct = venue.w / (venue.w + venue.l);
+    if (game.away && pct >= 0.6) keys.push({ tone: 'bad', text: t('En casa es fuerte: {w}-{l} en su estadio.', { w: venue.w, l: venue.l }) });
+    if (!game.away && pct <= 0.4) keys.push({ tone: 'good', text: t('Fuera de casa le cuesta: {w}-{l} como visitante.', { w: venue.w, l: venue.l }) });
+  }
+  if (sp.mine && sp.theirs) {
+    const d = sp.mine.overall - sp.theirs.overall;
+    if (Math.abs(d) >= 4) keys.push({ tone: d > 0 ? 'good' : 'bad', text: d > 0
+      ? t('Ventaja en el montículo: {a} ({x}) frente a {b} ({y}).', { a: sp.mine.name, x: sp.mine.overall, b: sp.theirs.name, y: sp.theirs.overall })
+      : t('Su abridor es mejor: {b} ({y}) frente a {a} ({x}). Ten el bullpen listo.', { a: sp.mine.name, x: sp.mine.overall, b: sp.theirs.name, y: sp.theirs.overall }) });
+  }
+  const both = duels.filter((d) => d.mine && d.theirs);
+  if (both.length >= 5) {
+    const worst = [...both].sort((a, b) => (a.mine!.overall - a.theirs!.overall) - (b.mine!.overall - b.theirs!.overall))[0];
+    const best = [...both].sort((a, b) => (b.mine!.overall - b.theirs!.overall) - (a.mine!.overall - a.theirs!.overall))[0];
+    if (best.mine!.overall - best.theirs!.overall >= 5) keys.push({ tone: 'good', text: t('Tu mayor ventaja está en {pos}: {name} ({x}) frente a {other} ({y}).', { pos: best.position, name: best.mine!.name, x: best.mine!.overall, other: best.theirs!.name, y: best.theirs!.overall }) });
+    if (worst.theirs!.overall - worst.mine!.overall >= 5) keys.push({ tone: 'bad', text: t('Cuidado con {name} en {pos} ({y}): te supera en {n} puntos.', { name: worst.theirs!.name, pos: worst.position, y: worst.theirs!.overall, n: worst.theirs!.overall - worst.mine!.overall }) });
+  } else if (!both.length && !rivalPlayers(f, rival).length) {
+    keys.push({ tone: 'info', text: t('Haz una foto a la plantilla de {team} para comparar los titulares posición por posición.', { team: name }) });
+  }
+  const mf = realForm(s, me.abbr, game.date);
+  if (mf.streak && Number(mf.streak.slice(1)) >= 4)
+    keys.push({ tone: mf.streak[0] === 'W' ? 'good' : 'bad', text: mf.streak[0] === 'W'
+      ? t('En la realidad tu equipo llegaba con {n} victorias seguidas.', { n: mf.streak.slice(1) })
+      : t('En la realidad tu equipo llegaba con {n} derrotas seguidas.', { n: mf.streak.slice(1) }) });
+  return keys;
+}
+
+/** Text with your results, for sharing or moving to another device. */
+export function resultsText(f: Franchise, s: Schedule) {
+  const me = myTeam(f);
+  if (!me) return '';
+  const games = s[me.abbr] ?? [];
+  const rec = record(games, (g) => savedResult(f, g));
+  const lines = games.filter((g) => savedResult(f, g)).map((g) => {
+    const r = savedResult(f, g)!;
+    return `${g.date} ${g.away ? '@' : 'vs'} ${g.rival} ${r[0] > r[1] ? 'W' : 'L'} ${r[0]}-${r[1]}`;
+  });
+  return [`Baseball Franchise Guide · ${me.name} ${f.season} · ${rec.w}-${rec.l}`, ...lines].join('\n');
+}

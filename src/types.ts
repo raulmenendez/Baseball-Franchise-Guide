@@ -82,6 +82,8 @@ export interface Franchise {
   currentDate?: string;
   /** Results in your save, keyed by gameKey(): [your runs, rival runs] */
   results?: Record<string, [number, number]>;
+  /** Standings of your save, read from a photo or typed: W-L by team abbreviation */
+  saveStandings?: { date: string; rows: Record<string, [number, number]> };
   /** How the assistant weighs now vs. future */
   strategy?: Strategy;
   players: Player[];
