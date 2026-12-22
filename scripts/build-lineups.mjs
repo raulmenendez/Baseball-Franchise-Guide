@@ -54,7 +54,8 @@ for (const [m, last] of months) {
       const asp = add(g.teams.away.probablePitcher);
       const hsp = add(g.teams.home.probablePitcher);
       if (!a.length && !h.length && !asp && !hsp) continue;
-      games[`${g.officialDate ?? day.date}-${away}-${home}-${g.gameNumber ?? 1}`] = [asp, hsp, a, h];
+      const moved = g.rescheduledFromDate ?? g.rescheduledFrom?.slice(0, 10);
+      games[`${moved ?? g.officialDate ?? day.date}-${away}-${home}-${moved ? 1 : g.gameNumber ?? 1}`] = [asp, hsp, a, h];
     }
   }
 }
