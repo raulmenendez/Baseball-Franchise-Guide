@@ -688,3 +688,21 @@ table.standings { width: 100%; border-collapse: collapse; }
 .logo-names { font-family: var(--f-mono, monospace); margin: 0.2rem 0 0.6rem; padding-left: 1.1rem; }
 .logo-strip { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
 .logo-strip img { width: 2rem; height: 2rem; object-fit: contain; background: #fff; border-radius: 6px; padding: 2px; border: 1px solid var(--line, #ddd); }
+
+/* Game day: suggested batting order */
+.lineup .lu-seg { flex: none; }
+.lineup .lu-seg button { padding: 0.3rem 0.7rem; font-size: 0.8rem; }
+.hw .lineup .lu-seg button.on { background: var(--hw-navy); color: #fff; }
+.lu-vs { margin: 0.45rem 0 0.2rem; font-size: 0.85rem; color: var(--muted); }
+.lu-list { list-style: none; padding: 0; margin: 0.3rem 0 0.4rem; }
+.lu-list li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) 2.2rem 1.8rem 2.2rem 2.2rem; align-items: center; gap: 0.35rem; padding: 0.32rem 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+.lu-list li.lu-head { font-family: var(--f-mono, monospace); font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding-top: 0; }
+.lu-list li.lu-head span:nth-child(n+3) { text-align: center; }
+.lu-n { width: 1.5rem; height: 1.5rem; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-weight: 800; font-size: 0.78rem; }
+.lu-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.lu-name small { color: var(--muted); font-weight: 500; margin-left: 0.2rem; }
+.lu-pos, .lu-hand, .lu-num { text-align: center; font-variant-numeric: tabular-nums; }
+.lu-pos { font-family: var(--f-mono, monospace); font-size: 0.75rem; color: var(--muted); }
+.lu-hand { font-weight: 700; font-size: 0.8rem; border-radius: 5px; padding: 0.05rem 0; }
+.lu-hand.edge { background: color-mix(in srgb, #16a34a 16%, transparent); color: #15803d; }
+[data-theme='dark'] .lu-hand.edge { color: #4ade80; }

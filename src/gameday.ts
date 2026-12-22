@@ -142,3 +142,60 @@ export function resultsText(f: Franchise, s: Schedule) {
   });
   return [`Baseball Franchise Guide · ${me.name} ${f.season} · ${rec.w}-${rec.l}`, ...lines].join('\n');
 }
+
+/** One spot of a batting order, against a given starting pitcher. */
+export interface LineupSpot {
+  player: Player;
+  position: Position;
+  /** Contact and power against the hand of the pitcher he faces (the game rates both sides). */
+  contact?: number;
+  power?: number;
+  /** Bats from the opposite side of the pitcher (or switch-hitter): the usual platoon edge. */
+  platoon: boolean;
+}
+
+const vsHand = (right?: number, left?: number, hand?: Player['throws']) =>
+  hand === 'L' ? left ?? right : right ?? left;
+
+/**
+ * Suggested batting order for nine starters facing a pitcher, following the usual modern
+ * guidelines: the best on-base bats lead off and hit second, the best power bat fourth,
+ * the next two third and fifth, and the rest by quality.
+ */
+export function battingOrder(duels: Duel[], side: 'mine' | 'theirs', pitcher?: Player): LineupSpot[] {
+  const hand = pitcher?.throws;
+  const spots: (LineupSpot & { onBase: number; slug: number; score: number })[] = duels
+    .filter((d) => d[side])
+    .map((d) => {
+      const p = d[side]!;
+      const r = p.ratings;
+      const contact = vsHand(r.contactR, r.contactL, hand);
+      const power = vsHand(r.powerR, r.powerL, hand);
+      const base = p.overall || 50;
+      const onBase = contact !== undefined ? contact * 0.6 + (r.vision ?? contact) * 0.2 + (r.discipline ?? contact) * 0.2 : base;
+      const slug = power ?? base;
+      const platoon = !!hand && (p.bats === 'S' || p.bats !== hand);
+      return { player: p, position: d.position, contact, power, platoon, onBase, slug, score: onBase * 0.55 + slug * 0.45 + (platoon ? 2 : 0) };
+    });
+  const pool = [...spots].sort((a, b) => b.score - a.score);
+  const order: typeof spots = new Array(pool.length);
+  const take = (pick: (c: typeof pool) => (typeof pool)[number] | undefined) => {
+    const p = pick(pool);
+    if (p) pool.splice(pool.indexOf(p), 1);
+    return p;
+  };
+  const top = (n: number, key: 'onBase' | 'slug' | 'score', speed = false) =>
+    take((c) => [...c.slice(0, n)].sort((a, b) => b[key] + (speed ? (b.player.ratings.speed ?? 0) * 0.15 : 0) - (a[key] + (speed ? (a.player.ratings.speed ?? 0) * 0.15 : 0)))[0]);
+  if (pool.length >= 5) {
+    // Best five bats fill 1 (on base + speed), 4 (power), 2 (on base), then 3 and 5; the rest go 6-9 by quality.
+    order[0] = top(5, 'onBase', true)!;
+    order[3] = top(4, 'slug')!;
+    order[1] = top(3, 'onBase')!;
+    order[2] = top(2, 'score')!;
+    order[4] = top(1, 'score')!;
+    for (let i = 5; pool.length; i++) order[i] = take((c) => c[0])!;
+  } else {
+    pool.forEach((p, i) => (order[i] = p));
+  }
+  return order.filter(Boolean).map(({ player, position, contact, power, platoon }) => ({ player, position, contact, power, platoon }));
+}

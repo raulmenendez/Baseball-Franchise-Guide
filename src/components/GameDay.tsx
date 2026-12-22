@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Franchise, Player } from '../types';
 import { myTeam, nickname, teamByAbbr, type LeagueTeam } from '../league';
 import { OPENING_DAY, gameKey, loadSchedule, realResult, record, shortDate, weekday, type Game, type Schedule } from '../schedule';
-import { divisionRank, gameKeys, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type Key } from '../gameday';
+import { battingOrder, divisionRank, gameKeys, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type Key } from '../gameday';
 import TeamBadge from './TeamBadge';
 import ScoreSheet from './ScoreSheet';
 import SeasonCalendar from './SeasonCalendar';
@@ -153,6 +153,49 @@ function DuelRow({ label, a, b, ca, cb }: { label: string; a?: Player; b?: Playe
     </li>
   );
 }
+
+/** Suggested batting order of either side against the other side's probable starter. */
+function Lineup({ m, ca, cb }: { m: Matchup; ca: string; cb: string }) {
+  const [side, setSide] = useState<'mine' | 'theirs'>('mine');
+  const pitcher = side === 'mine' ? m.sp!.theirs : m.sp!.mine;
+  const order = battingOrder(m.duels!, side, pitcher);
+  const team = side === 'mine' ? m.me : m.rival;
+  const color = side === 'mine' ? ca : cb;
+  const handName = (h?: string) => (h === 'L' ? t('zurdo') : t('diestro'));
+  return (
+    <section className="card lineup">
+      <div className="sectionhead">
+        <h3 className="sectiontitle">{t('Alineación de bateo')}</h3>
+        <div className="segmented small lu-seg" role="tablist">
+          <button className={side === 'mine' ? 'on' : ''} onClick={() => setSide('mine')} role="tab" aria-selected={side === 'mine'}>{m.me ? nickname(m.me) : t('Tu equipo')}</button>
+          <button className={side === 'theirs' ? 'on' : ''} onClick={() => setSide('theirs')} role="tab" aria-selected={side === 'theirs'}>{m.rival ? nickname(m.rival) : m.game!.rival}</button>
+        </div>
+      </div>
+      {pitcher && <p className="lu-vs">{t('Contra {name}, {hand}', { name: pitcher.name, hand: handName(pitcher.throws) })}</p>}
+      {order.length < 9 ? (
+        <p className="muted">{side === 'mine' ? t('Faltan titulares en tu plantilla para completar los 9 bateadores.') : t('Haz una foto a la plantilla de {team} en tu partida para ver sus titulares.', { team: team?.name ?? m.game!.rival })}</p>
+      ) : (
+        <ol className="lu-list">
+          <li className="lu-head" aria-hidden><span>#</span><span>{t('Bateador')}</span><span>{t('Pos')}</span><span>{t('Bat')}</span><span>{t('Con')}</span><span>{t('Pot')}</span></li>
+          {order.map((s, i) => (
+            <li key={s.player.id}>
+              <span className="lu-n" style={{ background: color }}>{i + 1}</span>
+              <span className="lu-name">{s.player.name} <small>{s.player.overall || '—'}</small></span>
+              <span className="lu-pos">{s.position}</span>
+              <span className={`lu-hand ${s.platoon ? 'edge' : ''}`} title={s.platoon ? t('Ventaja de mano contra el abridor') : undefined}>{s.player.bats}</span>
+              <span className="lu-num">{s.contact ?? '—'}</span>
+              <span className="lu-num">{s.power ?? '—'}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="small-print muted">
+        {t('Orden sugerido con contacto y potencia contra la mano del abridor: los que más se embasan arriba, la mejor potencia 4º. En verde, quien batea desde el lado contrario al lanzador. En el juego puedes ajustarla antes del partido.')}
+      </p>
+    </section>
+  );
+}
+
 const avg = (x?: number, y?: number) => (x === undefined && y === undefined ? undefined : Math.round(((x ?? y)! + (y ?? x)!) / 2));
 const short = (name: string) => { const p = name.split(' '); return p.length > 1 ? `${p[0][0]}. ${p.slice(1).join(' ')}` : name; };
 
@@ -317,6 +360,8 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
           {hasRival ? t('Titulares según la plantilla que tienes de cada equipo. Toca un duelo para comparar sus ratings.') : t('Haz una foto a la plantilla de {team} en tu partida para ver sus titulares.', { team: m.rival?.name ?? m.game.rival })}
         </p>
       </section>
+
+      <Lineup m={m} ca={ca} cb={cb} />
 
       {m.keys!.length > 0 && (
         <section className="card">
