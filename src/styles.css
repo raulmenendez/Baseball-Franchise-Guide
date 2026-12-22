@@ -762,3 +762,18 @@ table.standings { width: 100%; border-collapse: collapse; }
 .sy-note { margin-top: 0.7rem; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.lu-views { display: flex; align-items: center; gap: 0.3rem; margin: 0.5rem 0 0.1rem; flex-wrap: wrap; }
+.lu-views > button { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 0.2rem 0.7rem; font-size: 0.78rem; font-weight: 700; color: var(--muted); min-height: 0; }
+.lu-views > button.on { background: var(--hw-navy, var(--navy)); border-color: transparent; color: #fff; }
+.lu-views .lu-photo { display: inline-flex; align-items: center; gap: 0.1rem; }
+.lu-views .lu-photo:first-of-type { margin-left: auto; }
+.lu-msg { flex-basis: 100%; font-size: 0.8rem; }
+.lu-list.ref li { grid-template-columns: 1.6rem minmax(0, 1fr) 2.2rem 1.8rem 2.2rem 2.2rem 2rem; }
+.lu-list li.missing .lu-name { color: var(--muted); font-weight: 500; }
+.lu-ref { text-align: center; font-weight: 800; font-size: 0.8rem; font-variant-numeric: tabular-nums; color: #b54708; }
+.lu-ref.same { color: #079455; }
+.lu-ref.out { color: var(--muted); font-weight: 600; }
+[data-theme='dark'] .lu-ref { color: #fdb022; }
+[data-theme='dark'] .lu-ref.same { color: #32d583; }
+.gd-lineup { display: flex; align-items: center; width: 100%; border: none; border-top: 1px solid var(--line); background: none; padding: 0.55rem 0.9rem; font-size: 0.82rem; font-weight: 700; color: var(--text); text-align: left; }
+.gd-lineup .ic { color: var(--hw-orange, #e8772e); }

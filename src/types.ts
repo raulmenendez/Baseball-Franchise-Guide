@@ -84,6 +84,8 @@ export interface Franchise {
   results?: Record<string, [number, number]>;
   /** Standings of your save, read from a photo or typed: W-L by team abbreviation */
   saveStandings?: { date: string; rows: Record<string, [number, number]> };
+  /** Batting orders read from a photo of the game's lineup screen, by game key: player ids of each side, in order. */
+  lineups?: Record<string, { mine?: string[]; theirs?: string[] }>;
   /** How the assistant weighs now vs. future */
   strategy?: Strategy;
   players: Player[];
