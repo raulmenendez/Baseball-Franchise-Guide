@@ -20,8 +20,8 @@ export const EN: Record<string, string> = {
   'All-Star': 'All-Star',
   'Ambidiestro': 'Switch',
   'Antes de empezar: configura tu partida': 'Before you start: set up your game',
-  'App no oficial creada por aficionados. Sin relación con MLB, la MLBPA, sus equipos ni los creadores de ningún videojuego. Los nombres y colores de los equipos se usan solo como referencia, sin logos ni marcas gráficas.':
-    'Unofficial fan-made app. Not affiliated with MLB, the MLBPA, its teams or the makers of any video game. Team names and colours are used for reference only, with no logos or brand marks.',
+  'App no oficial creada por aficionados. Sin relación con MLB, la MLBPA, sus equipos ni los creadores de ningún videojuego. Los nombres y colores de los equipos se usan solo como referencia y la app no incluye logos ni marcas gráficas (los logos que importes se quedan solo en tu dispositivo).':
+    'Unofficial fan-made app. Not affiliated with MLB, the MLBPA, its teams or the makers of any video game. Team names and colours are used for reference only and the app ships no logos or brand marks (any logos you import stay on your device only).',
   'Arbitraje': 'Arbitration',
   'Arranca la temporada': 'Season starts',
   'Añade jugadores de otros equipos que te interesen y te los ordeno por encaje y por lo que costarían.': 'Add players from other teams you like and I’ll rank them by fit and by what they would cost.',
@@ -436,4 +436,16 @@ export const EN: Record<string, string> = {
   '«Tu liga»: puesto por porcentaje de victorias en tu clasificación.': '«Your league»: place by win percentage in your standings.',
   'Últ. 10': 'L10',
   'Liga real': 'Real league',
+  'Logos de los equipos (opcional)': 'Team logos (optional)',
+  'La app no incluye logos. Si tienes los tuyos, sube un .zip con una imagen por equipo y se verán en lugar de las siglas. Se guardan solo en este dispositivo y nunca se suben a ningún servidor.': 'The app ships no logos. If you have your own, upload a .zip with one image per team and they will replace the abbreviations. They are saved on this device only and never uploaded to any server.',
+  'Este navegador no pudo guardar las imágenes.': 'This browser could not save the images.',
+  'Importando…': 'Importing…',
+  'Importar logos (.zip)': 'Import logos (.zip)',
+  '{n} de 30 equipos con logo': '{n} of 30 teams with a logo',
+  '¿Quitar todos los logos de este dispositivo?': 'Remove every logo from this device?',
+  'Quitar logos': 'Remove logos',
+  'Error al importar: {msg}': 'Import error: {msg}',
+  '{n} logos importados.': '{n} logos imported.',
+  '{n} archivos ignorados (no se reconoce el equipo): {list}': '{n} files skipped (team not recognised): {list}',
+  'Nombra cada imagen con el equipo, por ejemplo:': 'Name each image after the team, for example:',
 };
