@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode 
 import type { Franchise, Player } from '../types';
 import { myTeam, nickname, teamByAbbr, type LeagueTeam } from '../league';
 import { OPENING_DAY, gameKey, loadSchedule, realResult, record, shortDate, weekday, type Game, type Schedule } from '../schedule';
-import { battingOrder, divisionRank, gameKeys, lineupDuels, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type DuelSource, type Key } from '../gameday';
+import { battingOrder, divisionRank, gameKeys, lineupDuels, namedOnly, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type DuelSource, type Key } from '../gameday';
 import TeamBadge from './TeamBadge';
 import ScoreSheet from './ScoreSheet';
 import SeasonCalendar from './SeasonCalendar';
@@ -37,7 +37,9 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
       };
     };
     const { duels, source } = lineupDuels(positionDuels(franchise, rival), { mine: sideOf('mine'), theirs: sideOf('theirs') });
-    const sp = probableStarters(franchise, schedule, game, rival);
+    const rot = probableStarters(franchise, schedule, game, rival);
+    // Without rosters in the save, the real probable starters by name.
+    const sp = { mine: rot.mine ?? (real?.mine.sp ? namedOnly(real.mine.sp, 'SP') : undefined), theirs: rot.theirs ?? (real?.theirs.sp ? namedOnly(real.theirs.sp, 'SP') : undefined) };
     const series = games.filter((g) => g.rival === game.rival);
     const before = games.filter((g) => gameKey(g) !== gameKey(game) && (g.date < game.date || (g.date === game.date && g.n < game.n)));
     return {

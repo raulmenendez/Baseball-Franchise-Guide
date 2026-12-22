@@ -48,6 +48,16 @@ export default function App() {
     });
   };
 
+  // A save without players (made before the app had rosters, or offline): load the real ones.
+  const emptyId = open && !open.players.length ? open.id : null;
+  useEffect(() => {
+    if (!emptyId) return;
+    loadRosters().then((file) => {
+      if (!file) return;
+      setFranchises((l) => l.map((x) => (x.id === emptyId && !x.players.length ? { ...x, players: rosterPlayers(x, file), updatedAt: new Date().toISOString() } : x)));
+    });
+  }, [emptyId]);
+
   if (open) return <FranchiseView franchise={open} onChange={update} onBack={() => setOpenId(null)} onDelete={() => remove(open.id)} />;
 
   return (

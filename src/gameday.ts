@@ -10,6 +10,15 @@ export const DUEL_POSITIONS: Position[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'C
 /** `mineWas`/`theirsWas`: the real player at that position when your photo puts someone else. */
 export interface Duel { position: Position; mine?: Player; theirs?: Player; mineWas?: string; theirsWas?: string }
 
+/** A real starter who is not in your save yet: just his name, with no ratings. */
+export function namedOnly(name: string, pos: string, team?: string): Player {
+  return {
+    id: `real:${name}`, name, primaryPosition: pos as Position, secondaryPositions: [], age: 0, overall: 0, bats: 'R', throws: 'R',
+    level: 'MLB', contract: { salary: 0, yearsLeft: 0, status: 'Firmado' }, ratings: {}, team,
+  };
+}
+export const isNamedOnly = (p?: Player) => !!p && p.id.startsWith('real:');
+
 /** Where each side's starters come from: your photo of the game, the real lineup, or the app. */
 export type DuelSource = 'photo' | 'real' | 'auto';
 export interface LineupEntry { player?: Player; name: string; pos: string }
@@ -30,7 +39,7 @@ export function lineupDuels(base: Duel[], lineups: Record<'mine' | 'theirs', { r
       source[side] = 'photo';
       // A batter keeps the position he has in the real lineup; otherwise his own.
       chosen = photo.map((p) => ({ player: p, pos: real.find((r) => r.player?.id === p.id)?.pos ?? p.primaryPosition }));
-    } else if (real.filter((r) => r.player).length >= 3) {
+    } else if (real.length >= 3) {
       source[side] = 'real';
       chosen = real;
     }
@@ -41,8 +50,9 @@ export function lineupDuels(base: Duel[], lineups: Record<'mine' | 'theirs', { r
       const was = realAt(d.position);
       // Nobody of the lineup there: the app's pick, unless he already plays elsewhere in it.
       const auto = d[side] && !used.has(d[side]!.id) ? d[side] : undefined;
-      d[side] = at?.player ?? auto;
-      if (was && d[side] && (was.player ? was.player.id !== d[side]!.id : was.name !== d[side]!.name)) d[side === 'mine' ? 'mineWas' : 'theirsWas'] = was.name;
+      // With nobody at all (a save without rosters), at least the real starter's name.
+      d[side] = at?.player ?? auto ?? (was ? namedOnly(was.name, d.position) : undefined);
+      if (was && d[side] && !isNamedOnly(d[side]) && (was.player ? was.player.id !== d[side]!.id : was.name !== d[side]!.name)) d[side === 'mine' ? 'mineWas' : 'theirsWas'] = was.name;
     }
   }
   return { duels, source };
