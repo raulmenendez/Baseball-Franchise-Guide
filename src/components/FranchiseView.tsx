@@ -14,6 +14,7 @@ import { GameDayPage } from './GameDay';
 import RealRosters from './RealRosters';
 import Preferences from './Preferences';
 import { t } from '../i18n';
+import { teamTheme } from '../teamTheme';
 import NextUp from './NextUp';
 import { WIDE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 
@@ -40,6 +41,16 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
     onChange({ ...franchise, players: franchise.players.filter((x) => x.id !== id) });
     setEditing(null);
   };
+
+  // Agenda and Game Day take your team's colours (on :root, so the sheets opened over the page get them too).
+  const tc = teamColors(franchise);
+  useEffect(() => {
+    if (!tc) return;
+    const vars = teamTheme(tc.color, tc.color2);
+    const root = document.documentElement.style;
+    for (const [k, v] of Object.entries(vars)) root.setProperty(k, v);
+    return () => { for (const k of Object.keys(vars)) root.removeProperty(k); };
+  }, [tc?.color, tc?.color2]);
 
   const settingsOn = tab === 'data' || tab === 'setup';
   const agendaEl = <Agenda franchise={franchise} onChange={onChange} goTo={go} onOpenGameDay={() => go('gameday')} calendarSignal={calSignal} />;
