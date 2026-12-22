@@ -11,6 +11,7 @@ import Disclaimer from './Disclaimer';
 import Agenda from './Agenda';
 import GameSetup from './GameSetup';
 import { GameDayPage } from './GameDay';
+import RealRosters from './RealRosters';
 import Preferences from './Preferences';
 import { t } from '../i18n';
 import NextUp from './NextUp';
@@ -76,6 +77,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
                 <h3 className="sectiontitle" style={{ margin: 0 }}>🎛️ {t('Configurar el juego')}</h3>
                 <p className="muted" style={{ margin: '0.3rem 0 0' }}>{t('Ajustes de franquicia, estilo de juego y sliders recomendados para una simulación realista.')}</p>
               </section>
+              <RealRosters franchise={franchise} onChange={onChange} />
               <ImportExport franchise={franchise} onChange={onChange} onDelete={onDelete} />
             </>
           )}
