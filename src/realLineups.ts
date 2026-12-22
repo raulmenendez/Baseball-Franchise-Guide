@@ -1,7 +1,7 @@
 import type { Game } from './schedule';
 import type { Franchise, Player } from './types';
 import { isMine } from './types';
-import { DEFAULT_PREP, loadImage, preprocess, recognize } from './ocr';
+import { DEFAULT_PREP, loadImage, preprocess, preprocessLocal, recognize, type OcrWord } from './ocr';
 
 /** Real batting orders of the 2026 season (scripts/build-lineups.mjs), loaded when game day opens. */
 interface LineupFile { built: string; players: Record<string, [string, string]>; games: Record<string, [number, number, number[], number[]]> }
@@ -83,10 +83,50 @@ export function parseLineupText(text: string, mine: Player[], theirs: Player[]) 
   return out;
 }
 
+/**
+ * The words of the photo as short runs: words on one line, cut where a wide gap opens. The game
+ * shows both lineups side by side, so one line of text holds a batter of each team.
+ */
+export function wordRuns(words: OcrWord[]): string[] {
+  const sorted = [...words].filter((w) => w.text.trim()).sort((a, b) => (a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2);
+  const lines: OcrWord[][] = [];
+  for (const w of sorted) {
+    const cy = (w.y0 + w.y1) / 2;
+    const line = lines.find((l) => { const h = l[0].y1 - l[0].y0; return Math.abs((l[0].y0 + l[0].y1) / 2 - cy) < h * 0.5; });
+    if (line) line.push(w); else lines.push([w]);
+  }
+  const runs: { x: number; y: number; text: string }[] = [];
+  for (const l of lines) {
+    l.sort((a, b) => a.x0 - b.x0);
+    const h = Math.max(...l.map((w) => w.y1 - w.y0));
+    let cur: OcrWord[] = [];
+    const flush = () => { if (cur.length) runs.push({ x: cur[0].x0, y: cur[0].y0, text: cur.map((w) => w.text).join(' ') }); cur = []; };
+    for (const w of l) {
+      if (cur.length && w.x0 - cur[cur.length - 1].x1 > h * 1.6) flush();
+      cur.push(w);
+    }
+    flush();
+  }
+  return runs.map((r) => r.text);
+}
+
 export async function readLineupPhoto(file: File, f: Franchise, rivalName: string | undefined, onProgress?: (p: number) => void) {
   const img = await loadImage(file);
-  const { text } = await recognize(preprocess(img, DEFAULT_PREP), onProgress);
   const mine = f.players.filter((p) => isMine(p) && !['SP', 'RP', 'CP'].includes(p.primaryPosition));
   const theirs = rivalName ? f.players.filter((p) => p.team === rivalName && !['SP', 'RP', 'CP'].includes(p.primaryPosition)) : [];
-  return parseLineupText(text, mine, theirs);
+  return readLineupImage(img, mine, theirs, onProgress);
+}
+
+/**
+ * Two reads, keeping the best one for each team: one rule for light or dark text over the whole
+ * photo, and one that decides it area by area (rows can be light or dark).
+ */
+export async function readLineupImage(img: HTMLImageElement, mine: Player[], theirs: Player[], onProgress?: (p: number) => void) {
+  const reads: { mine: string[]; theirs: string[] }[] = [];
+  for (const [i, canvas] of [() => preprocessLocal(img), () => preprocess(img, DEFAULT_PREP)].entries()) {
+    const { text, words } = await recognize(canvas(), (p) => onProgress?.((i + p) / 2));
+    reads.push(parseLineupText(wordRuns(words).join('\n'), mine, theirs), parseLineupText(text, mine, theirs));
+  }
+  const best = (side: 'mine' | 'theirs') => reads.map((r) => r[side]).sort((a, b) => b.length - a.length)[0];
+  return { mine: best('mine'), theirs: best('theirs') };
 }
