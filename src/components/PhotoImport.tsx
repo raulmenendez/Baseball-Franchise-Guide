@@ -1,3 +1,5 @@
+import { Ic } from './Icon';
+import { Camera, RotateCw, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { LEVELS, levelLabel, POSITIONS, type Franchise, type Level, type Player, type Position } from '../types';
 import { DEFAULT_PREP, loadImage, preprocess, recognize, type PrepOptions } from '../ocr';
@@ -88,7 +90,7 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
           {t('Haz una foto a la pantalla de plantilla, de agentes libres o de otro equipo (o una captura de Xbox/PS). Funciona sin internet y sin coste: el texto se lee en tu propio dispositivo. Para mejores resultados, foto recta, sin reflejos y con la tabla ocupando casi toda la imagen.')}
         </p>
         <div className="row">
-          <label className="filebtn primary-like">📷 {t('Hacer foto')}<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0])} /></label>
+          <label className="filebtn primary-like"><Ic as={Camera} />{t('Hacer foto')}<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0])} /></label>
           <label className="filebtn">{t('Elegir imagen')}<input type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} /></label>
         </div>
         {error && <p className="error">{error}</p>}
@@ -107,7 +109,7 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
             ))}
           </div>
           <div className="row">
-            <button onClick={() => setPrep({ ...prep, rotate: ((prep.rotate + 90) % 360) as PrepOptions['rotate'] })}>↻ {t('Girar')}</button>
+            <button onClick={() => setPrep({ ...prep, rotate: ((prep.rotate + 90) % 360) as PrepOptions['rotate'] })}><Ic as={RotateCw} />{t('Girar')}</button>
             <button className="primary" disabled={busy} onClick={read}>{busy ? `${t('Leyendo…')} ${Math.round(progress * 100)}%` : t('Leer texto')}</button>
           </div>
           <div className="ocrpreview" ref={preview} />
@@ -153,7 +155,7 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
                         </td>
                         <td><input type="number" className={r.ovr === undefined ? 'missing' : ''} value={r.ovr ?? ''} onChange={(e) => setRow(i, { ovr: e.target.value ? Number(e.target.value) : undefined })} /></td>
                         <td><input type="number" className={r.age === undefined ? 'missing' : ''} value={r.age ?? ''} onChange={(e) => setRow(i, { age: e.target.value ? Number(e.target.value) : undefined })} /></td>
-                        <td className="muted" title={[...r.warnings, r.raw].join(' · ')}>{r.warnings.length ? '⚠️' : ''}</td>
+                        <td className="muted" title={[...r.warnings, r.raw].join(' · ')}>{r.warnings.length ? <Ic as={TriangleAlert} className="warnic" /> : ''}</td>
                       </tr>
                     ))}
                   </tbody>

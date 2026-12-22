@@ -1,3 +1,5 @@
+import { Ic, Baseball } from './Icon';
+import { Camera, Images, ListOrdered, TriangleAlert, Users } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Franchise, Player, Position } from '../types';
@@ -33,17 +35,17 @@ export default function SyncPhotos({ franchise, schedule, onChange, compact = fa
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={onFiles} />
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={onFiles} />
       {compact ? (
-        <button className="tool" onClick={() => (touch ? camera : input).current?.click()}>📷 {t('Leer foto')}</button>
+        <button className="tool" onClick={() => (touch ? camera : input).current?.click()}><Ic as={Camera} />{t('Leer foto')}</button>
       ) : (
         <div className="syncbtn">
           <button className="sb-main" onClick={() => (touch ? camera : input).current?.click()}>
-            <span className="sb-icon" aria-hidden>📷</span>
+            <span className="sb-icon" aria-hidden><Camera size={22} strokeWidth={2} /></span>
             <span className="sb-text">
               <b>{t('Sincroniza con fotos')}</b>
               <small>{touch ? t('Haz una foto a la tele: clasificación, resultados o plantillas') : t('Clasificación, resultados y plantillas de tu partida, todo a la vez')}</small>
             </span>
           </button>
-          {touch && <button className="sb-gallery" onClick={() => input.current?.click()}>🖼️<small>{t('Galería')}</small></button>}
+          {touch && <button className="sb-gallery" onClick={() => input.current?.click()}><Images size={20} strokeWidth={2} aria-hidden /><small>{t('Galería')}</small></button>}
         </div>
       )}
       {files && <SyncSheet franchise={franchise} schedule={schedule} onChange={onChange} files={files} onClose={() => setFiles(null)} />}
@@ -132,8 +134,8 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
               <figcaption>
                 {p.status === 'waiting' && t('En cola')}
                 {p.status === 'reading' && `${t('Leyendo…')} ${Math.round(p.progress * 100)}%`}
-                {p.status === 'error' && `⚠️ ${t('No se pudo leer')}`}
-                {p.status === 'done' && (p.read?.kind ? KIND_LABEL[p.read.kind]() : `⚠️ ${t('No reconocida')}`)}
+                {p.status === 'error' && <><Ic as={TriangleAlert} />{t('No se pudo leer')}</>}
+                {p.status === 'done' && (p.read?.kind ? <><Ic as={KIND_ICON[p.read.kind]} />{KIND_LABEL[p.read.kind]()}</> : <><Ic as={TriangleAlert} />{t('No reconocida')}</>)}
               </figcaption>
             </figure>
           ))}
@@ -141,7 +143,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
 
         {stand.length > 0 && (
           <section className="syncsec">
-            <h3>📊 {t('Clasificación de tu partida')}</h3>
+            <h3><Ic as={ListOrdered} />{t('Clasificación de tu partida')}</h3>
             <table className="standings compact">
               <tbody>
                 {stand.map((r, i) => {
@@ -162,7 +164,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
 
         {results.length > 0 && (
           <section className="syncsec">
-            <h3>⚾ {t('Resultados de tus partidos')}</h3>
+            <h3><Ic as={Baseball} />{t('Resultados de tus partidos')}</h3>
             <ul className="syncresults">
               {results.map((r, i) => (
                 <li key={r.key} className={r.include ? '' : 'off'}>
@@ -177,7 +179,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
 
         {rosters.map((r, i) => (
           <section key={i} className="syncsec">
-            <h3>👥 {t('Plantilla')} ({r.rows.length})</h3>
+            <h3><Ic as={Users} />{t('Plantilla')} ({r.rows.length})</h3>
             <label className="row" style={{ margin: '0.2rem 0 0.4rem' }}>{t('Equipo')}{' '}
               <TeamSelect teams={rivalTeams(franchise)} value={r.team === me?.name ? '' : r.team} placeholder={t('Mi equipo')}
                 onChange={(v) => setRosters(rosters.map((x, k) => (k === i ? { ...x, team: v } : x)))} />
@@ -214,7 +216,8 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
 }
 
 const KIND_LABEL: Record<NonNullable<PhotoRead['kind']>, () => string> = {
-  standings: () => `📊 ${t('Clasificación')}`,
-  results: () => `⚾ ${t('Resultados')}`,
-  roster: () => `👥 ${t('Plantilla')}`,
+  standings: () => t('Clasificación'),
+  results: () => t('Resultados'),
+  roster: () => t('Plantilla'),
 };
+const KIND_ICON = { standings: ListOrdered, results: Baseball, roster: Users } as const;
