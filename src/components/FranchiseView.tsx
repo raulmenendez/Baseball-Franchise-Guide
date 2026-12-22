@@ -10,6 +10,8 @@ import PlayerForm from './PlayerForm';
 import PhotoImport from './PhotoImport';
 import Market from './Market';
 import RealMoves from './RealMoves';
+import Stars from './Stars';
+import { leagueStars } from '../stars';
 import { rivalTeams, teamColors } from '../league';
 import Disclaimer from './Disclaimer';
 import Agenda from './Agenda';
@@ -24,7 +26,7 @@ import { teamTheme } from '../teamTheme';
 import NextUp from './NextUp';
 import { WIDE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 
-type Tab = 'agenda' | 'summary' | 'roster' | 'market' | 'moves' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings';
+type Tab = 'agenda' | 'summary' | 'roster' | 'stars' | 'market' | 'moves' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; onDelete: () => void }
 
@@ -62,7 +64,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
   const agendaEl = <Agenda franchise={franchise} onChange={onChange} goTo={go} onOpenGameDay={() => go('gameday')} calendarSignal={calSignal} />;
 
   return (
-    <div className={`page ${wide ? 'layout-wide' : 'layout-narrow'} ${tab === 'agenda' || tab === 'gameday' || tab === 'standings' ? 'hwbg' : ''}`} style={(() => { const c = teamColors(franchise); return c ? ({ '--navy': c.color, '--red': c.color2 } as React.CSSProperties) : undefined; })()}>
+    <div className={`page ${wide ? 'layout-wide' : 'layout-narrow'} ${tab === 'agenda' || tab === 'gameday' || tab === 'standings' || tab === 'stars' ? 'hwbg' : ''}`} style={(() => { const c = teamColors(franchise); return c ? ({ '--navy': c.color, '--red': c.color2 } as React.CSSProperties) : undefined; })()}>
       <header className={`topbar ${wide ? 'hwtop' : ''}`}>
         <div className="topbar-in">
           <button className={wide ? 'tb-round' : 'ghost'} onClick={onBack} aria-label={t('Volver')}>‹</button>
@@ -92,7 +94,15 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
         <main className={`content ${wide ? '' : 'withnav'}`}>
           {tab === 'agenda' && !wide && <div className="agenda hw">{agendaEl}</div>}
           {tab === 'summary' && <Summary franchise={franchise} onSelect={setEditing} />}
-          {tab === 'roster' && <Roster players={franchise.players.filter(isMine)} onSelect={setEditing} onAdd={() => { setNewTeam(undefined); setEditing('new'); }} />}
+          {/* Phone: the bottom bar has one Roster button for your players and the league's stars */}
+          {!wide && (tab === 'roster' || tab === 'stars') && (
+            <div className="segmented mkswitch">
+              <button className={tab === 'roster' ? 'on' : ''} aria-pressed={tab === 'roster'} onClick={() => go('roster')}>{t('Mi plantilla')}</button>
+              <button className={tab === 'stars' ? 'on' : ''} aria-pressed={tab === 'stars'} onClick={() => go('stars')}>{t('Estrellas')}</button>
+            </div>
+          )}
+          {tab === 'stars' && <Stars franchise={franchise} onChange={onChange} onSelect={setEditing} />}
+          {tab === 'roster' && <Roster players={franchise.players.filter(isMine)} franchisePlayers={leagueStars(franchise).find((s) => s.team.id === franchise.myTeamId)?.franchise ?? []} onSelect={setEditing} onAdd={() => { setNewTeam(undefined); setEditing('new'); }} />}
           {/* Phone: the bottom bar has one Market button for both; PC and landscape tablet have a tab for each */}
           {!wide && (tab === 'market' || tab === 'moves') && (
             <div className="segmented mkswitch">
@@ -132,7 +142,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
           {tab !== 'agenda' && tab !== 'gameday' && tab !== 'standings' && <NextUp franchise={franchise} onOpen={() => go('agenda')} />}
           <nav className="bottomnav" aria-label={t('Secciones')}>
             <NavBtn icon={ClipboardList} label={t('Equipo')} on={tab === 'summary'} onClick={() => go('summary')} />
-            <NavBtn icon={Users} label={t('Plantilla')} on={tab === 'roster'} onClick={() => go('roster')} />
+            <NavBtn icon={Users} label={t('Plantilla')} on={tab === 'roster' || tab === 'stars'} onClick={() => go('roster')} />
             <button className={`navcenter ${tab === 'agenda' || tab === 'gameday' ? 'on' : ''}`} onClick={() => (tab === 'agenda' ? setCalSignal((n) => n + 1) : go('agenda'))} aria-current={tab === 'agenda' ? 'page' : undefined} aria-label={t('Agenda y calendario')}>
               <span className="navcircle" aria-hidden><CalendarDays size={24} strokeWidth={2} /></span>
             </button>
@@ -158,6 +168,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
 const SECTIONS: { id: Tab; label: string }[] = [
   { id: 'summary', label: 'Equipo' },
   { id: 'roster', label: 'Plantilla' },
+  { id: 'stars', label: 'Estrellas' },
   { id: 'gameday', label: 'Día de partido' },
   { id: 'standings', label: 'Clasificación' },
   { id: 'market', label: 'Mercado' },
