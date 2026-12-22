@@ -1,11 +1,11 @@
 import { findByName, lineupKey, loadLineups, norm, readLineupPhoto, realLineup, type RealLineup } from '../realLineups';
 import { Ic, Baseball } from './Icon';
-import { CalendarDays, Camera, Images, ListOrdered, PenLine, Star } from 'lucide-react';
+import { ArrowLeftRight, CalendarDays, Camera, Images, ListOrdered, PenLine, Star } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import type { Franchise, Player } from '../types';
 import { myTeam, nickname, teamByAbbr, type LeagueTeam } from '../league';
 import { OPENING_DAY, gameKey, loadSchedule, realResult, record, shortDate, weekday, type Game, type Schedule } from '../schedule';
-import { battingOrder, divisionRank, gameKeys, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type Key } from '../gameday';
+import { battingOrder, divisionRank, gameKeys, lineupDuels, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type DuelSource, type Key } from '../gameday';
 import TeamBadge from './TeamBadge';
 import ScoreSheet from './ScoreSheet';
 import SeasonCalendar from './SeasonCalendar';
@@ -14,6 +14,12 @@ import { t } from '../i18n';
 
 /** Everything about the game in focus: the next one from the day your save is on, or one you pick. */
 export function useMatchup(franchise: Franchise, schedule: Schedule | null, focusKey?: string | null) {
+  const [file, setFile] = useState<Awaited<ReturnType<typeof loadLineups>>>(null);
+  useEffect(() => {
+    let alive = true;
+    loadLineups().then((f) => alive && setFile(f));
+    return () => { alive = false; };
+  }, []);
   return useMemo(() => {
     const me = myTeam(franchise);
     const day = franchise.currentDate ?? OPENING_DAY;
@@ -21,12 +27,21 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
     const game = (focusKey && games.find((g) => gameKey(g) === focusKey)) || games.find((g) => g.date >= day);
     if (!schedule || !me || !game) return { me, day, games, game: undefined } as const;
     const rival = teamByAbbr(franchise, game.rival);
-    const duels = positionDuels(franchise, rival);
+    const real = file ? realLineup(file, game, me.abbr) : null;
+    const saved = franchise.lineups?.[lineupKey(game)];
+    const sideOf = (side: 'mine' | 'theirs') => {
+      const players = side === 'mine' ? franchise.players.filter((p) => !p.team) : rivalPlayers(franchise, rival);
+      return {
+        real: (real?.[side].order ?? []).map((x) => ({ player: findByName(players, x.name), name: x.name, pos: x.pos })),
+        photo: (saved?.[side] ?? []).map((id) => franchise.players.find((p) => p.id === id)).filter((p): p is Player => !!p),
+      };
+    };
+    const { duels, source } = lineupDuels(positionDuels(franchise, rival), { mine: sideOf('mine'), theirs: sideOf('theirs') });
     const sp = probableStarters(franchise, schedule, game, rival);
     const series = games.filter((g) => g.rival === game.rival);
     const before = games.filter((g) => gameKey(g) !== gameKey(game) && (g.date < game.date || (g.date === game.date && g.n < game.n)));
     return {
-      me, day, games, game, rival, duels, sp,
+      me, day, games, game, rival, duels, sp, real, source,
       keys: gameKeys(franchise, schedule, game, duels, sp),
       myRecord: record(before, (g) => savedResult(franchise, g)),
       rivalForm: realForm(schedule, game.rival, game.date),
@@ -35,7 +50,7 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
       series: { i: series.findIndex((g) => gameKey(g) === gameKey(game)) + 1, n: series.length, real: record(series, realResult), mine: record(series, (g) => savedResult(franchise, g)) },
       upcoming: games.filter((g) => g.date > game.date || (g.date === game.date && g.n > game.n)).slice(0, 6),
     } as const;
-  }, [franchise, schedule, focusKey]);
+  }, [franchise, schedule, focusKey, file]);
 }
 type Matchup = ReturnType<typeof useMatchup>;
 
@@ -122,7 +137,7 @@ function Tally({ duels, me, rival }: { duels: Duel[]; me: LeagueTeam; rival?: Le
   return <p className="tally">◀ {nickname(me)} · {t('Ganas {a} de {n} duelos', { a: won, n: both.length })}{lost ? ` · ${t('pierdes {b}', { b: lost })}` : ''} · {rival ? nickname(rival) : ''} ▶</p>;
 }
 
-function DuelRow({ label, a, b, ca, cb }: { label: string; a?: Player; b?: Player; ca: string; cb: string }) {
+function DuelRow({ label, a, b, wasA, wasB, ca, cb }: { label: string; a?: Player; b?: Player; wasA?: string; wasB?: string; ca: string; cb: string }) {
   const [open, setOpen] = useState(false);
   const win = a?.overall && b?.overall ? (a.overall > b.overall ? 'a' : b.overall > a.overall ? 'b' : null) : null;
   const rows: [string, number | undefined, number | undefined][] = a && b ? ([
@@ -146,6 +161,12 @@ function DuelRow({ label, a, b, ca, cb }: { label: string; a?: Player; b?: Playe
         </span>
       </button>
       <TugBar a={a?.overall || undefined} b={b?.overall || undefined} ca={ca} cb={cb} />
+      {(wasA || wasB) && (
+        <p className="duel-was">
+          <span>{wasA && <><Ic as={ArrowLeftRight} />{t('En la real: {name}', { name: short(wasA) })}</>}</span>
+          <span>{wasB && <>{t('En la real: {name}', { name: short(wasB) })}<Ic as={ArrowLeftRight} /></>}</span>
+        </p>
+      )}
       {open && (
         <ul className="duel-skills">
           {rows.map(([k, x, y]) => (
@@ -168,12 +189,7 @@ interface LineRow { key: string; name: string; pos: string; elsewhere?: string; 
 function Lineup({ franchise, m, ca, cb, onChange }: { franchise: Franchise; m: Matchup; ca: string; cb: string; onChange: (f: Franchise) => void }) {
   const [side, setSide] = useState<'mine' | 'theirs'>('mine');
   const [view, setView] = useState<LineupView>('suggested');
-  const [real, setReal] = useState<RealLineup | null>(null);
-  useEffect(() => {
-    let alive = true;
-    loadLineups().then((file) => alive && setReal(file && m.me && m.game ? realLineup(file, m.game, m.me.abbr) : null));
-    return () => { alive = false; };
-  }, [m.game, m.me]);
+  const real: RealLineup | null = m.real ?? null;
   const saved = m.game ? franchise.lineups?.[lineupKey(m.game)] : undefined;
   const savedIds = saved?.[side];
   const pitcher = side === 'mine' ? m.sp!.theirs : m.sp!.mine;
@@ -265,6 +281,38 @@ function Lineup({ franchise, m, ca, cb, onChange }: { franchise: Franchise; m: M
           : t('La última columna es el puesto de cada bateador en la otra alineación: ✕ si no está. Fuente de la real: MLB Stats API.')}
       </p>
     </section>
+  );
+}
+
+/** Where the starters of the duels come from, per side, and a way back from the photo to the real one. */
+function DuelSourceNote({ franchise, m, onChange }: { franchise: Franchise; m: Matchup; onChange: (f: Franchise) => void }) {
+  if (!m.game || !m.source) return null;
+  const played = realResult(m.game) !== null;
+  const label = (src: DuelSource) => (src === 'photo' ? t('tu foto') : src === 'real' ? (played ? t('la alineación real') : t('la alineación esperada')) : t('tu plantilla'));
+  const mine = m.me ? nickname(m.me) : '';
+  const theirs = m.rival ? nickname(m.rival) : m.game.rival;
+  const same = m.source.mine === m.source.theirs;
+  const key = lineupKey(m.game);
+  const changes = m.duels!.filter((d) => d.mineWas || d.theirsWas).length;
+  const clear = () => {
+    const rest = { ...(franchise.lineups ?? {}) };
+    delete rest[key];
+    onChange({ ...franchise, lineups: rest });
+  };
+  return (
+    <div className="duel-src">
+      <p>
+        <Ic as={m.source.mine === 'photo' || m.source.theirs === 'photo' ? Camera : ListOrdered} />
+        <span>
+          {same ? t('Titulares de {src}.', { src: label(m.source.mine) }) : t('{a}: {srcA}. {b}: {srcB}.', { a: mine, srcA: label(m.source.mine), b: theirs, srcB: label(m.source.theirs) })}
+          {changes > 0 && ` ${changes === 1 ? t('1 titular distinto de la real.') : t('{n} titulares distintos de la real.', { n: changes })}`}
+        </span>
+      </p>
+      <div className="duel-src-actions">
+        <LineupPhotoButton franchise={franchise} m={m} onChange={onChange} />
+        {franchise.lineups?.[key] && <button className="linkish" onClick={clear}>{t('Volver a la real')}</button>}
+      </div>
+    </div>
   );
 }
 
@@ -470,10 +518,11 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
         </div>
         <Tally duels={m.duels!} me={m.me} rival={m.rival} />
         <ul className="duels">
-          {m.duels!.map((d) => <DuelRow key={d.position} label={d.position} a={d.mine} b={d.theirs} ca={ca} cb={cb} />)}
+          {m.duels!.map((d) => <DuelRow key={d.position} label={d.position} a={d.mine} b={d.theirs} wasA={d.mineWas} wasB={d.theirsWas} ca={ca} cb={cb} />)}
         </ul>
+        <DuelSourceNote franchise={franchise} m={m} onChange={onChange} />
         <p className="small-print muted">
-          {hasRival ? t('Titulares según la plantilla que tienes de cada equipo. Toca un duelo para comparar sus ratings.') : t('Haz una foto a la plantilla de {team} en tu partida para ver sus titulares.', { team: m.rival?.name ?? m.game.rival })}
+          {hasRival ? t('Toca un duelo para comparar sus ratings. Las posiciones que falten en una alineación salen de tu plantilla.') : t('Haz una foto a la plantilla de {team} en tu partida para ver sus titulares.', { team: m.rival?.name ?? m.game.rival })}
         </p>
       </section>
 
