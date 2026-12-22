@@ -17,7 +17,7 @@
  *
  * Output: { season, source, built, activeDate, fields, teams: { ABBR: [[...fields], ...] }, freeAgents: [[...fields]] }
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const out = process.argv[2] ?? 'public/data/rosters-2026.json';
@@ -97,6 +97,14 @@ try {
   console.warn('Game card API not reachable, writing rosters without ratings:', e.message.slice(0, 120));
 }
 const live = cards.filter((c) => /live/i.test(String(c.series ?? '')));
+if (!live.length && existsSync(out)) {
+  try {
+    if (JSON.parse(readFileSync(out, 'utf8')).ratings) {
+      console.log('Keeping the existing file: it has the ratings and the game API could not be read now.');
+      process.exit(0);
+    }
+  } catch { /* rebuild */ }
+}
 console.log(`cards ${cards.length}, live ${live.length}`);
 if (live[0]) console.log('sample', JSON.stringify(live[0]).slice(0, 1500));
 
@@ -110,10 +118,11 @@ const fields = [
 
 const teams = {};
 const freeAgents = [];
+const r0 = (v) => (num(v) ? num(v) : null);
 const ratingsRow = (c) => c ? [
-  num(c.contact_right), num(c.contact_left), num(c.power_right), num(c.power_left), num(c.plate_vision), num(c.plate_discipline), num(c.batting_clutch),
-  num(c.fielding_ability), num(c.arm_strength), num(c.arm_accuracy), num(c.reaction_time), num(c.speed), num(c.baserunning_ability),
-  num(c.stamina), num(c.hits_per_bf), num(c.k_per_bf), num(c.bb_per_bf), num(c.hr_per_bf), num(c.pitching_clutch), num(c.pitch_velocity), num(c.pitch_control), num(c.pitch_movement),
+  r0(c.contact_right), r0(c.contact_left), r0(c.power_right), r0(c.power_left), r0(c.plate_vision), r0(c.plate_discipline), r0(c.batting_clutch),
+  r0(c.fielding_ability), r0(c.arm_strength), r0(c.arm_accuracy), r0(c.reaction_time), r0(c.speed), r0(c.baserunning_ability),
+  r0(c.stamina), r0(c.hits_per_bf), r0(c.k_per_bf), r0(c.bb_per_bf), r0(c.hr_per_bf), r0(c.pitching_clutch), r0(c.pitch_velocity), r0(c.pitch_control), r0(c.pitch_movement),
 ] : Array(22).fill(null);
 const cardsByName = new Map();
 for (const c of live.sort((a, b) => (num(b.ovr) ?? 0) - (num(a.ovr) ?? 0))) {
@@ -121,7 +130,8 @@ for (const c of live.sort((a, b) => (num(b.ovr) ?? 0) - (num(a.ovr) ?? 0))) {
   if (k && !cardsByName.has(k)) cardsByName.set(k, c);
 }
 const used = new Set();
-const cardTeam = (c) => NAME[c.team] ?? SHORT[c.team_short_name] ?? (ABBR_VALUES.has(c.team_short_name) ? c.team_short_name : null);
+const noTeam = new Set();
+const cardTeam = (c) => (ABBR_VALUES.has(c.team_short_name) ? c.team_short_name : SHORT[c.team_short_name] ?? NAME[c.team] ?? null);
 if (live.length) {
   // With the game's cards, the teams are the game's Live roster.
   for (const [k, c] of cardsByName) {
@@ -132,7 +142,8 @@ if (live.length) {
     const row = [String(c.name).trim(), p, sec.join(','), num(c.age), num(c.ovr), hand(c.bat_hand), hand(c.throw_hand), active.size ? (active.has(k) ? 1 : 0) : 1, ...ratingsRow(c)];
     used.add(k);
     if (abbr) (teams[abbr] ??= []).push(row);
-    else if (/free/i.test(String(c.team ?? ''))) freeAgents.push(row);
+    else if (/free|^fa$/i.test(String(c.team ?? '')) || /^FA$/i.test(String(c.team_short_name ?? ''))) freeAgents.push(row);
+    else noTeam.add(`${c.team}/${c.team_short_name}`);
   }
 }
 // Players of a 40-man roster without a card (or every player, when the cards could not be read).
@@ -144,9 +155,21 @@ for (const [abbr, list] of Object.entries(base)) {
     (teams[abbr] ??= []).push([x.name, x.pos, '', x.age, null, x.bats, x.throws, active.has(k) ? 1 : 0, ...ratingsRow(null)]);
   }
 }
+console.log('cards without a known team', [...noTeam].slice(0, 20));
 console.log(`teams ${Object.keys(teams).length}, free agents ${freeAgents.length}`);
 for (const [k, v] of Object.entries(teams)) console.log(k, v.length, 'first team', v.filter((r) => r[7]).length);
 if (Object.keys(teams).length < 30) throw new Error('Some teams have no players');
+
+// With the game's cards the teams are the current Live roster (later signings included), so the
+// first team is each club's 13 best pitchers and 13 best position players, as the game sets it.
+if (live.length) {
+  const isP = (r) => ['SP', 'RP', 'CP'].includes(r[1]);
+  for (const rows of Object.values(teams)) {
+    const best = (list) => new Set(list.sort((a, b) => (b[4] ?? 0) - (a[4] ?? 0)).slice(0, 13));
+    const top = new Set([...best(rows.filter(isP)), ...best(rows.filter((r) => !isP(r)))]);
+    for (const r of rows) r[7] = top.has(r) ? 1 : 0;
+  }
+}
 
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify({
