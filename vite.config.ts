@@ -1,8 +1,54 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+import { execSync } from 'child_process';
+
+function commitHash() {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short HEAD').toString().trim();
+  } catch {
+    return 'dev';
+  }
+}
 
 // base './' so the build works from any folder (GitHub Pages, local file server, etc.)
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  define: {
+    __APP_BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
+    __APP_COMMIT__: JSON.stringify(commitHash()),
+  },
+  plugins: [
+    react(),
+    VitePWA({
+      // The app asks before reloading onto a new version (see src/pwaUpdate.ts), like the basketball app.
+      registerType: 'prompt',
+      includeAssets: ['icon.svg'],
+      manifest: {
+        name: 'Baseball Franchise Guide',
+        short_name: 'Franchise Guide',
+        description: 'Guía no oficial para llevar tu franquicia de béisbol al día con el calendario real.',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        orientation: 'any',
+        background_color: '#0b1f3a',
+        theme_color: '#0b1f3a',
+        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        // The photo reader (OCR, ~11 MB) is only downloaded the first time you read a photo.
+        globIgnores: ['ocr/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/ocr/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'ocr-engine', expiration: { maxEntries: 20 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+        ],
+      },
+    }),
+  ],
 });
