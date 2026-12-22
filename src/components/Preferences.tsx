@@ -1,4 +1,5 @@
 import { usePrefs, t } from '../i18n';
+import { APP_VERSION } from '../pwaUpdate';
 
 /** Language and theme switches, shared by the home screen and the settings page. */
 export default function Preferences({ compact = false }: { compact?: boolean }) {
@@ -28,6 +29,7 @@ export default function Preferences({ compact = false }: { compact?: boolean }) 
       <h2 style={{ marginTop: 0 }}>{t('Preferencias')}</h2>
       <div className="prefrow"><span>{t('Idioma')}</span>{lang_}</div>
       <div className="prefrow"><span>{t('Tema')}</span>{theme_}</div>
+      <p className="muted" style={{ margin: '0.4rem 0 0', fontSize: '0.8rem' }}>{t('Versión')} {APP_VERSION}</p>
     </section>
   );
 }
