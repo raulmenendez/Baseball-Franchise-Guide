@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Franchise } from '../types';
 import { myTeam, teamByAbbr, teamsOf, nickname } from '../league';
 import {
-  KEY_DATES, OPENING_DAY, addDays, gameKey, keyText, loadSchedule, realResult, record, shortDate, standings, weekday,
+  KEY_DATES, OPENING_DAY, addDays, gameKey, keyText, loadSchedule, longDate, realResult, record, shortDate, standings,
   type Schedule,
 } from '../schedule';
 import TeamBadge from './TeamBadge';
@@ -57,30 +57,53 @@ export default function Agenda({ franchise, onChange, goTo, onOpenGameDay, calen
 
   return (
     <>
-      <section className="hero-card">
-        <p className="eyebrow">{t('Temporada')} 2026 · {t(me.league)} {t(me.division)}</p>
-        <h2>{t('¿En qué día está tu partida?')}</h2>
-        <p className="muted-light">{t('En la primera temporada el juego sigue el calendario real. Pon el día de tu partida y te digo qué toca.')}</p>
-        <div className="daypicker">
-          <button aria-label={t('Día anterior')} onClick={() => setDay(addDays(day, -1))}>‹</button>
-          <button className="datebtn" onClick={() => setCalOpen(true)}>📅 {weekday(day)} {shortDate(day)}</button>
-          <button aria-label={t('Día siguiente')} onClick={() => setDay(addDays(day, 1))}>›</button>
-          {next && next.date !== day && <button className="pill" onClick={() => setDay(next.date)}>{t('Ir al próximo partido')}</button>}
-        </div>
-        <div className="timeline">
-          <div className="track"><i style={{ width: `${progress * 100}%` }} /></div>
-          {KEY_DATES.map((k) => (
-            <button key={k.date} className={`stop ${k.date <= day ? 'past' : ''}`} onClick={() => setDay(k.date)}>
-              <span className="dot" /><b>{keyText(k).label}</b><small>{shortDate(k.date)}</small>
+      <section className="savecard" aria-label={t('Tu partida está en')}>
+        <div className="sc-eyebrow">{franchise.currentDate ? t('Tu partida está en') : `${t('Temporada')} 2026 · ${t(me.league)} ${t(me.division)}`}</div>
+        {franchise.currentDate ? (
+          <div className="sc-row">
+            <button className="sc-arrow" aria-label={t('Día anterior')} onClick={() => setDay(addDays(day, -1))}>‹</button>
+            <button className="sc-date" onClick={() => setCalOpen(true)} aria-label={t('Cambiar el día')}>
+              <span className="sc-big">{longDay(day)} <i aria-hidden>▾</i></span>
+              <small>{longWeekday(day)} · {phaseOf(day)}</small>
             </button>
-          ))}
-        </div>
-        {nextKey && (
-          <p className="nextkey">{t('Próxima fecha clave')}: <b>{keyText(nextKey).long}</b>, {shortDate(nextKey.date)} ({daysBetween(day, nextKey.date) === 0 ? t('hoy') : t('en {n} días', { n: daysBetween(day, nextKey.date) })}). {keyText(nextKey).tip}
-            {nextKey.label === 'Traspasos' || nextKey.label === 'All-Star' ? <> <a onClick={() => goTo('market')}>{t('Ir al Mercado')}</a></> : null}
-          </p>
+            <button className="sc-arrow" aria-label={t('Día siguiente')} onClick={() => setDay(addDays(day, 1))}>›</button>
+          </div>
+        ) : (
+          <div className="sc-intro">
+            <b>{t('¿En qué día está tu partida?')}</b>
+            <p>{t('En la primera temporada el juego sigue el calendario real. Pon el día de tu partida y te digo qué toca.')}</p>
+            <button className="sc-pick" onClick={() => setCalOpen(true)}>📅 {t('Elegir el día')}</button>
+          </div>
         )}
+        <div className="rail">
+          <div className="rail-track" />
+          {day >= KEY_DATES[0].date && (
+            <>
+              <div className="rail-fill" style={{ width: `calc(83.33% * ${progress})` }} />
+              <div className="rail-dot" style={{ left: `calc(8.33% + 83.33% * ${progress} - 8.5px)` }} />
+            </>
+          )}
+          <div className="rail-stops">
+            {KEY_DATES.map((k) => (
+              <button key={k.date} className={k.date <= day ? 'past' : ''} onClick={() => setDay(k.date)} title={keyText(k).long}>
+                <span className="rd" /><b>{keyText(k).label}</b><small>{shortDate(k.date)}</small>
+              </button>
+            ))}
+          </div>
+        </div>
       </section>
+
+      {nextKey && (
+        <div className="nexthint">
+          <span className="nh-icon" aria-hidden>▶</span>
+          <p>
+            <b>{t('Próxima fecha clave')}: {keyText(nextKey).long}, {shortDate(nextKey.date)} ({daysBetween(day, nextKey.date) === 0 ? t('hoy') : t('en {n} días', { n: daysBetween(day, nextKey.date) })})</b>
+            {keyText(nextKey).tip && <><br /><span>{keyText(nextKey).tip}</span></>}
+            {(nextKey.label === 'Traspasos' || nextKey.label === 'All-Star') && <> <a onClick={() => goTo('market')}>{t('Ir al Mercado')}</a></>}
+            {next && next.date !== day && <><br /><a onClick={() => setDay(next.date)}>{t('Ir al próximo partido')} ({shortDate(next.date)})</a></>}
+          </p>
+        </div>
+      )}
 
       {day <= OPENING_DAY && (
         <section className="card clickable setuplink" onClick={() => goTo('setup')}>
@@ -132,6 +155,22 @@ export default function Agenda({ franchise, onChange, goTo, onOpenGameDay, calen
 
     </>
   );
+}
+
+/** «12 may 2026» in the condensed headline of the save card. */
+const longDay = (d: string) => `${shortDate(d)} ${d.slice(0, 4)}`;
+const longWeekday = (d: string) => longDate(d).split(',')[0];
+
+/** Where the season is on a day, between the key dates. */
+function phaseOf(day: string) {
+  const k = KEY_DATES.map((x) => x.date);
+  if (day < k[0]) return t('Pretemporada');
+  if (day < k[1]) return t('Temporada regular');
+  if (day < k[2]) return t('Semana del draft');
+  if (day < k[3]) return t('Tras el All-Star');
+  if (day < k[4]) return t('Tras el cierre de traspasos');
+  if (day < k[5]) return t('Fin de la temporada regular');
+  return t('Playoffs');
 }
 
 const daysBetween = (a: string, b: string) => Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 86400000);

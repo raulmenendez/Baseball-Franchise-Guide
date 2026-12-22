@@ -47,7 +47,7 @@ export default function ScoreSheet({ franchise, games, game: first, onChange, on
   };
 
   return (
-    <div className="modal top" onClick={onClose}>
+    <div className="modal top hw" onClick={onClose}>
       <form className="sheet scoresheet" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); save(true); }}>
         <div className="calhead">
           <h2>{t('Resultado')}</h2>

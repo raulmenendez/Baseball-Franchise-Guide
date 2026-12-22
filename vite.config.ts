@@ -43,6 +43,12 @@ export default defineConfig({
         globIgnores: ['ocr/**'],
         runtimeCaching: [
           {
+            // Agenda fonts (same as the basketball app): kept for offline use once loaded
+            urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',
+            handler: 'CacheFirst',
+            options: { cacheName: 'fonts', expiration: { maxEntries: 30 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          {
             urlPattern: ({ url }) => url.pathname.includes('/ocr/'),
             handler: 'CacheFirst',
             options: { cacheName: 'ocr-engine', expiration: { maxEntries: 20 }, cacheableResponse: { statuses: [0, 200] } },

@@ -69,7 +69,7 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose 
 
   return createPortal(
     <>
-    <div className="modal" onClick={onClose}>
+    <div className="modal hw" onClick={onClose}>
       <div className="sheet calsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t('Calendario de la temporada')}>
         <div className="grabber" aria-hidden />
         <div className="calhead">
