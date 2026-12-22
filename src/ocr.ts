@@ -22,14 +22,18 @@ function getWorker(): Promise<Worker> {
   return workerPromise;
 }
 
-export interface OcrResult { text: string; confidence: number }
+/** A word read in the photo, with its box (in pixels of the prepared image). */
+export interface OcrWord { text: string; x0: number; y0: number; x1: number; y1: number }
+export interface OcrResult { text: string; confidence: number; words: OcrWord[] }
 
 export async function recognize(image: HTMLCanvasElement, onProgress?: (p: number) => void): Promise<OcrResult> {
   const w = await getWorker();
   progressCb = onProgress ?? null;
-  const { data } = await w.recognize(image);
+  const { data } = await w.recognize(image, {}, { text: true, blocks: true });
   progressCb = null;
-  return { text: data.text, confidence: data.confidence };
+  const words: OcrWord[] = [];
+  for (const b of data.blocks ?? []) for (const p of b.paragraphs) for (const l of p.lines) for (const wd of l.words) words.push({ text: wd.text, ...wd.bbox });
+  return { text: data.text, confidence: data.confidence, words };
 }
 
 export interface PrepOptions { rotate: 0 | 90 | 180 | 270; cropTop: number; cropBottom: number; cropLeft: number; cropRight: number }
