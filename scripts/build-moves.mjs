@@ -15,7 +15,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const movesOut = process.argv[2] ?? 'public/data/moves-2026.json';
 const draftOut = process.argv[3] ?? 'public/data/draft-2026.json';
 const FROM = '2026-03-25';
+// The list ends with the winter: from the spring of 2027 on, moves belong to the next season.
+const LAST = '2027-03-24';
 const today = new Date().toISOString().slice(0, 10);
+const until = today < LAST ? today : LAST;
 
 /** Stats API team id → abbreviation used in the app (src/league.ts). */
 const ABBR = {
@@ -45,7 +48,7 @@ const extrasIn = (s) => EXTRAS.filter(([re]) => re.test(s)).map(([, code]) => co
 /** "... signed free agent RHP Nick Pivetta." → RHP */
 const posOf = (text, name) => text.slice(0, Math.max(0, text.indexOf(name))).trim().match(/\b(RHP|LHP|TWP|DH|OF|IF|C|1B|2B|3B|SS|LF|CF|RF)$/)?.[1] ?? '';
 
-const all = (await getJson(`https://statsapi.mlb.com/api/v1/transactions?startDate=${FROM}&endDate=${today}&sportId=1`)).transactions ?? [];
+const all = (await getJson(`https://statsapi.mlb.com/api/v1/transactions?startDate=${FROM}&endDate=${until}&sportId=1`)).transactions ?? [];
 const moves = [];
 
 // Trades come as one row per player (and one per side that only gives cash or similar), with the same text.

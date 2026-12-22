@@ -1,8 +1,11 @@
 name: Build real moves
 
 # Downloads the real 2026 trades, signings and draft into public/data and publishes them when they
-# changed. Run by hand (Actions → Build real moves → Run workflow) to pick up the latest moves.
+# changed. Runs every Monday through the winter (December to March), and by hand from
+# Actions → Build real moves → Run workflow.
 on:
+  schedule:
+    - cron: '17 10 * 12,1-3 1'
   workflow_dispatch:
 
 permissions:
