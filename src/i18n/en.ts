@@ -521,4 +521,10 @@ export const EN: Record<string, string> = {
   'tu plantilla': 'your roster',
   '{a}: {srcA}. {b}: {srcB}.': '{a}: {srcA}. {b}: {srcB}.',
   '{n} titulares distintos de la real.': '{n} starters differ from the real one.',
+  'Orden de bateo contra diestros: la app lo usará en tus partidos contra abridores diestros.': 'Batting order vs right-handers: the app will use it in your games against right-handed starters.',
+  'Orden de bateo contra zurdos: la app lo usará en tus partidos contra abridores zurdos.': 'Batting order vs left-handers: the app will use it in your games against left-handed starters.',
+  'Rotación de abridores: la app la usará para los abridores probables.': 'Starting rotation: the app will use it for the probable starters.',
+  'Tu orden contra diestros, de la foto de Lineups': 'Your order vs right-handers, from the Lineups photo',
+  'Tu orden contra zurdos, de la foto de Lineups': 'Your order vs left-handers, from the Lineups photo',
+  'Según la rotación de tu partida (foto de Starting Rotation) y el orden de los partidos. Puede variar por descansos o lesiones.': 'Based on your save\'s rotation (Starting Rotation photo) and the order of games. Rest days or injuries can change it.',
 };

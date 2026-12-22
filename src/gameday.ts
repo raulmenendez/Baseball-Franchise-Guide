@@ -28,17 +28,18 @@ export interface LineupEntry { player?: Player; name: string; pos: string }
  * one), and when you upload a photo of your save's lineup, that one, marking the changes.
  * Positions a lineup leaves empty keep the app's pick.
  */
-export function lineupDuels(base: Duel[], lineups: Record<'mine' | 'theirs', { real: LineupEntry[]; photo: Player[] }>) {
+export function lineupDuels(base: Duel[], lineups: Record<'mine' | 'theirs', { real: LineupEntry[]; photo: Player[]; photoPos?: (string | undefined)[] }>) {
   const source = { mine: 'auto', theirs: 'auto' } as Record<'mine' | 'theirs', DuelSource>;
   const duels: Duel[] = base.map((d) => ({ ...d }));
   for (const side of ['mine', 'theirs'] as const) {
-    const { real, photo } = lineups[side];
+    const { real, photo, photoPos } = lineups[side];
     const realAt = (pos: string) => real.find((r) => r.pos === pos);
     let chosen: { player?: Player; pos: string }[] | null = null;
     if (photo.length >= 3) {
       source[side] = 'photo';
       // A batter keeps the position he has in the real lineup; otherwise his own.
-      chosen = photo.map((p) => ({ player: p, pos: real.find((r) => r.player?.id === p.id)?.pos ?? p.primaryPosition }));
+      // The position the photo shows; else the one he has in the real lineup; else his own.
+      chosen = photo.map((p, i) => ({ player: p, pos: photoPos?.[i] || (real.find((r) => r.player?.id === p.id)?.pos ?? p.primaryPosition) }));
     } else if (real.length >= 3) {
       source[side] = 'real';
       chosen = real;
@@ -111,7 +112,9 @@ function rotation(players: Player[]) {
 export function probableStarters(f: Franchise, s: Schedule, game: Game, rival?: LeagueTeam) {
   const me = myTeam(f);
   const idx = me ? (s[me.abbr] ?? []).findIndex((g) => gameKey(g) === gameKey(game)) : 0;
-  const mineRot = rotation(f.players.filter(isMine));
+  // Your rotation as set in the game (photo of Starting Rotation), else the best five by OVR.
+  const set = (f.myLineups?.rotation ?? []).map((id) => f.players.find((p) => p.id === id && isMine(p))).filter((p): p is Player => !!p);
+  const mineRot = set.length >= 3 ? set : rotation(f.players.filter(isMine));
   const theirRot = rotation(rivalPlayers(f, rival));
   const rivalIdx = (s[game.rival] ?? []).findIndex((g) => g.date === game.date && g.n === game.n);
   return {

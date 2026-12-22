@@ -1,6 +1,8 @@
 import type { Game } from './schedule';
 import type { Franchise, Player } from './types';
 import { isMine } from './types';
+import { readLineupsScreen } from './lineupsScreen';
+import { matchPlayer } from './players';
 import { DEFAULT_PREP, loadImage, preprocess, preprocessLocal, recognize, type OcrWord } from './ocr';
 
 /** Real batting orders of the 2026 season (scripts/build-lineups.mjs), loaded when game day opens. */
@@ -123,8 +125,17 @@ export async function readLineupPhoto(file: File, f: Franchise, rivalName: strin
  */
 export async function readLineupImage(img: HTMLImageElement, mine: Player[], theirs: Player[], onProgress?: (p: number) => void) {
   const reads: { mine: string[]; theirs: string[] }[] = [];
-  for (const [i, canvas] of [() => preprocessLocal(img), () => preprocess(img, DEFAULT_PREP)].entries()) {
+  for (const [i, canvas] of [() => preprocess(img, DEFAULT_PREP), () => preprocessLocal(img)].entries()) {
     const { text, words } = await recognize(canvas(), (p) => onProgress?.((i + p) / 2));
+    // The game's Lineups screen of one team: its batting order, read row by row.
+    if (i === 0 && /\bBAT[S8]\b/i.test(text)) {
+      const ls = await readLineupsScreen(img, words, text);
+      if (ls?.vs) {
+        const pick = (list: Player[]) => ls.rows.map((r) => matchPlayer(r.name, list, list)?.id).filter((id): id is string => !!id);
+        const [a, b] = [pick(mine), pick(theirs)];
+        if (Math.max(a.length, b.length) >= 3) return a.length >= b.length ? { mine: a, theirs: [] } : { mine: [], theirs: b };
+      }
+    }
     reads.push(parseLineupText(wordRuns(words).join('\n'), mine, theirs), parseLineupText(text, mine, theirs));
   }
   const best = (side: 'mine' | 'theirs') => reads.map((r) => r[side]).sort((a, b) => b.length - a.length)[0];

@@ -6,7 +6,7 @@ import type { Franchise, Player, Position } from '../types';
 import { myTeam, nickname, rivalTeams, teamByAbbr } from '../league';
 import { shortDate, type Schedule } from '../schedule';
 import { readSyncPhoto, type PhotoRead, type ResultRow, type StandRow } from '../photoSync';
-import { mergeByName } from '../players';
+import { matchPlayer } from '../players';
 import { newId } from '../storage';
 import TeamSelect from './TeamSelect';
 import { t } from '../i18n';
@@ -70,7 +70,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [stand, setStand] = useState<StandRow[]>([]);
   const [results, setResults] = useState<ResultRow[]>([]);
-  const [rosters, setRosters] = useState<{ team: string; rows: PhotoRead['roster'] }[]>([]);
+  const [rosters, setRosters] = useState<{ team: string; rows: PhotoRead['roster']; lineups?: PhotoRead['lineups'] }[]>([]);
   const [use, setUse] = useState<Record<Kind, boolean>>({ standings: true, results: true, calendar: true, roster: true });
   const [open, setOpen] = useState<Record<Kind, boolean>>({ standings: false, results: true, calendar: true, roster: false });
   const [done, setDone] = useState('');
@@ -96,7 +96,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
       const { franchise: f, games: gs } = latest.current;
       const next = gs.find((g) => g.date >= (f.currentDate ?? ''));
       const team = read.rosterTeam ?? (next ? teamByAbbr(f, next.rival)?.name : undefined) ?? '';
-      setRosters((prev) => [...prev, { team, rows: read.roster }]);
+      setRosters((prev) => [...prev, { team, rows: read.roster, lineups: read.lineups }]);
     }
   };
 
@@ -171,16 +171,37 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
     }
     if (use.roster) for (const r of rosters) {
       const mine = r.team === '' || r.team === me?.name;
-      const players: Player[] = r.rows.filter((x) => x.include).map((x) => ({
-        id: newId(), name: x.name, primaryPosition: x.pos as Position, secondaryPositions: [], age: x.age ?? 27, overall: x.ovr ?? 60,
-        potential: x.potential, bats: x.bats ?? 'R', throws: x.throws ?? 'R', level: 'MLB', ratings: {},
-        contract: { salary: x.salary ?? 0, yearsLeft: x.years ?? 1, status: 'Firmado' }, team: mine ? undefined : r.team,
-      }));
-      // Keep what you already had for known players (contract, ratings) and update OVR/age.
-      const known = new Map(f.players.map((p) => [p.name.trim().toLowerCase(), p]));
-      const merged = players.map((p) => { const old = known.get(p.name.trim().toLowerCase()); return old ? { ...old, overall: p.overall, age: p.age, team: p.team } : p; });
-      f = { ...f, players: mergeByName(f.players, merged) };
-      n += players.length;
+      const team = mine ? undefined : r.team;
+      const ls = r.lineups;
+      const ids: string[] = [];
+      const posList: string[] = [];
+      let players = [...f.players];
+      for (const x of r.rows.filter((x) => x.include)) {
+        posList.push(x.pos);
+        const own = players.filter((p) => p.team === team);
+        const old = matchPlayer(x.name, own, players);
+        if (old) {
+          // Keep what you already had (position, contract, ratings); update OVR, hands, team.
+          const upd: Player = { ...old, overall: x.ovr ?? old.overall, age: x.age ?? old.age, bats: ls?.rotation ? old.bats : x.bats ?? old.bats, throws: x.throws ?? old.throws, team };
+          players = players.map((p) => (p.id === old.id ? upd : p));
+          ids.push(old.id);
+        } else {
+          const p: Player = {
+            id: newId(), name: x.name, primaryPosition: (x.pos || 'DH') as Position, secondaryPositions: [], age: x.age ?? 27, overall: x.ovr ?? 60,
+            potential: x.potential, bats: x.bats ?? 'R', throws: x.throws ?? 'R', level: 'MLB', ratings: {},
+            contract: { salary: x.salary ?? 0, yearsLeft: x.years ?? 1, status: 'Firmado' }, team,
+          };
+          players = [...players, p];
+          ids.push(p.id);
+        }
+      }
+      f = { ...f, players };
+      // Your batting order vs right- or left-handers, or your rotation, as set in the game.
+      if (mine && ls && (ls.vs || ls.rotation) && ids.length >= 3) {
+        const cur = f.myLineups ?? {};
+        f.myLineups = ls.rotation ? { ...cur, rotation: ids } : { ...cur, [ls.vs!]: ids, pos: { ...(cur.pos ?? {}), [ls.vs!]: posList } };
+      }
+      n += ids.length;
     }
     onChange(f);
     setDone(t('Listo: {n} datos actualizados.', { n }));
@@ -306,6 +327,11 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
                     <TeamSelect teams={rivalTeams(franchise)} value={r.team === me?.name ? '' : r.team} placeholder={t('Mi equipo')}
                       onChange={(v) => setRosters(rosters.map((x, k) => (k === i ? { ...x, team: v } : x)))} />
                   </label>
+                  {r.lineups && (r.lineups.vs || r.lineups.rotation) && (
+                    <p className="small-print muted">
+                      {r.lineups.rotation ? t('Rotación de abridores: la app la usará para los abridores probables.') : r.lineups.vs === 'RHP' ? t('Orden de bateo contra diestros: la app lo usará en tus partidos contra abridores diestros.') : t('Orden de bateo contra zurdos: la app lo usará en tus partidos contra abridores zurdos.')}
+                    </p>
+                  )}
                   {open.roster && (
                     <ul className="chiplist">
                       {r.rows.map((x, j) => (
