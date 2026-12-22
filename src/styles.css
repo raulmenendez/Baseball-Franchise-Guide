@@ -779,3 +779,12 @@ table.standings { width: 100%; border-collapse: collapse; }
 .gd-lineup .ic { color: var(--hw-orange, #e8772e); }
 .sy-fixscore { display: inline-flex; align-items: center; gap: 0.2rem; color: #dc6803; font-weight: 700; }
 .sy-fixscore input { width: 2.8rem; padding: 0.15rem 0.25rem; text-align: center; }
+
+/* Duels: a change against the real lineup, and where the starters come from */
+.duel-was { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0 0; font-size: 11px; color: var(--hw-orange, #c2410c); font-weight: 600; }
+.duel-was span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.duel-was .ic { width: 12px; height: 12px; }
+.duel-src { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.duel-src p { display: flex; align-items: flex-start; gap: 6px; margin: 0; flex: 1 1 220px; }
+.duel-src p .ic { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.duel-src-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

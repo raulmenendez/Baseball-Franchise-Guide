@@ -7,7 +7,46 @@ import { t } from './i18n';
 
 export const DUEL_POSITIONS: Position[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'];
 
-export interface Duel { position: Position; mine?: Player; theirs?: Player }
+/** `mineWas`/`theirsWas`: the real player at that position when your photo puts someone else. */
+export interface Duel { position: Position; mine?: Player; theirs?: Player; mineWas?: string; theirsWas?: string }
+
+/** Where each side's starters come from: your photo of the game, the real lineup, or the app. */
+export type DuelSource = 'photo' | 'real' | 'auto';
+export interface LineupEntry { player?: Player; name: string; pos: string }
+
+/**
+ * The duels with the players who really start: the real lineup of that game (or the expected
+ * one), and when you upload a photo of your save's lineup, that one, marking the changes.
+ * Positions a lineup leaves empty keep the app's pick.
+ */
+export function lineupDuels(base: Duel[], lineups: Record<'mine' | 'theirs', { real: LineupEntry[]; photo: Player[] }>) {
+  const source = { mine: 'auto', theirs: 'auto' } as Record<'mine' | 'theirs', DuelSource>;
+  const duels: Duel[] = base.map((d) => ({ ...d }));
+  for (const side of ['mine', 'theirs'] as const) {
+    const { real, photo } = lineups[side];
+    const realAt = (pos: string) => real.find((r) => r.pos === pos);
+    let chosen: { player?: Player; pos: string }[] | null = null;
+    if (photo.length >= 3) {
+      source[side] = 'photo';
+      // A batter keeps the position he has in the real lineup; otherwise his own.
+      chosen = photo.map((p) => ({ player: p, pos: real.find((r) => r.player?.id === p.id)?.pos ?? p.primaryPosition }));
+    } else if (real.filter((r) => r.player).length >= 3) {
+      source[side] = 'real';
+      chosen = real;
+    }
+    if (!chosen) continue;
+    const used = new Set(chosen.map((c) => c.player?.id).filter(Boolean));
+    for (const d of duels) {
+      const at = chosen.find((c) => c.pos === d.position && c.player);
+      const was = realAt(d.position);
+      // Nobody of the lineup there: the app's pick, unless he already plays elsewhere in it.
+      const auto = d[side] && !used.has(d[side]!.id) ? d[side] : undefined;
+      d[side] = at?.player ?? auto;
+      if (was && d[side] && (was.player ? was.player.id !== d[side]!.id : was.name !== d[side]!.name)) d[side === 'mine' ? 'mineWas' : 'theirsWas'] = was.name;
+    }
+  }
+  return { duels, source };
+}
 
 /** Results noted in your save, keyed by game. */
 export const savedResult = (f: Franchise, g: Game) => f.results?.[gameKey(g)] ?? null;
