@@ -788,3 +788,40 @@ table.standings { width: 100%; border-collapse: collapse; }
 .duel-src p { display: flex; align-items: flex-start; gap: 6px; margin: 0; flex: 1 1 220px; }
 .duel-src p .ic { width: 14px; height: 14px; flex: none; margin-top: 1px; }
 .duel-src-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Real moves of the season (trades, signings, draft) */
+.mkswitch { margin-bottom: 0.8rem; }
+.mvfilters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.5rem; }
+.mvcount { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.3rem; margin: 0.5rem 0; min-height: 2.2rem; }
+.moves, .picks, .mvlegs, .mvweek { list-style: none; padding: 0; margin: 0; }
+.move { display: flex; gap: 0.7rem; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 12px; padding: 0.7rem 0.8rem; margin-bottom: 0.55rem; }
+.move.skipped { opacity: 0.7; }
+.mvdate { flex: none; width: 2.4rem; text-align: center; display: flex; flex-direction: column; }
+.mvdate b { font-size: 1.15rem; line-height: 1.2; }
+.mvdate small { color: var(--muted); text-transform: uppercase; font-size: 0.7rem; font-weight: 600; }
+.mvbody { flex: 1; min-width: 0; }
+.mvtags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; font-size: 0.85rem; }
+.mvtag { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.1rem 0.4rem; border-radius: 5px; background: var(--bg); color: var(--muted); }
+.mvtag.l1 { background: #26334a; color: #fff; }
+.mvtag.l2 { background: #b42318; color: #fff; }
+.mvlegs li { display: flex; align-items: flex-start; gap: 0.5rem; margin-top: 0.45rem; }
+.mvlegs li > span:last-child { min-width: 0; line-height: 1.55; }
+.mvlegs .mvp:not(:last-child)::after { content: ', '; }
+.mvp small { color: var(--muted); }
+.mvsign { margin-top: 0.4rem; }
+.mvroute, .mvteam { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.mvroute { margin-top: 0.35rem; font-size: 0.9rem; }
+.mvactions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.6rem; font-size: 0.88rem; }
+.mvactions button { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.4rem; padding: 0.35rem 0.8rem; }
+.mvactions > .muted { flex-basis: 100%; }
+.mvstate { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--muted); font-weight: 600; }
+.mvstate.ok { color: #067647; }
+[data-theme='dark'] .mvstate.ok { color: #32d583; }
+.mvweek li { padding: 0.25rem 0; font-size: 0.92rem; }
+.picks li { display: flex; align-items: center; gap: 0.6rem; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.6rem; margin-bottom: 0.4rem; }
+.picks li.done { opacity: 0.75; }
+.pkn { flex: none; width: 2.4rem; text-align: center; display: flex; flex-direction: column; }
+.pkn small, .pkwho > span small { color: var(--muted); }
+.pkwho { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pkdone { flex: none; display: inline-flex; padding: 0.6rem; border-radius: 50%; color: var(--muted); }
+.pkdone.on { background: #067647; border-color: #067647; color: #fff; }
