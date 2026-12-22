@@ -1,3 +1,5 @@
+import { Ic } from './Icon';
+import { MapPin, PenLine } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Franchise } from '../types';
@@ -147,7 +149,7 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose 
                       {t('Realidad')}: {real ? <b className={real[0] > real[1] ? 'w' : 'l'}>{real[0] > real[1] ? t('G') : t('P')} {real[0]}-{real[1]}</b> : '—'}
                     </small>
                   </span>
-                  <button className="dp-edit" onClick={() => setScoring(g)}>✎ {r ? t('Editar') : t('Apuntar resultado')}</button>
+                  <button className="dp-edit" onClick={() => setScoring(g)}><Ic as={PenLine} />{r ? t('Editar') : t('Apuntar resultado')}</button>
                 </div>
               );
             })}
@@ -155,7 +157,7 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose 
         )}
 
         <button className="iamon" onClick={() => { onChange({ ...franchise, currentDate: sel }); onClose(); }}>
-          📍 {t('Mi partida está en el {d}', { d: shortDate(sel) })}
+          <Ic as={MapPin} />{t('Mi partida está en el {d}', { d: shortDate(sel) })}
         </button>
 
         <div className="caltools">

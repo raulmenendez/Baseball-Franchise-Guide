@@ -1,3 +1,5 @@
+import { Ic } from './Icon';
+import { CalendarDays, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Franchise } from '../types';
 import { myTeam, teamByAbbr, teamsOf, nickname } from '../league';
@@ -72,7 +74,7 @@ export default function Agenda({ franchise, onChange, goTo, onOpenGameDay, calen
           <div className="sc-intro">
             <b>{t('¿En qué día está tu partida?')}</b>
             <p>{t('En la primera temporada el juego sigue el calendario real. Pon el día de tu partida y te digo qué toca.')}</p>
-            <button className="sc-pick" onClick={() => setCalOpen(true)}>📅 {t('Elegir el día')}</button>
+            <button className="sc-pick" onClick={() => setCalOpen(true)}><Ic as={CalendarDays} />{t('Elegir el día')}</button>
           </div>
         )}
         <div className="rail">
@@ -107,7 +109,7 @@ export default function Agenda({ franchise, onChange, goTo, onOpenGameDay, calen
 
       {day <= OPENING_DAY && (
         <section className="card clickable setuplink" onClick={() => goTo('setup')}>
-          <h3 className="sectiontitle" style={{ margin: 0 }}>🎛️ {t('Antes de empezar: configura tu partida')}</h3>
+          <h3 className="sectiontitle" style={{ margin: 0 }}><Ic as={SlidersHorizontal} />{t('Antes de empezar: configura tu partida')}</h3>
           <p className="muted" style={{ margin: '0.3rem 0 0' }}>{t('Ajustes y sliders recomendados para que la simulación se parezca a la temporada real.')}</p>
         </section>
       )}
@@ -148,7 +150,7 @@ export default function Agenda({ franchise, onChange, goTo, onOpenGameDay, calen
       </section>
 
       <section className="card clickable" onClick={() => setCalOpen(true)}>
-        <h3 className="sectiontitle" style={{ margin: 0 }}>📅 {t('Calendario de la temporada')}</h3>
+        <h3 className="sectiontitle" style={{ margin: 0 }}><Ic as={CalendarDays} />{t('Calendario de la temporada')}</h3>
         <p className="muted" style={{ margin: '0.3rem 0 0' }}>{t('Los 162 partidos de tu equipo por meses, con los hitos (draft, All-Star, traspasos…) y tus resultados.')}</p>
       </section>
 

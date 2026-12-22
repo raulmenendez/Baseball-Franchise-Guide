@@ -1,3 +1,5 @@
+import { Ic } from './Icon';
+import { Settings, SlidersHorizontal } from 'lucide-react';
 import { ArrowLeftRight, CalendarDays, Camera, ClipboardList, Users, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { isMine, type Franchise, type Player } from '../types';
@@ -81,7 +83,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
               ))}
             </nav>
           )}
-          <button className={`${wide ? 'tb-round' : 'ghost'} settings ${settingsOn ? 'on' : ''}`} onClick={() => go('data')} aria-label={t('Ajustes')} title={t('Ajustes')}>⚙︎</button>
+          <button className={`${wide ? 'tb-round' : 'ghost'} settings ${settingsOn ? 'on' : ''}`} onClick={() => go('data')} aria-label={t('Ajustes')} title={t('Ajustes')}><Settings size={18} strokeWidth={2} aria-hidden /></button>
         </div>
         {wide && <div className="tb-stripes" aria-hidden />}
       </header>
@@ -96,7 +98,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
             <>
               <Preferences />
               <section className="card clickable setuplink" onClick={() => go('setup')}>
-                <h3 className="sectiontitle" style={{ margin: 0 }}>🎛️ {t('Configurar el juego')}</h3>
+                <h3 className="sectiontitle" style={{ margin: 0 }}><Ic as={SlidersHorizontal} />{t('Configurar el juego')}</h3>
                 <p className="muted" style={{ margin: '0.3rem 0 0' }}>{t('Ajustes de franquicia, estilo de juego y sliders recomendados para una simulación realista.')}</p>
               </section>
               <RealRosters franchise={franchise} onChange={onChange} />
@@ -144,13 +146,13 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
   );
 }
 
-const SECTIONS: { id: Tab; icon: string; label: string }[] = [
-  { id: 'summary', icon: '📋', label: 'Equipo' },
-  { id: 'roster', icon: '👥', label: 'Plantilla' },
-  { id: 'gameday', icon: '⚾', label: 'Día de partido' },
-  { id: 'standings', icon: '🏆', label: 'Clasificación' },
-  { id: 'market', icon: '🔁', label: 'Mercado' },
-  { id: 'photo', icon: '📷', label: 'Foto' },
+const SECTIONS: { id: Tab; label: string }[] = [
+  { id: 'summary', label: 'Equipo' },
+  { id: 'roster', label: 'Plantilla' },
+  { id: 'gameday', label: 'Día de partido' },
+  { id: 'standings', label: 'Clasificación' },
+  { id: 'market', label: 'Mercado' },
+  { id: 'photo', label: 'Foto' },
 ];
 
 function NavBtn({ icon: Icon, label, on, onClick }: { icon: LucideIcon; label: string; on: boolean; onClick: () => void }) {

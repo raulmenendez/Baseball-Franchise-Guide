@@ -1,3 +1,5 @@
+import { Ic } from './Icon';
+import { Trophy } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { Franchise } from '../types';
 import { myTeam, nickname, teamByAbbr, teamsOf } from '../league';
@@ -36,7 +38,7 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
   const head = (
     <header className="pagehead hwhead st-head">
       <div>
-        <small>🏆 {t('Temporada')} 2026</small>
+        <small><Ic as={Trophy} />{t('Temporada')} 2026</small>
         <h1>{t('Clasificación')}</h1>
       </div>
       {schedule && <SyncPhotos franchise={franchise} schedule={schedule} onChange={onChange} compact />}

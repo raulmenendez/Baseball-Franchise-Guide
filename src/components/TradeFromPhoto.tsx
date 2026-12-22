@@ -1,3 +1,5 @@
+import { Ic } from './Icon';
+import { Camera } from 'lucide-react';
 import { useState } from 'react';
 import { isMine, type Franchise, type Player, type Position } from '../types';
 import { DEFAULT_PREP, loadImage, preprocess, recognize } from '../ocr';
@@ -50,7 +52,7 @@ export default function TradeFromPhoto({ franchise, onRead }: { franchise: Franc
   return (
     <section className="card">
       <div className="row" style={{ margin: 0 }}>
-        <label className="filebtn">{busy ? `${t('Leyendo…')} ${Math.round(progress * 100)}%` : `📷 ${t('Leer oferta desde foto')}`}
+        <label className="filebtn">{busy ? `${t('Leyendo…')} ${Math.round(progress * 100)}%` : <><Ic as={Camera} />{t('Leer oferta desde foto')}</>}
           <input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => read(e.target.files?.[0])} />
         </label>
         <span className="muted">{t('Haz una foto a la pantalla de la oferta de traspaso.')}</span>

@@ -1,3 +1,5 @@
+import { Ic, Baseball } from './components/Icon';
+import { ArrowLeftRight, CalendarDays, Camera, PenLine } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Franchise } from './types';
 import { loadFranchises, saveFranchises, newId } from './storage';
@@ -52,7 +54,7 @@ export default function App() {
     <div className="home">
       <header className="homehero">
         <div className="brand">
-          <span className="logo" aria-hidden>⚾</span>
+          <span className="logo" aria-hidden><Baseball size={26} /></span>
           <div><p className="kicker">Baseball Franchise Guide</p><p className="brandname">{t('Temporada')} 2026</p></div>
           <Preferences compact />
         </div>
@@ -61,7 +63,7 @@ export default function App() {
           {t('En la primera temporada tu partida juega el calendario real de 2026. La app te dice qué toca cada día, cómo va tu equipo frente a la realidad y te ayuda con fichajes, traspasos y el draft.')}
         </p>
         <div className="chips">
-          <span>📅 {t('Agenda real')}</span><span>🔁 {t('Traspasos')}</span><span>✍️ {t('Agentes libres')}</span><span>📷 {t('Fotos')}</span>
+          <span><Ic as={CalendarDays} />{t('Agenda real')}</span><span><Ic as={ArrowLeftRight} />{t('Traspasos')}</span><span><Ic as={PenLine} />{t('Agentes libres')}</span><span><Ic as={Camera} />{t('Fotos')}</span>
         </div>
       </header>
 

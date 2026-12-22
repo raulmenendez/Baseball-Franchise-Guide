@@ -1,3 +1,5 @@
+import { Ic, Baseball } from './Icon';
+import { CalendarDays, PenLine, Star } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Franchise, Player } from '../types';
 import { myTeam, nickname, teamByAbbr, type LeagueTeam } from '../league';
@@ -54,7 +56,7 @@ function MatchHeader({ franchise, m, label, action, onScore }: { franchise: Fran
   return (
     <div className="mh">
       <div className="mh-top">
-        <span className="mh-label">⚾ {label}</span>
+        <span className="mh-label"><Ic as={Baseball} />{label}</span>
         {action && <span className="mh-action">{action}</span>}
       </div>
       <div className="mh-teams">
@@ -83,7 +85,7 @@ function MatchHeader({ franchise, m, label, action, onScore }: { franchise: Fran
           <span>{t('Serie real')}: <b>{m.series!.real.w}-{m.series!.real.l}</b></span>
           {m.series!.mine.w + m.series!.mine.l > 0 && <span>{t('Tu serie')}: <b>{m.series!.mine.w}-{m.series!.mine.l}</b></span>}
         </div>
-        <button className="mh-result" onClick={onScore}>✎ {t('Resultado')}</button>
+        <button className="mh-result" onClick={onScore}><Ic as={PenLine} />{t('Resultado')}</button>
       </div>
     </div>
   );
@@ -246,10 +248,10 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen, onOpenCalen
   return (
     <section className="gdcard" aria-label={t('Día de partido')}>
       <MatchHeader franchise={franchise} m={m} label={`${t('Día de partido')} · ${gameLabel(m.game, m.day)}`} onScore={() => setScoring(true)}
-        action={<button className="mh-link" onClick={onOpenCalendar}>📅 {t('Calendario')}</button>} />
+        action={<button className="mh-link" onClick={onOpenCalendar}><Ic as={CalendarDays} />{t('Calendario')}</button>} />
       {(m.sp!.mine || m.sp!.theirs) && (
         <div className="gd-sp">
-          <span className="gd-sec">⭐ {t('Abridores probables')}</span>
+          <span className="gd-sec"><Ic as={Star} />{t('Abridores probables')}</span>
           <ul className="duels"><DuelRow label="SP" a={m.sp!.mine} b={m.sp!.theirs} ca={ca} cb={cb} /></ul>
         </div>
       )}
@@ -289,7 +291,7 @@ function GamesStrip({ franchise, m, onPick, onCalendar }: { franchise: Franchise
       <div className="gs-head">
         <h2>{t('Próximos partidos')}</h2>
         <span>{t('Tu balance')} <b>{rec.w}-{rec.l}</b></span>
-        <button onClick={onCalendar}>📅 {t('Calendario')}</button>
+        <button onClick={onCalendar}><Ic as={CalendarDays} />{t('Calendario')}</button>
       </div>
       <ul className="gs-list" ref={ref}>
         {list.map((g) => {
@@ -326,7 +328,7 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
   const head = (
     <>
       {showBack && <button className="backlink" onClick={onBack}>‹ {t('Agenda')}</button>}
-      <header className="pagehead hwhead"><small>⚾ {t('Temporada')} 2026</small><h1>{t('Día de partido')}</h1></header>
+      <header className="pagehead hwhead"><small><Ic as={Baseball} />{t('Temporada')} 2026</small><h1>{t('Día de partido')}</h1></header>
     </>
   );
   if (!schedule) return <>{head}<p className="muted">{t('Cargando calendario…')}</p></>;
