@@ -112,7 +112,7 @@ function sideColors(me?: LeagueTeam, rival?: LeagueTeam) {
 
 /** «◀ Blue Jays · Ganas 5 de 9 duelos · Rays ▶» */
 function Tally({ duels, me, rival }: { duels: Duel[]; me: LeagueTeam; rival?: LeagueTeam }) {
-  const both = duels.filter((d) => d.mine && d.theirs);
+  const both = duels.filter((d) => d.mine?.overall && d.theirs?.overall);
   const won = both.filter((d) => d.mine!.overall > d.theirs!.overall).length;
   const lost = both.filter((d) => d.mine!.overall < d.theirs!.overall).length;
   if (!both.length) return null;
@@ -121,7 +121,7 @@ function Tally({ duels, me, rival }: { duels: Duel[]; me: LeagueTeam; rival?: Le
 
 function DuelRow({ label, a, b, ca, cb }: { label: string; a?: Player; b?: Player; ca: string; cb: string }) {
   const [open, setOpen] = useState(false);
-  const win = a && b ? (a.overall > b.overall ? 'a' : b.overall > a.overall ? 'b' : null) : null;
+  const win = a?.overall && b?.overall ? (a.overall > b.overall ? 'a' : b.overall > a.overall ? 'b' : null) : null;
   const rows: [string, number | undefined, number | undefined][] = a && b ? ([
     [t('Contacto'), avg(a.ratings.contactR, a.ratings.contactL), avg(b.ratings.contactR, b.ratings.contactL)],
     [t('Potencia'), avg(a.ratings.powerR, a.ratings.powerL), avg(b.ratings.powerR, b.ratings.powerL)],
@@ -135,14 +135,14 @@ function DuelRow({ label, a, b, ca, cb }: { label: string; a?: Player; b?: Playe
     <li className={`duel ${open ? 'open' : ''}`}>
       <button className="duel-top" onClick={() => setOpen(!open)} disabled={!rows.length} aria-expanded={open}>
         <span className={`dn left ${win === 'a' ? 'won' : ''}`}>
-          {a ? <><b className="o" style={win === 'a' ? { background: ca } : undefined}>{a.overall}</b> {short(a.name)}</> : <span className="muted">—</span>}
+          {a ? <><b className="o" style={win === 'a' ? { background: ca } : undefined}>{a.overall || '—'}</b> {short(a.name)}</> : <span className="muted">—</span>}
         </span>
         <span className="dpos">{label}</span>
         <span className={`dn right ${win === 'b' ? 'won' : ''}`}>
-          {b ? <>{short(b.name)} <b className="o" style={win === 'b' ? { background: cb } : undefined}>{b.overall}</b></> : <span className="muted">—</span>}
+          {b ? <>{short(b.name)} <b className="o" style={win === 'b' ? { background: cb } : undefined}>{b.overall || '—'}</b></> : <span className="muted">—</span>}
         </span>
       </button>
-      <TugBar a={a?.overall} b={b?.overall} ca={ca} cb={cb} />
+      <TugBar a={a?.overall || undefined} b={b?.overall || undefined} ca={ca} cb={cb} />
       {open && (
         <ul className="duel-skills">
           {rows.map(([k, x, y]) => (
@@ -158,7 +158,7 @@ const short = (name: string) => { const p = name.split(' '); return p.length > 1
 
 /** Duels at a glance in the card: «Ruiz 78 [C] ——|—— 82 Ferrer». */
 function MatchupStrip({ duels, ca, cb, onOpen }: { duels: Duel[]; ca: string; cb: string; onOpen: () => void }) {
-  const both = duels.filter((d) => d.mine && d.theirs);
+  const both = duels.filter((d) => d.mine?.overall && d.theirs?.overall);
   const won = both.filter((d) => d.mine!.overall > d.theirs!.overall).length;
   const lost = both.filter((d) => d.mine!.overall < d.theirs!.overall).length;
   return (
@@ -169,14 +169,14 @@ function MatchupStrip({ duels, ca, cb, onOpen }: { duels: Duel[]; ca: string; cb
       </span>
       {duels.filter((d) => d.mine || d.theirs).map((d) => {
         const a = d.mine, b = d.theirs;
-        const w = a && b ? (a.overall > b.overall ? 'a' : b.overall > a.overall ? 'b' : null) : null;
+        const w = a?.overall && b?.overall ? (a.overall > b.overall ? 'a' : b.overall > a.overall ? 'b' : null) : null;
         return (
           <span key={d.position} className="ms-row">
             <span className={`ms-n left ${w === 'a' ? 'won' : ''}`}>{a ? last(a.name) : '—'}</span>
-            <b className="ms-o" style={{ color: w === 'a' ? ca : undefined }}>{a?.overall ?? ''}</b>
+            <b className="ms-o" style={{ color: w === 'a' ? ca : undefined }}>{a?.overall || ''}</b>
             <span className="ms-pos">{d.position}</span>
-            <TugBar a={a?.overall} b={b?.overall} ca={ca} cb={cb} thin />
-            <b className="ms-o" style={{ color: w === 'b' ? cb : undefined }}>{b?.overall ?? ''}</b>
+            <TugBar a={a?.overall || undefined} b={b?.overall || undefined} ca={ca} cb={cb} thin />
+            <b className="ms-o" style={{ color: w === 'b' ? cb : undefined }}>{b?.overall || ''}</b>
             <span className={`ms-n ${w === 'b' ? 'won' : ''}`}>{b ? last(b.name) : '—'}</span>
           </span>
         );
