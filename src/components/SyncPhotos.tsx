@@ -42,7 +42,7 @@ export default function SyncPhotos({ franchise, schedule, onChange, compact = fa
             <span className="sb-icon" aria-hidden><Camera size={22} strokeWidth={2} /></span>
             <span className="sb-text">
               <b>{t('Sincroniza con fotos')}</b>
-              <small>{touch ? t('Haz una foto a la tele: clasificación, resultados o plantillas') : t('Clasificación, resultados y plantillas de tu partida, todo a la vez')}</small>
+              <small>{touch ? t('Haz una foto a la tele: clasificación, calendario, resultados o plantillas') : t('Clasificación, calendario, resultados y plantillas de tu partida, todo a la vez')}</small>
             </span>
           </button>
           {touch && <button className="sb-gallery" onClick={() => input.current?.click()}><Images size={20} strokeWidth={2} aria-hidden /><small>{t('Galería')}</small></button>}
@@ -71,8 +71,8 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
   const [stand, setStand] = useState<StandRow[]>([]);
   const [results, setResults] = useState<ResultRow[]>([]);
   const [rosters, setRosters] = useState<{ team: string; rows: PhotoRead['roster'] }[]>([]);
-  const [use, setUse] = useState<Record<Kind, boolean>>({ standings: true, results: true, roster: true });
-  const [open, setOpen] = useState<Record<Kind, boolean>>({ standings: false, results: true, roster: false });
+  const [use, setUse] = useState<Record<Kind, boolean>>({ standings: true, results: true, calendar: true, roster: true });
+  const [open, setOpen] = useState<Record<Kind, boolean>>({ standings: false, results: true, calendar: true, roster: false });
   const [done, setDone] = useState('');
   const touch = isTouch();
 
@@ -91,7 +91,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
 
   const take = (read: PhotoRead) => {
     if (read.kind === 'standings') setStand((prev) => [...prev.filter((x) => !read.standings.some((r) => r.abbr === x.abbr)), ...read.standings]);
-    if (read.kind === 'results') setResults((prev) => [...prev, ...read.results.filter((r) => !prev.some((x) => x.key === r.key))]);
+    if (read.kind === 'results' || read.kind === 'calendar') setResults((prev) => [...prev, ...read.results.filter((r) => !prev.some((x) => x.key === r.key))]);
     if (read.kind === 'roster') {
       const { franchise: f, games: gs } = latest.current;
       const next = gs.find((g) => g.date >= (f.currentDate ?? ''));
@@ -110,7 +110,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
         const { franchise: f, games: gs } = latest.current;
         const read = await readSyncPhoto(file, f, gs, (pr) => alive.current && patch(index, { progress: pr }));
         if (!alive.current) break;
-        const found = read.kind === 'standings' ? read.standings.length : read.kind === 'results' ? read.results.length : read.kind === 'roster' ? read.roster.length : 0;
+        const found = read.kind === 'standings' ? read.standings.length : read.kind === 'results' || read.kind === 'calendar' ? read.results.length : read.kind === 'roster' ? read.roster.length : 0;
         patch(index, { status: 'done', progress: 1, read, found });
         take(read);
       } catch {
@@ -188,7 +188,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
 
   const foundLabel = (p: Photo) =>
     p.read?.kind === 'standings' ? t('{n} equipos leídos', { n: p.found })
-      : p.read?.kind === 'results' ? t('{n} resultados leídos', { n: p.found })
+      : p.read?.kind === 'results' || p.read?.kind === 'calendar' ? t('{n} resultados leídos', { n: p.found })
         : p.read?.kind === 'roster' ? t('{n} jugadores leídos', { n: p.found })
           : t('No reconocida');
 
@@ -233,7 +233,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
           </div>
 
           {photos.some((p) => p.status === 'done' && !p.read?.kind) && (
-            <p className="sy-hint">{t('Una foto no se ha reconocido. Hazla más recta y cerca de la tele: la clasificación, los resultados de tus partidos o una plantilla.')}</p>
+            <p className="sy-hint">{t('Una foto no se ha reconocido. Hazla más recta y cerca de la tele: la clasificación, el calendario con tus resultados o una plantilla.')}</p>
           )}
 
           {stand.length > 0 && (
@@ -368,5 +368,6 @@ function MoreButton({ open, onClick, children }: { open: boolean; onClick: () =>
 const KIND_LABEL: Record<Kind, () => string> = {
   standings: () => t('Clasificación'),
   results: () => t('Resultados'),
+  calendar: () => t('Calendario'),
   roster: () => t('Plantilla'),
 };
