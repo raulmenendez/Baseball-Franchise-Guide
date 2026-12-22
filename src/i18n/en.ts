@@ -397,4 +397,9 @@ export const EN: Record<string, string> = {
   '{team} llega en mala racha: {w}-{l} en sus últimos 10 en la realidad.': '{team} come in cold: {w}-{l} in their last 10 in real life.',
   '{team} llega en racha: {w}-{l} en sus últimos 10 en la realidad.': '{team} come in hot: {w}-{l} in their last 10 in real life.',
   'Últimos 10': 'Last 10',
+  'Cargados {n} jugadores de los 30 equipos.': 'Loaded {n} players from the 30 teams.',
+  'Cargar plantillas reales': 'Load real rosters',
+  'Esto reemplaza todas las plantillas de esta partida ({n} jugadores) por las del roster Live del juego. Los contratos no vienen incluidos. ¿Seguir?': "This replaces every roster in this save ({n} players) with the game's Live roster. Contracts are not included. Continue?",
+  'Los 30 equipos y los agentes libres del roster Live del juego, con sus medias y ratings ({n} jugadores, actualizado el {date}). Úsalo si creaste la franquicia con el roster Live. Los contratos no vienen: añádelos con una foto de la pantalla de contratos.': "The 30 teams and free agents of the game's Live roster, with overalls and ratings ({n} players, updated {date}). Use it if you created the franchise with the Live roster. Contracts are not included: add them with a photo of the contracts screen.",
+  'Plantillas reales de The Show 26': 'Real rosters (The Show 26)',
 };

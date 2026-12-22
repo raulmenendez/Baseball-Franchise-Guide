@@ -30,9 +30,15 @@ export const SETUP_GROUPS: SetupGroup[] = [
     noteEs: 'Lo importante para que la primera temporada siga la real y la app te sirva de guía.',
     noteEn: 'What matters most so the first season follows the real one and the app can guide you.',
     rows: [
-      { setting: 'Rosters', value: 'Live / Current', tone: 'on',
-        es: 'Empieza con las plantillas actualizadas al día inaugural: así los equipos coinciden con los reales de 2026.',
-        en: 'Start with Opening Day rosters so every team matches the real 2026 one.' },
+      { setting: 'Rosters', value: 'Live (latest)', tone: 'on',
+        es: 'Antes de crear la franquicia carga el roster Live (Settings → File Management → Load → Roster → Live) y elige ese roster al empezar. Trae a los que subieron de las menores durante la temporada y las medias al día. La franquicia no se actualiza después: lo que tengas al crearla es lo que hay. La app carga estas mismas plantillas.',
+        en: 'Before creating the franchise, load the Live roster (Settings → File Management → Load → Roster → Live) and pick it when you start. It includes the players called up from the minors during the season and current ratings. A franchise is not updated afterwards: what you start with is what you get. The app loads these same rosters.' },
+      { setting: 'Default rosters', value: 'Avoid', tone: 'off',
+        es: 'El roster por defecto es el del lanzamiento: deja lesionados de marzo en AAA fuera del 40-man y faltan los novatos que subieron más tarde. Puede darte problemas de waivers y DFA al empezar.',
+        en: 'The default roster is the launch one: players hurt in March sit in AAA off the 40-man and later call-ups are missing. It can cause waiver and DFA trouble early on.' },
+      { setting: 'Community roster (Roster Vault)', value: 'TrueSim · optional', tone: 'neutral',
+        es: 'Si quieres más realismo, el roster TrueSim de Operation Sports re-valora a la mayoría de jugadores y más de 500 prospectos con datos reales, revisa alineaciones, rotaciones y lesiones, y va a juego con los sliders TrueSim de abajo. Búscalo en el Roster Vault. Sus medias no coinciden con las oficiales: corrige en la app con fotos.',
+        en: 'For more realism, the Operation Sports TrueSim roster re-rates most players and 500+ prospects from real data, audits lineups, rotations and injuries, and goes with the TrueSim sliders below. Find it in the Roster Vault. Its ratings differ from the official ones: fix them in the app with photos.' },
       { setting: 'Teams controlled', value: '1 (your team)', tone: 'neutral',
         es: 'Controla solo tu equipo y deja que la CPU lleve los otros 29. Si prefieres controlar los 30 para copiar movimientos reales, deja a los demás en Auto.',
         en: 'Control only your team and let the CPU run the other 29. If you prefer 30-team control to copy real moves, leave the others on Auto.' },
@@ -119,4 +125,5 @@ export const SLIDER_GROUPS: { es: string; en: string; sliders: Slider[] }[] = [
 export const SETUP_SOURCES = [
   { label: 'u4n.com · MLB The Show 26 best franchise settings', url: 'https://www.u4n.com/news/mlb-the-show-26-best-franchise-settings.html' },
   { label: 'Operation Sports · TrueSim sliders', url: 'https://www.operationsports.com/mlb-the-show-26-truesim-project-explained-sliders-ratings-and-philosophy/' },
+  { label: 'Operation Sports · How to update rosters in MLB The Show 26', url: 'https://www.operationsports.com/how-to-update-rosters-in-mlb-the-show-26/' },
 ];

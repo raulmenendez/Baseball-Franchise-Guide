@@ -47,9 +47,9 @@ const SHORT = { AZ: 'ARI', OAK: 'ATH', WAS: 'WSH', CHW: 'CWS', KCR: 'KC', SDP: '
 
 const getJson = async (url, tries = 4) => {
   for (let i = 0; ; i++) {
-    const res = await fetch(url, { headers: { accept: 'application/json' } });
+    const res = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'Mozilla/5.0 (compatible; baseball-franchise-guide roster builder)' } });
     if (res.ok) return res.json();
-    if (i >= tries) throw new Error(`${url} → ${res.status}`);
+    if (i >= tries) throw new Error(`${url} → ${res.status} ${(await res.text()).slice(0, 300)}`);
     await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
   }
 };

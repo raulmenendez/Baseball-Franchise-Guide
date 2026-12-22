@@ -7,6 +7,7 @@ import { byDivision, defaultTeams, myTeam, nickname, type LeagueTeam } from './l
 import TeamBadge from './components/TeamBadge';
 import Disclaimer from './components/Disclaimer';
 import { OPENING_DAY } from './schedule';
+import { loadRosters, rosterPlayers } from './rosters';
 import { t, usePrefs } from './i18n';
 import Preferences from './components/Preferences';
 
@@ -37,6 +38,12 @@ export default function App() {
     };
     setFranchises((l) => [...l, f]);
     setOpenId(f.id);
+    // Start with the real rosters of the 30 teams when the app has them.
+    loadRosters().then((file) => {
+      if (!file) return;
+      const players = rosterPlayers(f, file);
+      setFranchises((l) => l.map((x) => (x.id === f.id && !x.players.length ? { ...x, players } : x)));
+    });
   };
 
   if (open) return <FranchiseView franchise={open} onChange={update} onBack={() => setOpenId(null)} onDelete={() => remove(open.id)} />;
