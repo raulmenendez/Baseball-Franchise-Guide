@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { LEVELS, levelLabel, POSITIONS, type Player } from '../types';
+import { t } from '../i18n';
 
 type SortKey = 'overall' | 'age' | 'name' | 'salary' | 'years';
 
@@ -23,28 +24,28 @@ export default function Roster({ players, onSelect, onAdd }: { players: Player[]
   return (
     <>
       <div className="filters">
-        <input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input placeholder={t('Buscar…')} value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={level} onChange={(e) => setLevel(e.target.value)}>
-          <option value="">Todos los niveles</option>
+          <option value="">{t('Todos los niveles')}</option>
           {LEVELS.map((l) => <option key={l} value={l}>{levelLabel(l)}</option>)}
         </select>
         <select value={pos} onChange={(e) => setPos(e.target.value)}>
-          <option value="">Todas las posiciones</option>
+          <option value="">{t('Todas las posiciones')}</option>
           {POSITIONS.map((p) => <option key={p}>{p}</option>)}
         </select>
         <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-          <option value="overall">Ordenar: OVR</option>
-          <option value="age">Ordenar: Edad</option>
-          <option value="salary">Ordenar: Salario</option>
-          <option value="years">Ordenar: Años contrato</option>
-          <option value="name">Ordenar: Nombre</option>
+          <option value="overall">{t('Ordenar')}: OVR</option>
+          <option value="age">{t('Ordenar')}: {t('Edad')}</option>
+          <option value="salary">{t('Ordenar')}: {t('Salario')}</option>
+          <option value="years">{t('Ordenar')}: {t('Años contrato')}</option>
+          <option value="name">{t('Ordenar')}: {t('Nombre')}</option>
         </select>
       </div>
-      <button className="primary" onClick={onAdd}>+ Añadir jugador</button>
-      <p className="muted">{list.length} jugador(es)</p>
+      <button className="primary" onClick={onAdd}>+ {t('Añadir jugador')}</button>
+      <p className="muted">{t('{n} jugador(es)', { n: list.length })}</p>
       <table className="roster">
         <thead>
-          <tr><th>OVR</th><th>Nombre</th><th>Pos</th><th>Edad</th><th>Pot</th><th>Salario</th><th>Años</th></tr>
+          <tr><th>OVR</th><th>{t('Nombre')}</th><th>Pos</th><th>{t('Edad')}</th><th>Pot</th><th>{t('Salario')}</th><th>{t('Años')}</th></tr>
         </thead>
         <tbody>
           {list.map((p) => (

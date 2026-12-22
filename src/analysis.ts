@@ -1,4 +1,5 @@
 import { isMine, type Player, type Position } from './types';
+import { t } from './i18n';
 
 /** How many first-team roster spots we expect at each position for a healthy depth chart. */
 export const SLOTS: Record<Position, number> = {
@@ -56,14 +57,14 @@ export function depthChart(all: Player[]): PositionDepth[] {
 
   for (const r of raw) {
     const slots = SLOTS[r.position];
-    if (r.starters.length < slots) { const n = slots - r.starters.length; r.flags.push(n === 1 ? "Falta 1 en el primer equipo" : `Faltan ${n} en el primer equipo`); };
-    if (r.starterAvg !== null && r.starterAvg < teamAvg - 5) r.flags.push('Por debajo del nivel del equipo');
-    if (r.starters.some((p) => p.age >= 33)) r.flags.push('Titular veterano (33+)');
+    if (r.starters.length < slots) { const n = slots - r.starters.length; r.flags.push(n === 1 ? t('Falta 1 en el primer equipo') : t('Faltan {n} en el primer equipo', { n })); };
+    if (r.starterAvg !== null && r.starterAvg < teamAvg - 5) r.flags.push(t('Por debajo del nivel del equipo'));
+    if (r.starters.some((p) => p.age >= 33)) r.flags.push(t('Titular veterano (33+)'));
     if (r.starters.some((p) => p.contract.yearsLeft <= 1 && p.contract.status !== 'Pre-arbitraje'))
-      r.flags.push('Contrato de titular acaba pronto');
+      r.flags.push(t('Contrato de titular acaba pronto'));
     const prospect = r.players.find((p) => p.level !== 'MLB' && p.primaryPosition === r.position);
     if (prospect && r.starterAvg !== null && prospect.overall >= r.starterAvg - 3)
-      r.flags.push(`${prospect.name} (${prospect.level}) está casi listo`);
+      r.flags.push(t('{name} ({level}) está casi listo', { name: prospect.name, level: prospect.level }));
   }
   return raw;
 }

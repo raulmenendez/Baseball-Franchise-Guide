@@ -1,3 +1,4 @@
+import { t as tr } from './i18n';
 import { LEVELS, POSITIONS, CONTRACT_STATUSES, type Hand, type Level, type Player, type Position, type Ratings, type ContractStatus } from './types';
 import { newId } from './storage';
 
@@ -75,13 +76,13 @@ export interface CsvResult { players: Player[]; errors: string[]; unknownColumns
 
 export function parseRosterCsv(text: string): CsvResult {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return { players: [], errors: ['Hace falta una fila de cabecera y al menos un jugador.'], unknownColumns: [] };
+  if (lines.length < 2) return { players: [], errors: [tr('Hace falta una fila de cabecera y al menos un jugador.')], unknownColumns: [] };
   const sep = [';', '\t', ','].find((s) => lines[0].includes(s)) ?? ',';
   const header = splitLine(lines[0], sep).map((h) => ALIASES[norm(h)] ?? '');
   const unknownColumns = splitLine(lines[0], sep).filter((_, i) => !header[i]);
   const errors: string[] = [];
-  if (!header.includes('name')) errors.push('No encuentro la columna de nombre (Nombre / Name).');
-  if (!header.includes('pos')) errors.push('No encuentro la columna de posición (Pos / Posición).');
+  if (!header.includes('name')) errors.push(tr('No encuentro la columna de nombre (Nombre / Name).'));
+  if (!header.includes('pos')) errors.push(tr('No encuentro la columna de posición (Pos / Posición).'));
   if (errors.length) return { players: [], errors, unknownColumns };
 
   const players: Player[] = [];
@@ -90,7 +91,7 @@ export function parseRosterCsv(text: string): CsvResult {
     const row: Record<string, string> = {};
     header.forEach((h, i) => { if (h) row[h] = cells[i] ?? ''; });
     const pos = toPos(row.pos);
-    if (!row.name || !pos) { errors.push(`Fila ${idx + 2}: falta nombre o posición válida.`); return; }
+    if (!row.name || !pos) { errors.push(tr('Fila {n}: falta nombre o posición válida.', { n: idx + 2 })); return; }
     const ratings: Ratings = {};
     for (const [k, v] of Object.entries(row)) if (RATING_KEYS.has(k)) {
       const n = toNum(v); if (n !== undefined) (ratings as Record<string, number>)[k] = n;
