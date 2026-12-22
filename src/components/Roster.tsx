@@ -50,7 +50,7 @@ export default function Roster({ players, onSelect, onAdd }: { players: Player[]
         <tbody>
           {list.map((p) => (
             <tr key={p.id} onClick={() => onSelect(p)}>
-              <td className="ovr">{p.overall}</td>
+              <td className="ovr">{p.overall || '—'}</td>
               <td>{p.name}{p.level !== 'MLB' && <span className="muted"> · {p.level}</span>}</td>
               <td>{p.primaryPosition}{p.secondaryPositions.length ? <span className="muted">/{p.secondaryPositions.join('/')}</span> : null}</td>
               <td>{p.age}</td>

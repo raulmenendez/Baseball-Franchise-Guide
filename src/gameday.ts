@@ -73,7 +73,8 @@ export function probableStarters(f: Franchise, s: Schedule, game: Game, rival?: 
 
 /** Average OVR of a side's starters (the nine positions plus the starting pitcher). */
 export function sideOvr(duels: Duel[], side: 'mine' | 'theirs', sp?: Player) {
-  const list = [...duels.map((d) => d[side]), sp].filter((p): p is Player => !!p);
+  // A player without an overall yet (0) doesn't count.
+  const list = [...duels.map((d) => d[side]), sp].filter((p): p is Player => !!p && p.overall > 0);
   return list.length >= 5 ? Math.round(list.reduce((a, p) => a + p.overall, 0) / list.length) : null;
 }
 
@@ -106,13 +107,13 @@ export function gameKeys(f: Franchise, s: Schedule, game: Game, duels: Duel[], s
     if (game.away && pct >= 0.6) keys.push({ tone: 'bad', text: t('En casa es fuerte: {w}-{l} en su estadio.', { w: venue.w, l: venue.l }) });
     if (!game.away && pct <= 0.4) keys.push({ tone: 'good', text: t('Fuera de casa le cuesta: {w}-{l} como visitante.', { w: venue.w, l: venue.l }) });
   }
-  if (sp.mine && sp.theirs) {
+  if (sp.mine?.overall && sp.theirs?.overall) {
     const d = sp.mine.overall - sp.theirs.overall;
     if (Math.abs(d) >= 4) keys.push({ tone: d > 0 ? 'good' : 'bad', text: d > 0
       ? t('Ventaja en el montículo: {a} ({x}) frente a {b} ({y}).', { a: sp.mine.name, x: sp.mine.overall, b: sp.theirs.name, y: sp.theirs.overall })
       : t('Su abridor es mejor: {b} ({y}) frente a {a} ({x}). Ten el bullpen listo.', { a: sp.mine.name, x: sp.mine.overall, b: sp.theirs.name, y: sp.theirs.overall }) });
   }
-  const both = duels.filter((d) => d.mine && d.theirs);
+  const both = duels.filter((d) => d.mine?.overall && d.theirs?.overall);
   if (both.length >= 5) {
     const worst = [...both].sort((a, b) => (a.mine!.overall - a.theirs!.overall) - (b.mine!.overall - b.theirs!.overall))[0];
     const best = [...both].sort((a, b) => (b.mine!.overall - b.theirs!.overall) - (a.mine!.overall - a.theirs!.overall))[0];

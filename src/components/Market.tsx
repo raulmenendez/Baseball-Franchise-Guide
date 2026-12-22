@@ -79,7 +79,7 @@ function FitList({ fits, empty, action, onSelect }: { fits: Fit[]; empty: string
         <li key={f.player.id} className={`card fit ${f.gain > 0 ? 'helps' : ''}`}>
           <div className="fithead" onClick={() => onSelect(f.player)}>
             <span className="rank">{i + 1}</span>
-            <span className="ovr big">{f.player.overall}</span>
+            <span className="ovr big">{f.player.overall || '—'}</span>
             <div>
               <strong>{f.player.name}</strong>
               <div className="muted">{f.player.primaryPosition}{f.player.secondaryPositions.length ? `/${f.player.secondaryPositions.join('/')}` : ''} · {t('{n} años', { n: f.player.age })} · pot {f.player.potential ?? '–'} · {teamLabel(f.player)}</div>
@@ -205,7 +205,7 @@ function PlayerChips({ players, strategy, onRemove }: { players: Player[]; strat
     <ul className="chiplist">
       {players.map((p) => (
         <li key={p.id}>
-          <span className="ovr">{p.overall}</span> {p.name} <span className="muted">{p.primaryPosition} · {p.age}{t('a')} · {p.contract.salary.toFixed(1)} M$ · {t('valor')} {playerValue(p, strategy).toFixed(0)}</span>
+          <span className="ovr">{p.overall || '—'}</span> {p.name} <span className="muted">{p.primaryPosition} · {p.age}{t('a')} · {p.contract.salary.toFixed(1)} M$ · {t('valor')} {playerValue(p, strategy).toFixed(0)}</span>
           <button className="ghost-dark" aria-label={t('Quitar a {name}', { name: p.name })} onClick={() => onRemove(p.id)}>✕</button>
         </li>
       ))}
