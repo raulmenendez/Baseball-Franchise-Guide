@@ -1,3 +1,4 @@
+import { ArrowLeftRight, CalendarDays, Camera, ClipboardList, Users, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { isMine, type Franchise, type Player } from '../types';
 import Summary from './Summary';
@@ -117,11 +118,13 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
         <>
           {tab !== 'agenda' && tab !== 'gameday' && tab !== 'standings' && <NextUp franchise={franchise} onOpen={() => go('agenda')} />}
           <nav className="bottomnav" aria-label={t('Secciones')}>
-            <NavBtn icon="📋" label={t('Equipo')} on={tab === 'summary'} onClick={() => go('summary')} />
-            <NavBtn icon="👥" label={t('Plantilla')} on={tab === 'roster'} onClick={() => go('roster')} />
-            <button className={`navcenter ${tab === 'agenda' ? 'on' : ''}`} onClick={() => (tab === 'agenda' ? setCalSignal((n) => n + 1) : go('agenda'))} aria-label={t('Agenda y calendario')}><span>📅</span></button>
-            <NavBtn icon="🔁" label={t('Mercado')} on={tab === 'market'} onClick={() => go('market')} />
-            <NavBtn icon="📷" label={t('Foto')} on={tab === 'photo'} onClick={() => go('photo')} />
+            <NavBtn icon={ClipboardList} label={t('Equipo')} on={tab === 'summary'} onClick={() => go('summary')} />
+            <NavBtn icon={Users} label={t('Plantilla')} on={tab === 'roster'} onClick={() => go('roster')} />
+            <button className={`navcenter ${tab === 'agenda' || tab === 'gameday' ? 'on' : ''}`} onClick={() => (tab === 'agenda' ? setCalSignal((n) => n + 1) : go('agenda'))} aria-current={tab === 'agenda' ? 'page' : undefined} aria-label={t('Agenda y calendario')}>
+              <span className="navcircle" aria-hidden><CalendarDays size={24} strokeWidth={2} /></span>
+            </button>
+            <NavBtn icon={ArrowLeftRight} label={t('Mercado')} on={tab === 'market'} onClick={() => go('market')} />
+            <NavBtn icon={Camera} label={t('Foto')} on={tab === 'photo'} onClick={() => go('photo')} />
           </nav>
         </>
       )}
@@ -148,10 +151,10 @@ const SECTIONS: { id: Tab; icon: string; label: string }[] = [
   { id: 'photo', icon: '📷', label: 'Foto' },
 ];
 
-function NavBtn({ icon, label, on, onClick }: { icon: string; label: string; on: boolean; onClick: () => void }) {
+function NavBtn({ icon: Icon, label, on, onClick }: { icon: LucideIcon; label: string; on: boolean; onClick: () => void }) {
   return (
     <button className={on ? 'on' : ''} onClick={onClick} aria-current={on ? 'page' : undefined}>
-      <span aria-hidden>{icon}</span><small>{label}</small>
+      <Icon size={20} strokeWidth={on ? 2.25 : 1.75} aria-hidden /><small>{label}</small>
     </button>
   );
 }
