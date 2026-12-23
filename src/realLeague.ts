@@ -1,6 +1,6 @@
 import type { Franchise } from './types';
 import { teamsOf, type LeagueTeam } from './league';
-import { realResult, type Schedule } from './schedule';
+import { addDays, realResult, type Schedule } from './schedule';
 
 /** One team's line in the real league up to a day: like the basketball app's real standings. */
 export interface RealLine {
@@ -89,6 +89,14 @@ export function gamesOn(s: Schedule, day: string): RealGame[] {
     for (const g of games)
       if (g.date === day && !g.away && realResult(g)) out.push({ date: day, away: g.rival, home: abbr, awayRuns: g.rivalRuns!, homeRuns: g.runs!, n: g.n });
   return out;
+}
+/** Games of the 7 days from `from`, each once, in order. */
+export function weekGames(s: Schedule, from: string) {
+  const end = addDays(from, 6);
+  const out: { date: string; away: string; home: string; n: number }[] = [];
+  for (const [abbr, games] of Object.entries(s))
+    for (const g of games) if (!g.away && g.date >= from && g.date <= end) out.push({ date: g.date, away: g.rival, home: abbr, n: g.n });
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.home.localeCompare(b.home) || a.n - b.n);
 }
 /** Days with real results, in order. */
 export function resultDays(s: Schedule) {

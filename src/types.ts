@@ -83,7 +83,12 @@ export interface Franchise {
   /** Results in your save, keyed by gameKey(): [your runs, rival runs] */
   results?: Record<string, [number, number]>;
   /** Standings of your save, read from a photo or typed: W-L by team abbreviation */
-  saveStandings?: { date: string; rows: Record<string, [number, number]> };
+  saveStandings?: {
+    date: string;
+    rows: Record<string, [number, number]>;
+    /** Your team's results that `rows` already count (set when typed by hand); later ones are added on top. */
+    counted?: { team: string; results: Record<string, [number, number]> };
+  };
   /** Batting orders read from a photo of the game's lineup screen, by game key: player ids of each side, in order. */
   lineups?: Record<string, { mine?: string[]; theirs?: string[] }>;
   /** Your team as set in the game's Lineups screens: batting orders vs right/left-handers and the rotation (player ids, in order). */

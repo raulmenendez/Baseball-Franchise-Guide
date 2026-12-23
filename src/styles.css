@@ -678,6 +678,22 @@ table.standings { width: 100%; border-collapse: collapse; }
 .rc-mine { margin: 0.25rem 0 0; font-size: 0.76rem; color: var(--muted); }
 .rc-mine.same { color: #079455; }
 .st-more { width: 100%; margin-top: 0.6rem; border: none; background: none; color: var(--ink); font-weight: 700; font-size: 0.85rem; text-align: left; padding: 0.2rem 0; }
+/* your league (simulated), as in the basketball app */
+.st-tools { display: flex; gap: 0.4rem; flex: none; }
+.st-edit tbody tr { cursor: pointer; }
+.st-edit .st-team button { border: none; background: none; padding: 0; font: inherit; color: inherit; vertical-align: middle; }
+.st-card.st-empty { padding: 0.9rem 1rem 1rem; font-size: 0.88rem; line-height: 1.4; }
+.st-empty h2 { font-size: 0.98rem; margin: 0 0 0.4rem; }
+.st-empty ol { margin: 0; padding-left: 1.2rem; }
+.st-empty p { color: var(--muted); font-size: 0.8rem; margin: 0.6rem 0 0.8rem; }
+.st-missing { font-size: 0.76rem; color: var(--muted); margin: 0; padding: 0.5rem 0.1rem; }
+.st-table + .st-missing { border-top: 1px solid var(--line); }
+.st-card.st-alike { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.7rem 1rem; }
+.st-alike small, .st-week small { display: block; color: var(--muted); font-size: 0.78rem; }
+.st-alike strong { font-family: var(--f-disp); font-size: 1.8rem; font-weight: 800; }
+.st-link { border: none; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); text-decoration: underline; }
+.st-week { padding: 0.35rem 0.1rem 0.2rem; }
+.rc-side small { font-variant-numeric: tabular-nums; font-size: 0.78rem; }
 .st-card { overflow-x: auto; }
 @media (max-width: 420px) { .st-card { padding: 0.3rem 0.45rem; } .st-table { font-size: 0.8rem; } .st-table th, .st-table td { padding-left: 0.18rem; padding-right: 0.18rem; } .st-table .badge.sm { width: 1.7rem; margin-right: 0.2rem; } }
 
@@ -749,7 +765,7 @@ table.standings { width: 100%; border-collapse: collapse; }
 .sy-rows li.off { opacity: 0.5; }
 .sy-rows li.check .sy-team { color: #b54708; }
 .sy-rows input[type='checkbox'] { width: auto; }
-.sy-rows input[type='number'] { width: 3.1rem; padding: 0.2rem 0.3rem; text-align: center; font-variant-numeric: tabular-nums; }
+.sy-rows input[type='number'], .sy-rows input[inputmode='numeric'] { width: 3.1rem; padding: 0.2rem 0.3rem; text-align: center; font-variant-numeric: tabular-nums; }
 .sy-team { flex: 1; min-width: 0; font-weight: 600; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sy-team small { display: block; color: var(--muted); font-weight: 500; font-size: 0.7rem; }
 .sy-dash { color: var(--muted); }
@@ -908,3 +924,13 @@ table.standings { width: 100%; border-collapse: collapse; }
 .str-top .who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
 .str-top .who small { color: var(--muted); font-size: 0.78rem; }
 @media (max-width: 1279px) { .hwtop .topnav { gap: 0.9rem; margin-left: 0.6rem; } .hwtop .topnav button { font-size: 0.84rem; } }
+
+/* standings on the narrowest phones */
+@media (max-width: 359px) {
+  .st-tools { flex-direction: column; align-items: flex-end; }
+  .st-views button { padding: 0.5rem 0.05rem; font-size: 0.72rem; }
+  .st-modes button { font-size: 0.72rem; }
+  .st-table { font-size: 0.74rem; }
+  .st-table th, .st-table td { padding-left: 0.1rem; padding-right: 0.1rem; }
+  .st-table .tag { margin-left: 0.15rem; }
+}
