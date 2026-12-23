@@ -13,6 +13,7 @@ import { t } from '../i18n';
 import { TradeAssistant } from './Market';
 import TeamBadge from './TeamBadge';
 import RumorsView from './RumorsView';
+import SectionTabs from './SectionTabs';
 import { useNewRumors } from '../hooks/useNewRumors';
 import { hasLiveRumors, readRumors } from '../rumors';
 
@@ -43,7 +44,7 @@ export function Trades({ franchise, onChange, onSelect, onAdd, initialView = 'do
   return (
     <>
       <Intro title={t('Traspasos de 2026')} text={t('Los traspasos reales con su fecha, por si quieres copiarlos en tu partida, los rumores y un asistente para valorar los tuyos.')} />
-      <div className="segmented mkswitch rmswitch">
+      <SectionTabs active={view}><div className="segmented mkswitch rmswitch">
         <button className={view === 'done' ? 'on' : ''} aria-pressed={view === 'done'} onClick={() => { setView('done'); setSearch(''); }}>{t('Hechos')} {done > 0 && <small>{done}</small>}</button>
         {hasRumors && (
           <button className={view === 'rumors' ? 'on' : ''} aria-pressed={view === 'rumors'} onClick={() => setView('rumors')}>
@@ -51,7 +52,7 @@ export function Trades({ franchise, onChange, onSelect, onAdd, initialView = 'do
           </button>
         )}
         <button className={view === 'evaluate' ? 'on' : ''} aria-pressed={view === 'evaluate'} onClick={() => setView('evaluate')}>{t('Evaluar')}</button>
-      </div>
+      </div></SectionTabs>
       {view === 'evaluate' && <TradeAssistant franchise={franchise} onChange={onChange} onSelect={onSelect} onAdd={onAdd} give={give} setGive={setGive} get={get} setGet={setGet} />}
       {view === 'rumors' && <RumorsView franchise={franchise} moves={file?.moves ?? NO_MOVES} onOpenTrade={(player) => { setSearch(player); setTeam(''); setView('done'); }} />}
       {view === 'done' && <MoveList view="trades" franchise={franchise} onChange={onChange} team={team} setTeam={setTeam} search={search} pendingOnly={initialView === 'pending'} />}

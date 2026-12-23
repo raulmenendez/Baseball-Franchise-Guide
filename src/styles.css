@@ -11,7 +11,12 @@ button.primary { background: var(--navy); color: #fff; border-color: var(--navy)
 button.danger { color: var(--red); border-color: var(--red); }
 button:disabled { opacity: 0.5; cursor: default; }
 input, select, textarea { width: 100%; padding: 0.5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
-.page { min-height: 100vh; }
+.page { min-height: 100vh; --bar-h: calc(env(safe-area-inset-top) + 60px); --page-bg: var(--bg); overflow-x: clip; /* nothing too wide may push the fixed bars off a phone's screen */ }
+@media (min-width: 1024px) { .page { --bar-h: calc(env(safe-area-inset-top) + 68px); } }
+.sectabs-start { scroll-margin-top: var(--bar-h); }
+.sectabs { position: sticky; top: var(--bar-h); z-index: 3; margin: 0 -2px 0.75rem; padding: 0.35rem 2px; background: var(--page-bg); }
+.sectabs > .st-views, .sectabs > .mkswitch { margin-bottom: 0; }
+.sectabs > .mkswitch { background: var(--card); }
 .tabs { display: flex; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 3rem; z-index: 1; }
 .tabs button { flex: 1; border: none; border-radius: 0; background: none; border-bottom: 3px solid transparent; }
 .tabs button.active { border-bottom-color: var(--red); font-weight: 600; }
@@ -51,7 +56,7 @@ table.roster { width: 100%; border-collapse: collapse; background: var(--card); 
 .roster th, .roster td { padding: 0.5rem; text-align: left; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
 .roster th { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
 .roster tbody tr { cursor: pointer; }
-@media (max-width: 480px) { .roster th, .roster td { padding: 0.5rem 0.25rem; font-size: 0.82rem; } .roster th { font-size: 0.62rem; } .roster td:nth-child(3) { overflow-wrap: anywhere; } }
+@media (max-width: 480px) { .roster th, .roster td { padding: 0.5rem min(0.25rem, 1vw); font-size: min(0.82rem, 3.6vw); } .roster th { font-size: min(0.62rem, 2.8vw); } .roster td:nth-child(3) { overflow-wrap: anywhere; } }
 .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
 .sheet { background: var(--card); width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 1rem 1rem calc(env(safe-area-inset-bottom) + 1rem); }
 @media (min-width: 700px) { .modal { align-items: center; } .sheet { border-radius: 16px; } }
@@ -357,7 +362,7 @@ table.standings { width: 100%; border-collapse: collapse; }
 .gs-cal { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; border-radius: 10px; font-size: 1.1rem; padding: 0.3rem 0.6rem; }
 .gs-cal small { font-size: 0.66rem; color: var(--muted); }
 .formgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; text-align: center; }
-.formgrid span { display: flex; flex-direction: column; background: var(--bg); border-radius: 10px; padding: 0.45rem 0.2rem; }
+.formgrid span { min-width: 0; display: flex; flex-direction: column; background: var(--bg); border-radius: 10px; padding: 0.45rem 0.2rem; }
 .formgrid b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .formgrid small { color: var(--muted); font-size: 0.68rem; }
 @media (max-width: 359px) { .formgrid { grid-template-columns: repeat(3, 1fr); } }
@@ -491,8 +496,8 @@ table.standings { width: 100%; border-collapse: collapse; }
   --navy: var(--hw-navy); --bg: #0e1828; --card: #17243a; --text: #f4e9d4; --muted: #9aa5ba; --line: #2a3a57;
   --ink: var(--hw-orange); --soft: #0e1828; --track: #1c2a42;
 }
-.page.hwbg, .agendacol { background: #faf6ee; }
-[data-theme='dark'] .page.hwbg, [data-theme='dark'] .agendacol { background: #0e1828; }
+.page.hwbg, .agendacol { --page-bg: #faf6ee; background: #faf6ee; }
+[data-theme='dark'] .page.hwbg, [data-theme='dark'] .agendacol { --page-bg: #0e1828; background: #0e1828; }
 .agendacol { border-left-color: #e4dac6; }
 [data-theme='dark'] .agendacol { border-left-color: #2a3a57; }
 .hw h1, .hw h2, .hw h3 { font-family: var(--f-disp); }
@@ -694,7 +699,7 @@ table.standings { width: 100%; border-collapse: collapse; }
 .st-views { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); margin-bottom: 0.75rem; }
 .st-views button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; margin-bottom: -1px; padding: 0.5rem 0.75rem; font-size: 0.88rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .st-views button.on { border-bottom-color: var(--hw-orange); color: var(--text); }
-@media (max-width: 420px) { .st-views button { flex: 1 1 auto; padding: 0.5rem 0.2rem; font-size: 0.8rem; } }
+@media (max-width: 420px) { .st-views button { flex: 1 1 auto; padding: 0.5rem 0.2rem; font-size: min(0.8rem, 3.35vw); } }
 .st-modes { display: flex; padding: 0.25rem; border-radius: 12px; background: var(--bg); margin-bottom: 0.75rem; }
 .st-modes button { flex: 1; border: none; background: none; height: 2rem; padding: 0; border-radius: 9px; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
 .st-modes button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
@@ -1083,3 +1088,10 @@ table.standings { width: 100%; border-collapse: collapse; }
 .cs-save { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.6rem; }
 .cs-option { display: flex; flex-direction: column; gap: 0.15rem; width: 100%; margin-top: 0.6rem; padding: 0.8rem; text-align: left; }
 .cs-option small { color: var(--muted); }
+
+@media (max-width: 639px) { .st-head { flex-wrap: wrap; } .hw .formgrid .value, .hw .formgrid b { font-size: min(1.55rem, 5.6vw); white-space: nowrap; } }
+@media (max-width: 400px) {
+  .segmented:not(.small) button { min-width: 0; padding-left: 0.2rem; padding-right: 0.2rem; font-size: min(0.92rem, 3.8vw); }
+  .rmswitch button { gap: 0.2rem; }
+  .rmswitch small { padding: 0 0.3rem; font-size: min(0.68rem, 2.8vw); white-space: nowrap; }
+}

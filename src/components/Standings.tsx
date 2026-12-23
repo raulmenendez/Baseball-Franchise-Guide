@@ -6,6 +6,7 @@ import { myTeam, nickname, teamByAbbr, teamsOf, type LeagueTeam } from '../leagu
 import { OPENING_DAY, addDays, gameKey, loadSchedule, longDate, shortDate, type Schedule } from '../schedule';
 import { byPct, gamesBehind, gamesOn, myPlaces, playoffPlaces, realLines, realPower, resultDays, weekGames, type RealGame, type RealLine } from '../realLeague';
 import TeamBadge from './TeamBadge';
+import SectionTabs from './SectionTabs';
 import SyncPhotos from './SyncPhotos';
 import StandingsEditor from './StandingsEditor';
 import { compareWithReal, saveRows, type RealCompare } from '../saveStandings';
@@ -92,13 +93,13 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
       {head}
       <NewsStrip franchise={franchise} fresh={fresh} changes={changes} onResults={() => pickView('results')}
         onStandings={() => { if (mode === 'div') setMode((me?.league as Mode) ?? 'Liga Americana'); pickView('real'); }} />
-      <div className="st-views" role="tablist">
+      <SectionTabs active={view}><div className="st-views" role="tablist">
         {VIEWS.map((v) => (
           <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => pickView(v)}>
             {t(VIEW_LABEL[v])}{v === 'results' && fresh > 0 && view !== 'results' && <span className="nbadge">{badgeText(fresh)}</span>}
           </button>
         ))}
-      </div>
+      </div></SectionTabs>
 
       {view === 'mine' && (
         <MyLeague franchise={franchise} schedule={schedule} save={save} mode={mode} modeTabs={modeTabs} divisions={divisions} onEdit={(only) => setEditing({ only })} />
