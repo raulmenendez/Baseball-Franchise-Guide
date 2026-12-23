@@ -25,6 +25,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Firebase web config for the sync between devices (repository variable, not a secret:
+          # Settings → Secrets and variables → Actions → Variables). Empty = the app has no sync.
+          VITE_FIREBASE_CONFIG: ${{ vars.FIREBASE_CONFIG }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -1078,3 +1078,25 @@ table.standings { width: 100%; border-collapse: collapse; }
 .st-news li.me { border-color: var(--hw-orange); font-weight: 700; } .st-news li.more { border: none; background: none; }
 .st-newslinks { display: flex; gap: 0.9rem; margin-top: 0.4rem; } .st-newslinks button { border: none; background: none; padding: 0; font-size: 0.78rem; font-weight: 600; }
 .placetag { display: inline-flex; align-items: center; margin-left: 0.3rem; font-size: 0.7rem; font-weight: 700; vertical-align: middle; } .placetag.up { color: #079455; } .placetag.down { color: #d92d20; }
+
+/* Sync between devices: panel of the menu and the start screen, and the dialog to pick a save */
+.cloudsync { margin: 0.7rem 0; padding: 0.7rem; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font-size: 0.86rem; }
+.home .cloudsync { max-width: 460px; margin: 0 0 1rem; background: var(--card); }
+.cloudsync h3 { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+.cloudsync p { margin: 0 0 0.6rem; font-size: 0.8rem; color: var(--muted); }
+.cloudsync .error { margin: 0.6rem 0 0; color: var(--warn); }
+.cs-google { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 44px; font-weight: 600; }
+.cs-user { display: flex; align-items: center; gap: 0.6rem; }
+.cs-user img, .cs-nophoto { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--line); }
+.cs-user > div { flex: 1; min-width: 0; }
+.cs-user b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-user small { display: block; color: var(--muted); }
+.cs-user button { flex: none; display: flex; align-items: center; gap: 0.35rem; min-height: 40px; padding: 0 0.7rem; font-size: 0.82rem; }
+.spin { animation: cs-spin 1s linear infinite; }
+@keyframes cs-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.modal .cs-conflict { max-width: 420px; }
+.cs-conflict h2 { margin: 0 0 0.6rem; }
+.cs-save { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.6rem; }
+.cs-option { display: flex; flex-direction: column; gap: 0.15rem; width: 100%; margin-top: 0.6rem; padding: 0.8rem; text-align: left; }
+.cs-option small { color: var(--muted); }

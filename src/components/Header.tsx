@@ -9,6 +9,8 @@ import { Ic } from './Icon';
 import { badgeLabel, type NavBadges } from '../badges';
 import { notify } from '../notices';
 import Badge from './Badge';
+import { CloudSyncPanel } from './CloudSync';
+import { useCloudSync } from '../cloud/sync';
 import Preferences from './Preferences';
 import TeamBadge from './TeamBadge';
 
@@ -72,6 +74,7 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
         <b>{nameOf(franchise)}</b>
       </button>
       <Preferences />
+      <CloudSyncPanel />
       <Backup franchise={franchise} onChange={onChange} onDelete={onDelete} onDone={close} />
     </>
   );
@@ -204,6 +207,7 @@ function Overlay({ className, label, onClose, children }: { className: string; l
 
 /** Copy of the save to a file and back, and deleting it. */
 function Backup({ franchise, onChange, onDelete, onDone }: { franchise: Franchise; onChange: (f: Franchise) => void; onDelete: () => void; onDone: () => void }) {
+  const synced = useCloudSync().user !== null;
   const restore = async (file: File) => {
     let data: Franchise;
     try {
@@ -220,7 +224,7 @@ function Backup({ franchise, onChange, onDelete, onDone }: { franchise: Franchis
   };
   return (
     <div className="mn-backup">
-      <p className="muted">{t('Los datos se guardan solo en este dispositivo. Exporta una copia para pasarla a otro (del PC al móvil, por ejemplo).')}</p>
+      <p className="muted">{synced ? t('Tus partidas se guardan en este dispositivo y en tu cuenta. Exporta una copia si quieres guardarla aparte.') : t('Los datos se guardan solo en este dispositivo. Exporta una copia para pasarla a otro (del PC al móvil, por ejemplo).')}</p>
       <div className="mn-two">
         <button onClick={() => { downloadJson(`${franchise.team}-${franchise.season}.json`.replace(/\s+/g, '_'), franchise); notify(t('Copia exportada.')); }}><Ic as={Download} />{t('Exportar')}</button>
         <label className="filebtn"><Ic as={Upload} />{t('Restaurar')}<input type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) restore(f); }} /></label>
