@@ -1,11 +1,24 @@
 import { useMemo, useState } from 'react';
 import { LEVELS, levelLabel, POSITIONS, type Player } from '../types';
+import { Camera } from 'lucide-react';
 import { t } from '../i18n';
+import { myTeam, teamsOf } from '../league';
+import { leagueStars } from '../stars';
+import { isMine, type Franchise } from '../types';
+import { Ic } from './Icon';
 import { FranchiseBadge } from './Stars';
 
 type SortKey = 'overall' | 'age' | 'name' | 'salary' | 'years';
 
-export default function Roster({ players, franchisePlayers, onSelect, onAdd }: { players: Player[]; franchisePlayers: Player[]; onSelect: (p: Player) => void; onAdd: () => void }) {
+export default function Roster({ franchise, onSelect, onAdd, onPhoto }: {
+  franchise: Franchise; onSelect: (p: Player) => void;
+  /** `team`: undefined for yours */
+  onAdd: (team?: string) => void; onPhoto: () => void;
+}) {
+  const me = myTeam(franchise);
+  const [team, setTeam] = useState(''); // '' is your team
+  const players = useMemo(() => franchise.players.filter((p) => (team ? p.team === team : isMine(p))), [franchise, team]);
+  const franchisePlayers = useMemo(() => leagueStars(franchise).find((s) => (team ? s.team.name === team : s.team.id === me?.id))?.franchise ?? [], [franchise, team, me?.id]);
   const [level, setLevel] = useState<string>('MLB');
   const [pos, setPos] = useState<string>('');
   const [q, setQ] = useState('');
@@ -24,6 +37,10 @@ export default function Roster({ players, franchisePlayers, onSelect, onAdd }: {
 
   return (
     <>
+      <select className="teamselect" value={team} onChange={(e) => setTeam(e.target.value)} aria-label={t('Equipo')}>
+        <option value="">{me ? `${me.name} (${t('Mi equipo')})` : t('Mi equipo')}</option>
+        {teamsOf(franchise).filter((x) => x.id !== me?.id).sort((a, b) => a.name.localeCompare(b.name)).map((x) => <option key={x.id} value={x.name}>{x.name}</option>)}
+      </select>
       <div className="filters">
         <input placeholder={t('Buscar…')} value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={level} onChange={(e) => setLevel(e.target.value)}>
@@ -42,7 +59,10 @@ export default function Roster({ players, franchisePlayers, onSelect, onAdd }: {
           <option value="name">{t('Ordenar')}: {t('Nombre')}</option>
         </select>
       </div>
-      <button className="primary" onClick={onAdd}>+ {t('Añadir jugador')}</button>
+      <div className="row">
+        <button className="primary" onClick={() => onAdd(team || undefined)}>+ {t('Añadir jugador')}</button>
+        <button onClick={onPhoto}><Ic as={Camera} />{t('Leer fotos')}</button>
+      </div>
       <p className="muted">{t('{n} jugador(es)', { n: list.length })}</p>
       <table className="roster">
         <thead>

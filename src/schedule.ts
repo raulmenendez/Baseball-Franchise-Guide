@@ -38,7 +38,7 @@ export const KEY_DATES = [
   { date: '2026-03-25', label: 'Inicio', long: 'Arranca la temporada', tip: 'Revisa tu plantilla y los huecos de tu equipo antes del primer partido.' },
   { date: '2026-07-11', label: 'Draft', long: 'Draft (11–12 jul)', tip: 'Repasa tus prospectos y las posiciones que necesitarás en 2–3 años.' },
   { date: '2026-07-14', label: 'All-Star', long: 'Partido de las Estrellas', tip: 'Buen momento para valorar si compras o vendes antes del cierre de traspasos.' },
-  { date: '2026-08-03', label: 'Traspasos', long: 'Cierre de traspasos', tip: 'Último día para traspasos: mira el Mercado y evalúa ofertas.' },
+  { date: '2026-08-03', label: 'Traspasos', long: 'Cierre de traspasos', tip: 'Último día para traspasos: evalúa las ofertas en Traspasos.' },
   { date: '2026-09-27', label: 'Fin', long: 'Fin de la temporada regular', tip: 'Prepara los contratos que acaban y la agencia libre.' },
   { date: '2026-09-29', label: 'Playoffs', long: 'Empiezan los playoffs', tip: '' },
 ] as const;

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { refreshRumors, RUMORS_CHANGED_EVENT, unseenRumorIds } from '../rumors';
 
 /**
- * How many rumor headlines have not been seen yet in Movimientos reales → Traspasos → Rumores.
+ * How many rumor headlines have not been seen yet in Traspasos → Rumores.
  * Reads the latest list on opening and when the app comes back to the foreground.
  */
 export function useNewRumors(enabled: boolean): number {
