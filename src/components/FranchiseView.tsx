@@ -13,6 +13,7 @@ import { leagueStars } from '../stars';
 import { rivalTeams, teamColors } from '../league';
 import Disclaimer from './Disclaimer';
 import Agenda from './Agenda';
+import AgendaResizer from './AgendaResizer';
 import GameSetup from './GameSetup';
 import { GameDayPage } from './GameDay';
 import RealRosters from './RealRosters';
@@ -99,10 +100,11 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
           {tab === 'gameday' && <GameDayPage franchise={franchise} onChange={onChange} onBack={() => go('agenda')} showBack={!wide} />}
           <Disclaimer />
         </main>
-        {/* PC and landscape tablet: the whole agenda, fixed beside every section */}
+        {/* PC and landscape tablet: the whole agenda, fixed beside every section; its left edge can be dragged */}
         {wide && (
           <aside className="agendacol" aria-label={t('Agenda de la temporada')}>
-            <div className="agenda hw">{agendaEl}</div>
+            <AgendaResizer />
+            <div className="agendascroll"><div className="agenda hw">{agendaEl}</div></div>
           </aside>
         )}
       </div>

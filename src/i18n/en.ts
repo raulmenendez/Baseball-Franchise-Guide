@@ -7,6 +7,8 @@ export const EN: Record<string, string> = {
   'Actualizar': 'Update',
   'Agenda': 'Agenda',
   'Agenda de la temporada': 'Season agenda',
+  'Cambiar el ancho de la agenda': 'Resize the agenda',
+  'Arrastra para cambiar el ancho · doble clic para restablecer': 'Drag to resize · double-click to reset',
   'Agenda real': 'Real schedule',
   'Agenda y calendario': 'Agenda and calendar',
   'Agente libre': 'Free agent',

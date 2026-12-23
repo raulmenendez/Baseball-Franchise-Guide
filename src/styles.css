@@ -437,8 +437,17 @@ table.standings { width: 100%; border-collapse: collapse; }
 /* PC 1080p and landscape tablet */
 .page.layout-wide .shell { display: flex; align-items: flex-start; }
 .page.layout-wide .content { flex: 1; min-width: 0; max-width: none; margin: 0; padding: 1.5rem 2rem 2.5rem; }
-.agendacol { flex: none; width: 380px; position: sticky; top: calc(env(safe-area-inset-top) + 68px); height: calc(100dvh - 68px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--line); padding: 1.1rem 1.1rem 2rem; background: var(--bg); }
-@media (min-width: 1280px) { .agendacol { width: 420px; } .page.layout-wide .content { padding: 1.75rem 2.5rem 2.5rem; } }
+.agendacol { flex: none; width: var(--agenda-w, 380px); position: sticky; top: calc(env(safe-area-inset-top) + 68px); height: calc(100dvh - 68px - env(safe-area-inset-top)); border-left: 1px solid var(--line); background: var(--bg); }
+.agendascroll { container: agenda / inline-size; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 1.1rem 1.1rem 2rem; }
+/* Drag handle on the column's left edge (AgendaResizer) */
+.agendaresizer { position: absolute; z-index: 3; left: -10px; top: 0; bottom: 0; width: 20px; cursor: col-resize; touch-action: none; outline: none; }
+.agendaresizer::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; transform: translateX(-50%); transition: background 0.15s; }
+.agendaresizer::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 40px; border-radius: 999px; transform: translate(-50%, -50%); background: #b9b2a3; transition: background 0.15s; }
+[data-theme='dark'] .agendaresizer::after { background: #52658a; }
+.agendaresizer:hover::before { background: color-mix(in srgb, var(--team-accent, #e8772e) 60%, transparent); }
+.agendaresizer:focus-visible::before, .agendaresizer:active::before { background: var(--team-accent, #e8772e); }
+.agendaresizer:hover::after, .agendaresizer:focus-visible::after, .agendaresizer:active::after { background: var(--team-accent, #e8772e); }
+@media (min-width: 1280px) { .agendacol { width: var(--agenda-w, 420px); } .page.layout-wide .content { padding: 1.75rem 2.5rem 2.5rem; } }
 .page.layout-wide .modal { align-items: center; }
 .agendacol .stats { grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
 .agendacol .stat .value { font-size: 1.15rem; }
@@ -975,4 +984,15 @@ table.standings { width: 100%; border-collapse: collapse; }
   .st-table { font-size: 0.74rem; }
   .st-table th, .st-table td { padding-left: 0.1rem; padding-right: 0.1rem; }
   .st-table .tag { margin-left: 0.15rem; }
+}
+
+/* Agenda column dragged narrow: same tightening as on small phones */
+@container agenda (max-width: 350px) {
+  .agendascroll .mh-teams { gap: 0.4rem; padding: 0.65rem 0.6rem; }
+  .agendascroll .mh-teams .badge.lg { width: 2.4rem; height: 2.2rem; font-size: 0.75rem; }
+  .agendascroll .mh-side > b { font-size: 0.86rem; }
+  .agendascroll .mh-side small { font-size: 0.68rem; }
+  .agendascroll .rail-stops b { font-size: 0.56rem; }
+  .agendascroll .rail-stops small { font-size: 0.52rem; }
+  .agendascroll .sc-big { font-size: 1.6rem; }
 }

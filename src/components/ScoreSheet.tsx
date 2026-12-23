@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Franchise } from '../types';
 import { myTeam, nickname, teamByAbbr } from '../league';
 import { gameKey, realResult, shortDate, weekday, type Game } from '../schedule';
@@ -46,7 +47,8 @@ export default function ScoreSheet({ franchise, games, game: first, onChange, on
     if (nxt) setGame(nxt); else onClose();
   };
 
-  return (
+  // Outside the agenda column, which would otherwise trap the fixed sheet in browsers where containers do so.
+  return createPortal(
     <div className="modal top hw" onClick={onClose}>
       <form className="sheet scoresheet" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); save(true); }}>
         <div className="calhead">
@@ -74,6 +76,7 @@ export default function ScoreSheet({ franchise, games, game: first, onChange, on
           {saved && <button type="button" className="danger" onClick={() => { write(null); onClose(); }}>{t('Borrar')}</button>}
         </div>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }
