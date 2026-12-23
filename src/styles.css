@@ -885,6 +885,25 @@ table.standings { width: 100%; border-collapse: collapse; }
 .mvstate.ok { color: #067647; }
 [data-theme='dark'] .mvstate.ok { color: #32d583; }
 .mvweek li { padding: 0.25rem 0; font-size: 0.92rem; }
+
+/* Rumors, inside the trades of the real moves */
+.rmswitch button { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.rmswitch small { font-size: 0.72rem; font-weight: 700; line-height: 1.25rem; padding: 0 0.45rem; border-radius: 99px; background: rgba(128, 140, 160, 0.28); }
+.rmswitch small.new { background: #c4291c; color: #fff; }
+.rumors .center { text-align: center; }
+.rumors .subtabs { margin-top: 0; }
+.rmdot { display: inline-block; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); }
+.rumor { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 12px; padding: 0.7rem 0.8rem; margin-bottom: 0.55rem; }
+.rmtitle { display: block; margin-top: 0.35rem; font-weight: 650; line-height: 1.35; color: var(--text); text-decoration: none; }
+.rmtitle:hover { text-decoration: underline; }
+.rmfoot { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.3rem; font-size: 0.85rem; }
+.rmteams { display: flex; flex-wrap: wrap; gap: 0.2rem 0.7rem; font-weight: 700; font-size: 0.78rem; }
+.rmteams span, .rmfoot > a, .rmfoot > button { display: inline-flex; align-items: center; gap: 0.3rem; }
+.rmfoot > a, .rmfoot > button { flex: none; min-height: 2.2rem; font-weight: 600; font-size: 0.85rem; color: var(--text); text-decoration: none; }
+.mvtag.rm-trade { background: #fdecc8; color: #7a4100; }
+.mvtag.rm-signing { background: #d7ecfb; color: #0b4a73; }
+.mvtag.rm-real { background: #d3f4e0; color: #05603a; }
+.mvtag.rm-new { background: #c4291c; color: #fff; }
 .picks li { display: flex; align-items: center; gap: 0.6rem; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.6rem; margin-bottom: 0.4rem; }
 .picks li.done { opacity: 0.75; }
 .pkn { flex: none; width: 2.4rem; text-align: center; display: flex; flex-direction: column; }

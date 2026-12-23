@@ -10,8 +10,13 @@ import { OPENING_DAY, monthName, shortDate } from '../schedule';
 import type { Franchise } from '../types';
 import { t, tx } from '../i18n';
 import TeamBadge from './TeamBadge';
+import RumorsView from './RumorsView';
+import { useNewRumors } from '../hooks/useNewRumors';
+import { hasLiveRumors, readRumors } from '../rumors';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void }
+/** Opens the trades on the rumors, or on the ones still to be done (from a notice). */
+export type MovesView = 'done' | 'rumors' | 'pending';
 type View = 'trades' | 'signings' | 'draft';
 type StatusFilter = 'all' | 'pending' | 'done';
 
@@ -21,9 +26,18 @@ const KIND: Record<Single['k'], string> = { s: 'Agente libre', w: 'Waivers', r: 
 const LEVEL = ['Menor', 'Importante', 'Bombazo'];
 
 /** Real trades, signings and draft of the season, to copy them in the save (like the basketball app's queues). */
-export default function RealMoves({ franchise, onChange }: Props) {
+export default function RealMoves({ franchise, onChange, initialView = 'done' }: Props & { initialView?: MovesView }) {
   const [view, setView] = useState<View>('trades');
   const [team, setTeam] = useState('');
+  // Trades that happened, or what the real league talks about (only on the season being played now).
+  const hasRumors = hasLiveRumors(franchise);
+  const [rumors, setRumors] = useState(initialView === 'rumors');
+  const newRumors = useNewRumors(hasRumors);
+  const file = useFile<MovesFile>(loadMoves);
+  const [search, setSearch] = useState(''); // player of a rumor that came true
+  const showRumors = hasRumors && rumors;
+  const done = (file?.moves ?? []).filter((m) => m.k === 't').length;
+  const total = hasRumors ? readRumors()?.items.length ?? 0 : 0;
   return (
     <>
       <section className="card">
@@ -32,15 +46,26 @@ export default function RealMoves({ franchise, onChange }: Props) {
       </section>
       <nav className="subtabs" aria-label={t('Movimientos reales')}>
         {([['trades', tx('Traspasos', 'Trades')], ['signings', t('Fichajes')], ['draft', t('Draft')]] as const).map(([id, label]) => (
-          <button key={id} className={view === id ? 'active' : ''} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>
+          <button key={id} className={view === id ? 'active' : ''} aria-pressed={view === id} onClick={() => { setView(id); setSearch(''); }}>{label}</button>
         ))}
       </nav>
+      {view === 'trades' && hasRumors && (
+        <div className="segmented mkswitch rmswitch">
+          <button className={showRumors ? '' : 'on'} aria-pressed={!showRumors} onClick={() => { setRumors(false); setSearch(''); }}>{t('Hechos')} {done > 0 && <small>{done}</small>}</button>
+          <button className={showRumors ? 'on' : ''} aria-pressed={showRumors} onClick={() => setRumors(true)}>
+            {t('Rumores')} {!showRumors && newRumors > 0 ? <small className="new">{newRumors === 1 ? t('1 nuevo') : t('{n} nuevos', { n: newRumors })}</small> : total > 0 && <small>{total}</small>}
+          </button>
+        </div>
+      )}
       {view === 'draft'
         ? <Draft franchise={franchise} onChange={onChange} />
-        : <MoveList key={view} view={view} franchise={franchise} onChange={onChange} team={team} setTeam={setTeam} />}
+        : view === 'trades' && showRumors
+          ? <RumorsView franchise={franchise} moves={file?.moves ?? NO_MOVES} onOpenTrade={(player) => { setSearch(player); setTeam(''); setRumors(false); }} />
+          : <MoveList key={view} view={view} franchise={franchise} onChange={onChange} team={team} setTeam={setTeam} search={search} pendingOnly={initialView === 'pending'} />}
     </>
   );
 }
+const NO_MOVES: Move[] = [];
 
 function useFile<T>(load: () => Promise<T | null>): T | null | undefined {
   const [file, setFile] = useState<T | null | undefined>(undefined);
@@ -59,15 +84,15 @@ function TeamPick({ franchise, value, onChange }: { franchise: Franchise; value:
   );
 }
 
-function MoveList({ view, franchise, onChange, team, setTeam }: Props & { view: 'trades' | 'signings'; team: string; setTeam: (v: string) => void }) {
+function MoveList({ view, franchise, onChange, team, setTeam, search, pendingOnly }: Props & { view: 'trades' | 'signings'; team: string; setTeam: (v: string) => void; search: string; pendingOnly: boolean }) {
   const file = useFile<MovesFile>(loadMoves);
   const day = franchise.currentDate ?? OPENING_DAY;
   const list = useMemo(() => (file?.moves ?? []).filter((m) => (view === 'trades' ? m.k === 't' : m.k !== 't' && m.k !== 'f')), [file, view]);
   const months = useMemo(() => [...new Set(list.map((m) => m.d.slice(0, 7)))], [list]);
-  const [month, setMonth] = useState<string | null>(null); // null: the month your save is on
-  const [status, setStatus] = useState<StatusFilter>('all');
+  const [month, setMonth] = useState<string | null>(pendingOnly ? '' : null); // null: the month your save is on
+  const [status, setStatus] = useState<StatusFilter>(pendingOnly ? 'pending' : 'all');
   const [depth, setDepth] = useState(false);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(search);
   const [shown, setShown] = useState(PAGE);
   const index = useMemo(() => indexMoves(franchise, file?.moves ?? []), [franchise, file]);
   const at = month ?? months.find((x) => x >= day.slice(0, 7)) ?? '';
