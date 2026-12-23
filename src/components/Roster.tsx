@@ -1,24 +1,30 @@
 import { useMemo, useState } from 'react';
 import { LEVELS, levelLabel, POSITIONS, type Player } from '../types';
-import { Camera } from 'lucide-react';
+import { Camera, Star } from 'lucide-react';
 import { t } from '../i18n';
 import { myTeam, teamsOf } from '../league';
-import { leagueStars } from '../stars';
+import { leagueStars, MAX_FRANCHISE, toggleFranchise, type StarMove } from '../stars';
 import { isMine, type Franchise } from '../types';
 import { Ic } from './Icon';
-import { FranchiseBadge } from './Stars';
+import { TeamStarsCard } from './Stars';
 
 type SortKey = 'overall' | 'age' | 'name' | 'salary' | 'years';
 
-export default function Roster({ franchise, onSelect, onAdd, onPhoto }: {
-  franchise: Franchise; onSelect: (p: Player) => void;
+export default function Roster({ franchise, changes, onChange, onOpenMove, onSelect, onAdd, onPhoto }: {
+  franchise: Franchise; onChange: (f: Franchise) => void;
+  /** Real moves still to do that change the stars of a team */
+  changes: StarMove[]; onOpenMove: (c: StarMove) => void;
+  onSelect: (p: Player) => void;
   /** `team`: undefined for yours */
   onAdd: (team?: string) => void; onPhoto: () => void;
 }) {
   const me = myTeam(franchise);
   const [team, setTeam] = useState(''); // '' is your team
   const players = useMemo(() => franchise.players.filter((p) => (team ? p.team === team : isMine(p))), [franchise, team]);
-  const franchisePlayers = useMemo(() => leagueStars(franchise).find((s) => (team ? s.team.name === team : s.team.id === me?.id))?.franchise ?? [], [franchise, team, me?.id]);
+  const leagueList = useMemo(() => leagueStars(franchise), [franchise]);
+  const stars = leagueList.find((s) => (team ? s.team.name === team : s.team.id === me?.id));
+  // Teams whose stars have already changed in the real league are marked in the list, so the red dot of the section leads somewhere.
+  const dueIn = (abbr?: string) => { const n = changes.filter((c) => c.due && abbr && c.teams.includes(abbr)).length; return n ? ` · ${n === 1 ? t('1 cambio') : t('{n} cambios', { n })}` : ''; };
   const [level, setLevel] = useState<string>('MLB');
   const [pos, setPos] = useState<string>('');
   const [q, setQ] = useState('');
@@ -38,9 +44,10 @@ export default function Roster({ franchise, onSelect, onAdd, onPhoto }: {
   return (
     <>
       <select className="teamselect" value={team} onChange={(e) => setTeam(e.target.value)} aria-label={t('Equipo')}>
-        <option value="">{me ? `${me.name} (${t('Mi equipo')})` : t('Mi equipo')}</option>
-        {teamsOf(franchise).filter((x) => x.id !== me?.id).sort((a, b) => a.name.localeCompare(b.name)).map((x) => <option key={x.id} value={x.name}>{x.name}</option>)}
+        <option value="">{me ? `${me.name} (${t('Mi equipo')})${dueIn(me.abbr)}` : t('Mi equipo')}</option>
+        {teamsOf(franchise).filter((x) => x.id !== me?.id).sort((a, b) => a.name.localeCompare(b.name)).map((x) => <option key={x.id} value={x.name}>{x.name}{dueIn(x.abbr)}</option>)}
       </select>
+      {stars && <TeamStarsCard s={stars} franchise={franchise} changes={changes.filter((c) => c.teams.includes(stars.team.abbr))} onChange={onChange} onSelect={onSelect} onOpenMove={onOpenMove} />}
       <div className="filters">
         <input placeholder={t('Buscar…')} value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={level} onChange={(e) => setLevel(e.target.value)}>
@@ -72,7 +79,7 @@ export default function Roster({ franchise, onSelect, onAdd, onPhoto }: {
           {list.map((p) => (
             <tr key={p.id} onClick={() => onSelect(p)}>
               <td className="ovr">{p.overall || '—'}</td>
-              <td>{p.name}{franchisePlayers.includes(p) && <FranchiseBadge short />}{p.level !== 'MLB' && <span className="muted"> · {p.level}</span>}</td>
+              <td>{stars && p.overall > 0 && <StarToggle on={stars.franchise.includes(p)} full={stars.franchise.length >= MAX_FRANCHISE} name={p.name} onClick={() => onChange(toggleFranchise(franchise, stars, p))} />}{p.name}{p.level !== 'MLB' && <span className="muted"> · {p.level}</span>}</td>
               <td>{p.primaryPosition}{p.secondaryPositions.length ? <span className="muted">/{p.secondaryPositions.join('/')}</span> : null}</td>
               <td>{p.age}</td>
               <td>{p.potential ?? '–'}</td>
@@ -83,5 +90,14 @@ export default function Roster({ franchise, onSelect, onAdd, onPhoto }: {
         </tbody>
       </table>
     </>
+  );
+}
+
+/** Marks the franchise players of the team shown, without opening the player. */
+function StarToggle({ on, full, name, onClick }: { on: boolean; full: boolean; name: string; onClick: () => void }) {
+  return (
+    <button className="str-pick" aria-pressed={on} disabled={!on && full} aria-label={t('Jugador franquicia: {name}', { name })} onClick={(e) => { e.stopPropagation(); onClick(); }}>
+      <Star size={16} aria-hidden />
+    </button>
   );
 }

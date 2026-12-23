@@ -15,7 +15,7 @@ import Preferences from './Preferences';
 import SaveInfo from './SaveInfo';
 import TeamBadge from './TeamBadge';
 
-export type Tab = 'agenda' | 'trades' | 'signings' | 'summary' | 'roster' | 'stars' | 'freeAgents' | 'draft' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings' | 'log';
+export type Tab = 'agenda' | 'trades' | 'signings' | 'summary' | 'roster' | 'freeAgents' | 'draft' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings' | 'log';
 
 export interface Section {
   id: Tab;
@@ -109,7 +109,7 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
           {wide && (
             <nav className="topnav" aria-label={t('Secciones')}>
               {sections.map((x) => {
-                const on = tab === x.id || (x.id === 'roster' && tab === 'stars');
+                const on = tab === x.id;
                 return (
                   <button key={x.id} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={() => go(x.id)}>
                     <span className="nl-short">{x.short()}</span><span className="nl-full">{x.label()}</span><Badge badge={badges[x.id]} />
