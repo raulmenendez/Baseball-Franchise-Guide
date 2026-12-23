@@ -4,9 +4,12 @@ import { EN } from './en';
 
 export type Lang = 'es' | 'en';
 export type Theme = 'light' | 'dark';
+export const TEXT_SIZES = ['normal', 'large', 'xlarge'] as const;
+export type TextSize = (typeof TEXT_SIZES)[number];
 
 const LANG_KEY = 'bfg-lang';
 const THEME_KEY = 'bfg-theme';
+const SIZE_KEY = 'bfg-text-size';
 
 function readLang(): Lang {
   try {
@@ -22,6 +25,14 @@ function readTheme(): Theme {
     if (s === 'light' || s === 'dark') return s;
   } catch { /* ignore */ }
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function readSize(): TextSize {
+  try {
+    const s = localStorage.getItem(SIZE_KEY) as TextSize;
+    if (TEXT_SIZES.includes(s)) return s;
+  } catch { /* ignore */ }
+  return 'normal';
 }
 
 // Module-level copy so plain functions (dates, labels, analysis reasons) can translate too.
@@ -40,7 +51,7 @@ export function t(es: string, vars?: Vars): string {
 /** Pick between two inline versions, for long or data-heavy text. */
 export const tx = (es: string, en: string) => (current === 'en' ? en : es);
 
-interface Prefs { lang: Lang; setLang: (l: Lang) => void; theme: Theme; setTheme: (t: Theme) => void }
+interface Prefs { lang: Lang; setLang: (l: Lang) => void; theme: Theme; setTheme: (t: Theme) => void; textSize: TextSize; setTextSize: (s: TextSize) => void }
 const Ctx = createContext<Prefs | null>(null);
 
 function applyTheme(theme: Theme) {
@@ -51,8 +62,10 @@ function applyTheme(theme: Theme) {
 export function PrefsProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(current);
   const [theme, setThemeState] = useState<Theme>(readTheme);
+  const [textSize, setSizeState] = useState<TextSize>(readSize);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => applyTheme(theme), [theme]);
+  useEffect(() => { document.documentElement.dataset.text = textSize; }, [textSize]);
   const setLang = useCallback((l: Lang) => {
     current = l;
     try { localStorage.setItem(LANG_KEY, l); } catch { /* ignore */ }
@@ -62,8 +75,12 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem(THEME_KEY, th); } catch { /* ignore */ }
     setThemeState(th);
   }, []);
+  const setTextSize = useCallback((s: TextSize) => {
+    try { localStorage.setItem(SIZE_KEY, s); } catch { /* ignore */ }
+    setSizeState(s);
+  }, []);
   // App reads usePrefs(), so a change re-renders the whole tree (no component is memoised).
-  return <Ctx.Provider value={{ lang, setLang, theme, setTheme }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ lang, setLang, theme, setTheme, textSize, setTextSize }}>{children}</Ctx.Provider>;
 }
 
 export function usePrefs() {

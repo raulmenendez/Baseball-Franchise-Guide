@@ -37,7 +37,7 @@ export default function Agenda({ franchise, onChange, goTo, onOpenGameDay, calen
   const real = record(played, realResult);
   const [tableView, setTableView] = useState<'save' | 'real'>('save');
 
-  if (!me) return <p className="muted">{t('Elige tu equipo en Ajustes (⚙) → Liga para ver tu agenda.')}</p>;
+  if (!me) return <p className="muted">{t('Elige tu equipo en el menú para ver tu agenda.')}</p>;
   if (!schedule) return <p className="muted">{t('Cargando calendario…')}</p>;
 
   const division = teamsOf(franchise).filter((t) => t.league === me.league && t.division === me.division);

@@ -11,7 +11,7 @@ import Disclaimer from './components/Disclaimer';
 import { OPENING_DAY } from './schedule';
 import { loadRosters, rosterPlayers } from './rosters';
 import { t, usePrefs } from './i18n';
-import Preferences from './components/Preferences';
+import { QuickPrefs } from './components/Preferences';
 
 export default function App() {
   usePrefs(); // re-render everything when the language or theme changes
@@ -58,7 +58,7 @@ export default function App() {
     });
   }, [emptyId]);
 
-  if (open) return <FranchiseView franchise={open} onChange={update} onBack={() => setOpenId(null)} onDelete={() => remove(open.id)} />;
+  if (open) return <FranchiseView key={open.id} franchise={open} onChange={update} saves={franchises} onOpenSave={setOpenId} onBack={() => setOpenId(null)} onDelete={() => remove(open.id)} />;
 
   return (
     <div className="home">
@@ -66,7 +66,7 @@ export default function App() {
         <div className="brand">
           <span className="logo" aria-hidden><Baseball size={26} /></span>
           <div><p className="kicker">Baseball Franchise Guide</p><p className="brandname">{t('Temporada')} 2026</p></div>
-          <Preferences compact />
+          <QuickPrefs />
         </div>
         <h1>{t('Lleva tu franquicia al día con el calendario real')}</h1>
         <p className="lead">
@@ -98,7 +98,7 @@ export default function App() {
 
         <section>
           <h2 className="eyebrow-dark">{franchises.length ? t('Empezar otra partida') : t('¿Con qué equipo juegas?')}</h2>
-          <p className="muted">{t('La app toma los colores de tu equipo. Puedes cambiarlo más tarde en Ajustes.')}</p>
+          <p className="muted">{t('La app toma los colores de tu equipo. Puedes cambiarlo más tarde en el menú.')}</p>
           {byDivision(defaultTeams()).map((l) => (
             <div key={l.league}>
               <h3 className="leaguetitle">{t(l.league)}</h3>

@@ -7,7 +7,7 @@ App web (instalable en el móvil) para llevar el seguimiento de el modo franquic
 1. En la pantalla inicial eliges tu equipo (los 30, por liga y división). La app toma sus colores.
 2. La **Agenda** es la pantalla principal: pones el día en que está tu partida y ves el partido que toca, el resultado real, la serie, los próximos rivales, las fechas clave (draft, All-Star, cierre de traspasos, fin de temporada), tu balance frente a la realidad y la clasificación real de tu división a esa fecha. Puedes apuntar el resultado de cada partido de tu partida.
 3. El **Calendario** (botón central o desde la agenda) muestra los 162 partidos por meses con el rival y si es fuera, los hitos (inicio, draft, All-Star, cierre de traspasos, fin, playoffs) y los resultados de tu partida o los reales. Tocando un día apuntas el resultado o marcas que tu partida está en ese día.
-4. Desde la barra inferior: Equipo, Plantilla, Agenda, Mercado y Foto. Los ajustes y la copia de seguridad están en el engranaje.
+4. Desde la barra inferior: Equipo, Plantilla, Agenda, Mercado y Foto. La copa de la cabecera abre la clasificación, y el menú ☰ de la izquierda tiene el registro de movimientos, configurar el juego, los datos de la liga, tu equipo, idioma, tamaño de letra, tema y copia de seguridad.
 
 El calendario real de 2026 (2.429 partidos con resultado) está en `src/data/schedule-2026.json`. Se genera con `scripts/build-schedule.mjs` desde la API pública de estadísticas de MLB, mediante el workflow *Build real schedule*.
 
@@ -20,8 +20,10 @@ El calendario real de 2026 (2.429 partidos con resultado) está en `src/data/sch
 - **Mercado**: estrategia del equipo (ganar ya, equilibrado, reconstruir); ranking de agentes libres y de objetivos de otros equipos según cuánto mejoran a tus titulares, edad, potencial, contrato y presupuesto; evaluador de traspasos (das / recibes) con veredicto, impacto en el equipo, nómina, edad, huecos y sugerencias para equilibrar; lectura de la oferta de traspaso desde una foto.
 - **Estrellas**: las figuras de los 30 equipos según dónde está cada jugador en tu partida, con su media y sus puntos fuertes, ranking de equipos y los 50 mejores de la liga. Cada equipo tiene su **jugador franquicia**: lo propone la app y puedes marcar hasta 3. Avisa de los traspasos y fichajes reales pendientes que cambian las estrellas de un equipo; al marcarlos como hechos se actualizan solas. En el móvil está dentro de Plantilla.
 - **Movimientos reales**: los traspasos, fichajes de agentes libres, waivers, despidos y el draft de la temporada 2026, con su fecha, para copiarlos en tu partida. Cada movimiento se marca como hecho (la app cambia de equipo a los jugadores) u omitido, y los que tu plantilla ya refleja salen señalados. La Agenda avisa de los de esos días. Los datos (`public/data/moves-2026.json` y `draft-2026.json`) salen de `scripts/build-moves.mjs`; el workflow *Build real moves* los pone al día cada lunes durante el invierno (de diciembre a marzo) y también se puede lanzar a mano.
-- **Tres interfaces**, como la app de básquet: en el **móvil**, barra inferior con la Agenda en el centro y el próximo partido siempre a mano; en la **tablet** vertical, lo mismo con la Agenda a dos columnas; en el **PC** (y tablet en horizontal, desde 1024 px), las secciones pasan a pestañas en la barra superior y la Agenda queda fija en una columna a la derecha.
-- **Ajustes** (⚙): idioma español o inglés, modo claro u oscuro (se recuerdan en el dispositivo) y **Configurar el juego**: ajustes de franquicia, estilo de juego y sliders recomendados para que la simulación se parezca a la temporada real (con sus fuentes). La Agenda lo recuerda antes del día inaugural.
+- **Tres interfaces**, como la app de básquet: en el **móvil**, cabecera con menú, partida y copa, y barra inferior con la Agenda en el centro y el próximo partido siempre a mano; en la **tablet** vertical, lo mismo con los ajustes en el engranaje y la Agenda a dos columnas; en el **PC** (y tablet en horizontal, desde 1024 px), las secciones pasan a pestañas en la barra superior, el resto del menú al engranaje y la Agenda queda fija en una columna a la derecha.
+- **Registro de movimientos**: los movimientos reales que marcas y los fichajes, traspasos y cambios de equipo que haces tú, con deshacer y descarga en CSV.
+- **Tu equipo**: cambia el equipo que llevas en la partida; tus jugadores se quedan en el anterior y pasas a llevar la plantilla del nuevo.
+- **Menú y ajustes**: idioma español o inglés, tamaño de letra, modo claro u oscuro (se recuerdan en el dispositivo) y **Configurar el juego**: ajustes de franquicia, estilo de juego y sliders recomendados para que la simulación se parezca a la temporada real (con sus fuentes). La Agenda lo recuerda antes del día inaugural.
 - Importación de plantilla desde CSV o tabla pegada (cabeceras en español o inglés) y copia de seguridad en JSON para pasar los datos entre dispositivos.
 
 ## Hoja de ruta
@@ -33,7 +35,7 @@ El calendario real de 2026 (2.429 partidos con resultado) está en `src/data/sch
 
 ## Liga
 
-Viene con los 30 equipos, 2 ligas y 6 divisiones de la temporada 2026, con su nombre en texto y sus colores. Al crear la franquicia eliges tu equipo, y la app toma sus colores. Los nombres se pueden cambiar en Datos → Liga.
+Viene con los 30 equipos, 2 ligas y 6 divisiones de la temporada 2026, con su nombre en texto y sus colores. Al crear la franquicia eliges tu equipo, y la app toma sus colores. Los nombres se pueden cambiar en Datos y liga.
 
 ## Desarrollo
 

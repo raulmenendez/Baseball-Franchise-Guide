@@ -3,6 +3,7 @@ import { FREE_AGENT, POSITIONS, STRATEGIES, isFreeAgent, isMine, teamLabel, type
 import { evaluateTrade, playerValue, rankCandidates, type Fit } from '../market';
 import { depthChart } from '../analysis';
 import { newId } from '../storage';
+import { logChange } from '../log';
 import TradeFromPhoto from './TradeFromPhoto';
 import TeamSelect from './TeamSelect';
 import { rivalTeams } from '../league';
@@ -24,7 +25,7 @@ export default function Market({ franchise, onChange, onSelect, onAdd }: Props) 
 
   const sign = (p: Player) => {
     const years = Math.max(1, p.contract.yearsLeft);
-    onChange({ ...franchise, players: franchise.players.map((x) => (x.id === p.id ? { ...x, team: undefined, level: 'MLB', contract: { ...x.contract, yearsLeft: years, status: 'Firmado' } } : x)) });
+    onChange(logChange(franchise, { ...franchise, players: franchise.players.map((x) => (x.id === p.id ? { ...x, team: undefined, level: 'MLB', contract: { ...x.contract, yearsLeft: years, status: 'Firmado' } } : x)) }, 'sign'));
   };
   const toTrade = (p: Player) => { setGet((g) => (g.some((x) => x.id === p.id) ? g : [...g, p])); setView('trade'); };
 
@@ -130,10 +131,11 @@ function TradeBuilder({ franchise, onChange, give, setGive, get, setGet }: TBPro
     if (!result) return;
     const otherTeam = get.find((p) => p.team && p.team !== FREE_AGENT)?.team ?? t('Otro equipo');
     const getIds = new Set(get.map((p) => p.id));
-    const players = franchise.players
-      .map((p) => (give.includes(p.id) ? { ...p, team: otherTeam } : getIds.has(p.id) ? { ...p, team: undefined } : p))
-      .concat(get.filter((p) => !franchise.players.some((x) => x.id === p.id)).map((p) => ({ ...p, team: undefined })));
-    onChange({ ...franchise, players });
+    // Players typed in for this trade join their team first, so the log knows where they came from.
+    const before = { ...franchise, players: franchise.players.concat(get.filter((p) => !franchise.players.some((x) => x.id === p.id))) };
+    const players = before.players
+      .map((p) => (give.includes(p.id) ? { ...p, team: otherTeam } : getIds.has(p.id) ? { ...p, team: undefined } : p));
+    onChange(logChange(before, { ...before, players }, 'trade'));
     setGive([]); setGet([]);
     setDone(t('Traspaso hecho: llegan {a} y se van {b}.', { a: get.map((p) => p.name).join(', ') || t('nadie'), b: givePlayers.map((p) => p.name).join(', ') || t('nadie') }));
   };
