@@ -2,6 +2,7 @@ import { Download, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { nickname, teamByAbbr } from '../league';
 import { undoLog } from '../log';
+import { notify } from '../notices';
 import { loadDraft, loadMoves, teamsIn, undoMove, type DraftFile, type Move, type MovesFile } from '../moves';
 import { KEY_DATES, shortDate } from '../schedule';
 import { FREE_AGENT, type Franchise, type LogEntry } from '../types';
@@ -79,7 +80,7 @@ export default function MoveLog({ franchise: f, onChange, onOpenMoves }: { franc
             <div className="lg-main">
               <span className="lg-teams">{e.teams.slice(0, 3).map((a) => <TeamBadge key={a} team={teamByAbbr(f, a)} size="sm" />)}</span>
               <span><b>{e.title}</b><small className="muted">{e.detail}</small></span>
-              <button className="linkish" onClick={e.undo}><Ic as={RotateCcw} />{t('Deshacer')}</button>
+              <button className="linkish" onClick={() => { e.undo(); notify({ text: t('Movimiento deshecho'), detail: e.title }); }}><Ic as={RotateCcw} />{t('Deshacer')}</button>
             </div>
           </li>
         ))}

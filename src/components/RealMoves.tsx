@@ -2,13 +2,15 @@ import { ArrowRight, Check, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { myTeam, nickname, teamByAbbr, teamsOf } from '../league';
 import {
-  doMove, indexMoves, loadDraft, loadMoves, movedPlayers, skipMove, teamsIn, undoMove,
+  doMove, indexMoves, isKeyMove, loadDraft, loadMoves, movedPlayers, moveTitle, skipMove, teamsIn, undoMove,
   type DraftFile, type Extra, type Move, type MovesFile, type MoveIndex, type MoveStatus, type Single,
 } from '../moves';
+import { notify } from '../notices';
 import { norm } from '../realLineups';
 import { OPENING_DAY, monthName, shortDate } from '../schedule';
 import type { Franchise } from '../types';
 import { t, tx } from '../i18n';
+import Badge from './Badge';
 import TeamBadge from './TeamBadge';
 import RumorsView from './RumorsView';
 import { useNewRumors } from '../hooks/useNewRumors';
@@ -16,7 +18,7 @@ import { hasLiveRumors, readRumors } from '../rumors';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void }
 /** Opens the trades on the rumors, or on the ones still to be done (from a notice). */
-export type MovesView = 'done' | 'rumors' | 'pending';
+export type MovesView = 'done' | 'rumors' | 'pending' | 'pendingSignings';
 type View = 'trades' | 'signings' | 'draft';
 type StatusFilter = 'all' | 'pending' | 'done';
 
@@ -26,8 +28,8 @@ const KIND: Record<Single['k'], string> = { s: 'Agente libre', w: 'Waivers', r: 
 const LEVEL = ['Menor', 'Importante', 'Bombazo'];
 
 /** Real trades, signings and draft of the season, to copy them in the save (like the basketball app's queues). */
-export default function RealMoves({ franchise, onChange, initialView = 'done' }: Props & { initialView?: MovesView }) {
-  const [view, setView] = useState<View>('trades');
+export default function RealMoves({ franchise, onChange, initialView = 'done', pending }: Props & { initialView?: MovesView; /** Moves due and still to do, for the tabs */ pending: { trades: number; signings: number } }) {
+  const [view, setView] = useState<View>(initialView === 'pendingSignings' ? 'signings' : 'trades');
   const [team, setTeam] = useState('');
   // Trades that happened, or what the real league talks about (only on the season being played now).
   const hasRumors = hasLiveRumors(franchise);
@@ -46,7 +48,7 @@ export default function RealMoves({ franchise, onChange, initialView = 'done' }:
       </section>
       <nav className="subtabs" aria-label={t('Movimientos reales')}>
         {([['trades', tx('Traspasos', 'Trades')], ['signings', t('Fichajes')], ['draft', t('Draft')]] as const).map(([id, label]) => (
-          <button key={id} className={view === id ? 'active' : ''} aria-pressed={view === id} onClick={() => { setView(id); setSearch(''); }}>{label}</button>
+          <button key={id} className={view === id ? 'active' : ''} aria-pressed={view === id} onClick={() => { setView(id); setSearch(''); }}>{label}{id !== 'draft' && pending[id] > 0 && <Badge badge={{ count: pending[id] }} />}</button>
         ))}
       </nav>
       {view === 'trades' && hasRumors && (
@@ -61,7 +63,7 @@ export default function RealMoves({ franchise, onChange, initialView = 'done' }:
         ? <Draft franchise={franchise} onChange={onChange} />
         : view === 'trades' && showRumors
           ? <RumorsView franchise={franchise} moves={file?.moves ?? NO_MOVES} onOpenTrade={(player) => { setSearch(player); setTeam(''); setRumors(false); }} />
-          : <MoveList key={view} view={view} franchise={franchise} onChange={onChange} team={team} setTeam={setTeam} search={search} pendingOnly={initialView === 'pending'} />}
+          : <MoveList key={view} view={view} franchise={franchise} onChange={onChange} team={team} setTeam={setTeam} search={search} pendingOnly={initialView === 'pending' || initialView === 'pendingSignings'} />}
     </>
   );
 }
@@ -111,8 +113,12 @@ function MoveList({ view, franchise, onChange, team, setTeam, search, pendingOnl
     return status === 'all' || (status === 'pending' ? s === 'pending' : s === 'done');
   });
   // Depth moves stay hidden unless you ask for them, look for a player, or they are your team's.
-  const visible = q || depth ? matches : matches.filter((m) => index.level(m) > 0 || (me && teamsIn(m).includes(me)));
+  const visible = q || depth ? matches : matches.filter((m) => isKeyMove(m, index, me));
   const hidden = matches.length - visible.length;
+  const decide = (m: Move, next: Franchise, text: string) => {
+    onChange(next);
+    notify({ text, detail: moveTitle(franchise, m, index), undo: (f) => undoMove(f, m.id, m) });
+  };
 
   return (
     <>
@@ -137,8 +143,8 @@ function MoveList({ view, franchise, onChange, team, setTeam, search, pendingOnl
       <ul className="moves">
         {visible.slice(0, shown).map((m) => (
           <MoveCard key={m.id} move={m} franchise={franchise} index={index} status={index.status(m)} later={m.d > day}
-            onDone={() => onChange(doMove(franchise, m, index))}
-            onSkip={() => onChange(skipMove(franchise, m.id))}
+            onDone={() => decide(m, doMove(franchise, m, index), t('Hecho'))}
+            onSkip={() => decide(m, skipMove(franchise, m.id), t('Omitido'))}
             onUndo={() => onChange(undoMove(franchise, m.id, m))} />
         ))}
       </ul>
@@ -285,7 +291,7 @@ export function MovesCard({ franchise, day, onOpen }: { franchise: Franchise; da
   const index = useMemo(() => indexMoves(franchise, file?.moves ?? []), [franchise, file]);
   if (!file) return null;
   const me = myTeam(franchise)?.abbr;
-  const key = file.moves.filter((m) => m.k !== 'f' && m.d <= day && (index.level(m) > 0 || (me && teamsIn(m).includes(me))));
+  const key = file.moves.filter((m) => m.k !== 'f' && m.d <= day && isKeyMove(m, index, me));
   const weekAgo = new Date(new Date(`${day}T12:00:00Z`).getTime() - 6 * 86400000).toISOString().slice(0, 10);
   const week = key.filter((m) => m.d >= weekAgo).sort((a, b) => index.level(b) - index.level(a) || b.d.localeCompare(a.d));
   const pending = key.filter((m) => index.status(m) === 'pending').length;

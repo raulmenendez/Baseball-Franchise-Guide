@@ -1,6 +1,7 @@
 import type { Franchise, Player } from './types';
 import { FREE_AGENT } from './types';
-import { myTeam, teamByAbbr, teamsOf } from './league';
+import { t } from './i18n';
+import { myTeam, nickname, teamByAbbr, teamsOf } from './league';
 import { norm } from './realLineups';
 import { SEASON_END } from './schedule';
 
@@ -104,6 +105,19 @@ export function indexMoves(f: Franchise, moves: Move[]): MoveIndex {
     return best >= 80 ? 2 : best >= 73 ? 1 : 0;
   };
   return { status, player, level };
+}
+
+/** Important move: a starter or a star changes team, or it is your own team's. The rest are depth moves. */
+export const isKeyMove = (m: Move, index: MoveIndex, me?: string) => index.level(m) > 0 || (!!me && teamsIn(m).includes(me));
+
+/** Its best player and where he goes: «Tarik Skubal → Dodgers». */
+export function moveTitle(f: Franchise, m: Move, index: MoveIndex): string {
+  const ovr = (n: string) => index.player(n)?.overall ?? 0;
+  const all = movedPlayers(m);
+  if (!all.length) return teamsIn(m).join(' / ');
+  const [n, , to] = all.reduce((a, b) => (ovr(b[0]) > ovr(a[0]) ? b : a));
+  const team = teamByAbbr(f, to);
+  return `${n} → ${to === FREE_AGENT ? t('Agente libre') : team ? nickname(team) : to}`;
 }
 
 /** Marks a move as done in the game and takes its players to their new teams in the app. */

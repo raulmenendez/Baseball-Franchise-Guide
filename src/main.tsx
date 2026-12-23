@@ -5,11 +5,13 @@ import './styles.css';
 import { PrefsProvider } from './i18n';
 import { initPwaUpdates } from './pwaUpdate';
 import UpdatePrompt from './components/UpdatePrompt';
+import OfflineIndicator from './components/OfflineIndicator';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <PrefsProvider>
       <App />
+      <OfflineIndicator />
       <UpdatePrompt />
     </PrefsProvider>
   </React.StrictMode>

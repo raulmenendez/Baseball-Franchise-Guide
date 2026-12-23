@@ -6,6 +6,9 @@ import { downloadJson } from '../storage';
 import { APP_VERSION } from '../pwaUpdate';
 import { t } from '../i18n';
 import { Ic } from './Icon';
+import { badgeLabel, type NavBadges } from '../badges';
+import { notify } from '../notices';
+import Badge from './Badge';
 import Preferences from './Preferences';
 import TeamBadge from './TeamBadge';
 
@@ -24,6 +27,7 @@ interface Props {
   tab: Tab;
   go: (x: Tab) => void;
   sections: { id: Tab; label: string }[];
+  badges: NavBadges;
 }
 
 const nameOf = (f: Franchise) => { const tm = myTeam(f); return tm ? nickname(tm) : f.team; };
@@ -32,7 +36,7 @@ const nameOf = (f: Franchise) => { const tm = myTeam(f); return tm ? nickname(tm
  * Header like the basketball app's. Phone: menu, season pill and the cup (standings).
  * Tablet: the same plus the brand and the settings icon. PC: brand, sections and settings.
  */
-export default function Header({ franchise, onChange, saves, onOpenSave, onBack, onDelete, wide, tab, go, sections }: Props) {
+export default function Header({ franchise, onChange, saves, onOpenSave, onBack, onDelete, wide, tab, go, sections, badges }: Props) {
   const [drawer, setDrawer] = useState(false);
   const [settings, setSettings] = useState(false);
   const [sheet, setSheet] = useState<'saves' | 'team' | null>(null);
@@ -46,6 +50,7 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
     return () => document.removeEventListener('pointerdown', onDown);
   }, [settings]);
 
+  const cupLabel = badges.standings ? `${t('Clasificación')}, ${badgeLabel(badges.standings)}` : t('Clasificación');
   const close = () => { setDrawer(false); setSettings(false); };
   const item = (id: Tab, icon: typeof Trophy, label: string) => (
     <button key={id} className={`mn-item ${tab === id ? 'on' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => { close(); go(id); }}>
@@ -92,7 +97,7 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
           {wide && (
             <nav className="topnav" aria-label={t('Secciones')}>
               {sections.map((x) => (
-                <button key={x.id} className={tab === x.id ? 'on' : ''} aria-current={tab === x.id ? 'page' : undefined} onClick={() => go(x.id)}>{t(x.label)}</button>
+                <button key={x.id} className={tab === x.id ? 'on' : ''} aria-current={tab === x.id ? 'page' : undefined} onClick={() => go(x.id)}>{t(x.label)}<Badge badge={badges[x.id]} /></button>
               ))}
             </nav>
           )}
@@ -109,7 +114,7 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
             )}
           </div>
           {!wide && (
-            <button className={`tb-round ${tab === 'standings' ? 'on' : ''}`} onClick={() => go('standings')} aria-current={tab === 'standings' ? 'page' : undefined} aria-label={t('Clasificación')} title={t('Clasificación')}><Trophy size={20} aria-hidden /></button>
+            <button className={`tb-round ${tab === 'standings' ? 'on' : ''}`} onClick={() => go('standings')} aria-current={tab === 'standings' ? 'page' : undefined} aria-label={cupLabel} title={cupLabel}><Trophy size={20} aria-hidden /><Badge badge={badges.standings} /></button>
           )}
         </div>
         <div className="tb-stripes" aria-hidden />
@@ -205,18 +210,19 @@ function Backup({ franchise, onChange, onDelete, onDone }: { franchise: Franchis
       data = JSON.parse(await file.text()) as Franchise;
       if (!Array.isArray(data.players)) throw new Error();
     } catch {
-      window.alert(t('Ese archivo no es una copia válida de la app.'));
+      notify(t('Ese archivo no es una copia válida de la app.'));
       return;
     }
     if (!window.confirm(t('Esto reemplaza los datos actuales por la copia de "{name}" ({n} jugadores). ¿Seguir?', { name: data.name, n: data.players.length }))) return;
     onChange({ ...data, id: franchise.id });
+    notify(t('Copia restaurada.'));
     onDone();
   };
   return (
     <div className="mn-backup">
       <p className="muted">{t('Los datos se guardan solo en este dispositivo. Exporta una copia para pasarla a otro (del PC al móvil, por ejemplo).')}</p>
       <div className="mn-two">
-        <button onClick={() => downloadJson(`${franchise.team}-${franchise.season}.json`.replace(/\s+/g, '_'), franchise)}><Ic as={Download} />{t('Exportar')}</button>
+        <button onClick={() => { downloadJson(`${franchise.team}-${franchise.season}.json`.replace(/\s+/g, '_'), franchise); notify(t('Copia exportada.')); }}><Ic as={Download} />{t('Exportar')}</button>
         <label className="filebtn"><Ic as={Upload} />{t('Restaurar')}<input type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) restore(f); }} /></label>
       </div>
       <button className="danger" onClick={onDelete}><Ic as={Trash2} />{t('Borrar franquicia')}</button>

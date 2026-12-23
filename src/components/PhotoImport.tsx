@@ -10,6 +10,7 @@ import { closestPlayer, mergeByName } from '../players';
 import { newId } from '../storage';
 import TeamSelect from './TeamSelect';
 import { rivalTeams } from '../league';
+import { notify } from '../notices';
 import { t } from '../i18n';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onDone: () => void }
@@ -83,6 +84,7 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
       return { ...p, overall: r.ovr ?? old.overall, age: r.age ?? old.age, bats: r.bats ?? old.bats, throws: r.throws ?? old.throws, contract: r.salary !== undefined ? p.contract : old.contract, potential: r.potential ?? old.potential, secondaryPositions: old.secondaryPositions };
     });
     onChange({ ...franchise, players: mergeByName(franchise.players, merged) });
+    notify(t('Importados {n} jugadores.', { n: merged.length }));
     onDone();
   };
 
