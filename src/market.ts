@@ -3,11 +3,18 @@ import { isMine, type Franchise, type Player, type Position, type Strategy } fro
 import { t } from './i18n';
 
 const POT_BONUS: Record<string, number> = { A: 6, B: 3, C: 1, D: 0 };
+/** Points a young player still has to gain, from his potential: a letter, or a number like his overall. */
+function potBonus(p: Player): number {
+  const n = Number(p.potential);
+  if (n >= 30) return Math.min(8, Math.max(0, (n - p.overall) / 2.5));
+  return POT_BONUS[(p.potential ?? '').charAt(0)] ?? 1;
+}
+/** Worth waiting for: A or B, or a number well above his overall. */
+export const hasUpside = (p: Player) => !!p.potential && potBonus(p) >= 3;
 
 /** OVR a player is worth looking ahead: young players with potential count higher, veterans lower. */
 export function effectiveOvr(p: Player, strategy: Strategy = 'balanced'): number {
-  const pot = POT_BONUS[(p.potential ?? '').charAt(0)] ?? 1;
-  const youth = p.age <= 25 ? (pot * (26 - p.age)) / 4 : 0;
+  const youth = p.age <= 25 ? (potBonus(p) * (26 - p.age)) / 4 : 0;
   const decline = p.age >= 31 ? (p.age - 30) * 1.5 : 0;
   const w = strategy === 'win' ? 0.5 : strategy === 'rebuild' ? 1.5 : 1;
   return p.overall + youth * w - decline * w;
@@ -68,7 +75,7 @@ export function evaluateFit(p: Player, f: Franchise, depth: PositionDepth[] = de
   } else if (best) {
     add(t('No supera a tus titulares en {pos}; sería suplente', { pos: best.position }), 'con');
   }
-  if (p.age <= 25 && (p.potential === 'A' || p.potential === 'B')) add(t('Joven con potencial {p}', { p: p.potential }));
+  if (p.age <= 25 && hasUpside(p)) add(t('Joven con potencial {p}', { p: p.potential! }));
   if (p.age >= 33) add(t('Veterano ({n} años): rendimiento a corto plazo', { n: p.age }));
   if (p.contract.salary > fairSalary(p.overall) * 1.3) add(t('Caro para su nivel'), 'con');
   else if (p.contract.salary < fairSalary(p.overall) * 0.6 && p.contract.salary > 0) add(t('Contrato barato para su nivel'));

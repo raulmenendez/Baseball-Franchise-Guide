@@ -20,7 +20,7 @@ interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: 
 export default function Agenda({ franchise, onChange, goTo, onEvaluateTrade, onOpenGameDay, calendarSignal = 0 }: Props) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [calOpen, setCalOpen] = useState(false);
-  useEffect(() => { loadSchedule().then(setSchedule); }, []);
+  useEffect(() => { loadSchedule(franchise.season).then(setSchedule); }, [franchise.season]);
   // The centre button of the bottom bar opens the calendar when you are already on the agenda
   const firstSignal = useRef(calendarSignal);
   useEffect(() => { if (calendarSignal !== firstSignal.current) setCalOpen(true); }, [calendarSignal]);

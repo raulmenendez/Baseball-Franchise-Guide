@@ -56,13 +56,15 @@ export interface Player {
   secondaryPositions: Position[];
   age: number;
   overall: number;
-  potential?: string; // A, B, C, D in the game
+  potential?: string; // A, B, C, D, or a number
   bats: Hand;
   throws: Hand;
   level: Level;
   contract: Contract;
   ratings: Ratings;
   notes?: string;
+  /** Season of the save when you last read or typed him; without it, he is as the first season began */
+  seen?: number;
   /** Where the player is: undefined = your team, 'FA' = free agent, 'RET' = retired, otherwise another team's name */
   team?: string;
 }
@@ -113,6 +115,8 @@ export interface Franchise {
   franchisePlayers?: Record<string, string[]>;
   /** How the assistant weighs now vs. future */
   strategy?: Strategy;
+  /** Seasons already played in this save */
+  past?: { season: number; team?: string; results?: Franchise['results']; saveStandings?: Franchise['saveStandings'] }[];
   /** Scout mode: tell me when the real season shows a new hidden gem */
   scout?: boolean;
   players: Player[];

@@ -12,6 +12,7 @@ import StandingsEditor from './StandingsEditor';
 import { compareWithReal, saveRows, type RealCompare } from '../saveStandings';
 import { leaguePlaces, markRealSeen, newResults, placeChanges, readRealSeen } from '../realNews';
 import { badgeText } from '../badges';
+import { isFirstSeason } from '../season';
 import { t } from '../i18n';
 
 type View = 'mine' | 'real' | 'power' | 'results' | 'week';
@@ -27,15 +28,18 @@ export const showStandingsView = (v: View) => { try { localStorage.setItem(VIEW_
  * a power ranking, the real results and the games of the coming week. */
 export default function Standings({ franchise, onChange }: { franchise: Franchise; onChange: (f: Franchise) => void }) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
-  useEffect(() => { loadSchedule().then(setSchedule); }, []);
+  useEffect(() => { loadSchedule(franchise.season).then(setSchedule); }, [franchise.season]);
   const me = myTeam(franchise);
   const teams = teamsOf(franchise);
   const day = franchise.currentDate ?? OPENING_DAY;
   const save = useMemo(() => (schedule && me ? saveRows(franchise, schedule[me.abbr] ?? []) : franchise.saveStandings?.rows), [franchise, schedule, me]);
-  const [view, setView] = useState<View>(() => {
+  const [picked, setView] = useState<View>(() => {
     const v = localStorage.getItem(VIEW_KEY) as View | null;
     return v && VIEWS.includes(v) ? v : 'mine';
   });
+  // From the second season on there is no real league to look at: only yours.
+  const first = isFirstSeason(franchise);
+  const view = first ? picked : 'mine';
   /** Editor open: every team, or just one. */
   const [editing, setEditing] = useState<{ only?: string } | null>(null);
   const pickView = (v: View) => { setView(v); showStandingsView(v); };
@@ -58,7 +62,7 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
   const head = (
     <header className="pagehead hwhead st-head">
       <div>
-        <small><Ic as={Trophy} />{t('Temporada')} 2026</small>
+        <small><Ic as={Trophy} />{t('Temporada')} {franchise.season}</small>
         <h1>{t('Clasificación')}</h1>
       </div>
       {schedule && (
@@ -93,13 +97,13 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
       {head}
       <NewsStrip franchise={franchise} fresh={fresh} changes={changes} onResults={() => pickView('results')}
         onStandings={() => { if (mode === 'div') setMode((me?.league as Mode) ?? 'Liga Americana'); pickView('real'); }} />
-      <SectionTabs active={view}><div className="st-views" role="tablist">
+      {first && <SectionTabs active={view}><div className="st-views" role="tablist">
         {VIEWS.map((v) => (
           <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => pickView(v)}>
             {t(VIEW_LABEL[v])}{v === 'results' && fresh > 0 && view !== 'results' && <span className="nbadge">{badgeText(fresh)}</span>}
           </button>
         ))}
-      </div></SectionTabs>
+      </div></SectionTabs>}
 
       {view === 'mine' && (
         <MyLeague franchise={franchise} schedule={schedule} save={save} mode={mode} modeTabs={modeTabs} divisions={divisions} onEdit={(only) => setEditing({ only })} />
@@ -125,10 +129,10 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
       {view === 'results' && <section className="st-card"><Results franchise={franchise} schedule={schedule} initialDay={lastDay} /></section>}
       {view === 'week' && <section className="st-card"><Week franchise={franchise} schedule={schedule} from={day} lines={lines} save={save} /></section>}
 
-      <p className="st-note">
+      {first && <p className="st-note">
         {lastDay ? t('Liga real hasta el {date}', { date: longDate(lastDay) }) : t('La temporada real aún no ha empezado en tu día.')}
         {' · '}{t('Fuente: MLB Stats API')}
-      </p>
+      </p>}
       {editing && <StandingsEditor franchise={franchise} rows={save ?? {}} only={editing.only} onChange={onChange} onClose={() => setEditing(null)} />}
     </div>
   );

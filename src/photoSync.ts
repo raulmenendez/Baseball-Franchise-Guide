@@ -5,9 +5,10 @@
 import { DEFAULT_PREP, greenShare, loadImage, prepScale, preprocess, recognize, recognizeRegion, type OcrWord } from './ocr';
 import { parseRosterText, type OcrRow } from './rosterOcr';
 import { readLineupsScreen, type LineupsScreen } from './lineupsScreen';
+import { matchPlayer, teamOfNames } from './players';
 import { teamsOf, myTeam, nickname, type LeagueTeam } from './league';
 import { gameKey, type Game } from './schedule';
-import type { Franchise } from './types';
+import { FREE_AGENT, type Franchise } from './types';
 import { t } from './i18n';
 
 export type PhotoKind = 'standings' | 'results' | 'calendar' | 'roster';
@@ -434,7 +435,8 @@ export async function readSyncPhoto(file: File, f: Franchise, games: Game[], onP
     return { kind: 'calendar', text, standings: [], results: calendarResults(grid.games, games), roster: [] };
   }
   const cal = parseCalendarWords(words, Number(day.slice(0, 4)) || 2026, Number(day.slice(5, 7)) - 1);
-  const roster = parseRosterText(text).filter((r) => r.pos && r.name.length >= 3);
+  // Contracts and free agency screens may leave the position out: a player you already have needs none.
+  const roster = parseRosterText(text).filter((r) => r.name.length >= 3 && (r.pos || matchPlayer(r.name, [], f.players))).map((r) => ({ ...r, include: true }));
   // A month grid with scores in its squares is the calendar: its results go to the days.
   if (cal.labels >= 5 && cal.games.length >= 1) {
     return { kind: 'calendar', text, standings: [], results: calendarResults(cal.games, games), roster: [] };
@@ -446,6 +448,9 @@ export async function readSyncPhoto(file: File, f: Franchise, games: Game[], onP
   else if (roster.length >= 3) kind = 'roster';
   // A roster screen usually names its team in the header
   const header = text.split(/\r?\n/).slice(0, 6).join(' ');
-  const rosterTeam = kind === 'roster' ? matchTeam(header, teams)?.name : undefined;
+  // or belongs to the free agents; if not, the names tell.
+  const byNames = kind === 'roster' ? teamOfNames(roster.map((r) => r.name), f.players) : undefined;
+  const rosterTeam = kind !== 'roster' ? undefined : /free\s*agen|agentes?\s+libres?/i.test(header) ? FREE_AGENT
+    : matchTeam(header, teams)?.name ?? (byNames === '' ? myTeam(f)?.name : byNames);
   return { kind, text, standings, results, roster, rosterTeam };
 }

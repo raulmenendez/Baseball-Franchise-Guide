@@ -65,9 +65,9 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
   const [real, setReal] = useState<{ moves: MovesFile | null; schedule: Schedule } | null>(null);
   useEffect(() => {
     let on = true;
-    Promise.all([loadMoves(), loadSchedule()]).then(([moves, schedule]) => on && setReal({ moves, schedule }));
+    Promise.all([loadMoves(), loadSchedule(franchise.season)]).then(([moves, schedule]) => on && setReal({ moves, schedule }));
     return () => { on = false; };
-  }, []);
+  }, [franchise.season]);
   const moves = useMemo(() => real?.moves?.moves ?? [], [real]);
   const index = useMemo(() => indexMoves(franchise, moves), [franchise, moves]);
   const pending = useMemo(() => pendingMoves(franchise, moves, index, day), [franchise, moves, index, day]);

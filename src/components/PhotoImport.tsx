@@ -17,7 +17,7 @@ interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onDone
 
 export default function PhotoImport({ franchise, onChange, onDone }: Props) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
-  useEffect(() => { loadSchedule().then(setSchedule); }, []);
+  useEffect(() => { loadSchedule(franchise.season).then(setSchedule); }, [franchise.season]);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [prep, setPrep] = useState<PrepOptions>(DEFAULT_PREP);
   const [busy, setBusy] = useState(false);
@@ -72,7 +72,8 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
     const players: Player[] = chosen.map((r) => ({
       id: newId(), name: r.name, primaryPosition: r.pos as Position, secondaryPositions: [],
       age: r.age ?? 25, overall: r.ovr ?? 50, potential: r.potential, bats: r.bats ?? 'R', throws: r.throws ?? 'R', level,
-      contract: { salary: r.salary ?? 0, yearsLeft: dest === 'FA' ? 0 : r.years ?? 1, status: dest === 'FA' ? 'Agente libre' : 'Firmado' }, ratings: {},
+      contract: { salary: r.salary ?? 0, yearsLeft: dest === 'FA' ? 0 : r.years ?? (r.salary !== undefined ? 1 : 0), status: dest === 'FA' ? 'Agente libre' : 'Firmado' }, ratings: {},
+      seen: franchise.season,
       team: dest === 'FA' ? 'FA' : dest === 'other' ? otherTeam.trim() || t('Otro equipo') : undefined,
     }));
     // keep what the user already had for existing players (contract, ratings) unless the photo shows it
@@ -81,7 +82,7 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
       const old = existing.get(p.name.trim().toLowerCase());
       if (!old) return p;
       const r = chosen.find((x) => x.name === p.name)!;
-      return { ...p, overall: r.ovr ?? old.overall, age: r.age ?? old.age, bats: r.bats ?? old.bats, throws: r.throws ?? old.throws, contract: r.salary !== undefined ? p.contract : old.contract, potential: r.potential ?? old.potential, secondaryPositions: old.secondaryPositions };
+      return { ...p, overall: r.ovr ?? old.overall, age: r.age ?? old.age, bats: r.bats ?? old.bats, throws: r.throws ?? old.throws, seen: franchise.season, team: p.team, contract: { ...(r.salary !== undefined || dest === 'FA' ? p.contract : old.contract), ...(r.years !== undefined && dest !== 'FA' ? { yearsLeft: r.years } : r.salary !== undefined && dest !== 'FA' ? { yearsLeft: old.contract.yearsLeft } : {}) }, potential: r.potential ?? old.potential, secondaryPositions: old.secondaryPositions };
     });
     onChange({ ...franchise, players: mergeByName(franchise.players, merged) });
     notify(t('Importados {n} jugadores.', { n: merged.length }));
@@ -154,7 +155,7 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
               </div>
               <div className="tablewrap">
                 <table className="roster ocr">
-                  <thead><tr><th></th><th>{t('Nombre')}</th><th>Pos</th><th>OVR</th><th>{t('Edad')}</th><th></th></tr></thead>
+                  <thead><tr><th></th><th>{t('Nombre')}</th><th>Pos</th><th>OVR</th><th>{t('Edad')}</th><th>Pot</th><th>M$</th><th>{t('Años')}</th><th></th></tr></thead>
                   <tbody>
                     {rows.map((r, i) => (
                       <tr key={i} className={r.include ? '' : 'off'}>
@@ -168,6 +169,9 @@ export default function PhotoImport({ franchise, onChange, onDone }: Props) {
                         </td>
                         <td><input type="number" className={r.ovr === undefined ? 'missing' : ''} value={r.ovr ?? ''} onChange={(e) => setRow(i, { ovr: e.target.value ? Number(e.target.value) : undefined })} /></td>
                         <td><input type="number" className={r.age === undefined ? 'missing' : ''} value={r.age ?? ''} onChange={(e) => setRow(i, { age: e.target.value ? Number(e.target.value) : undefined })} /></td>
+                        <td><input value={r.potential ?? ''} maxLength={2} onChange={(e) => setRow(i, { potential: e.target.value.toUpperCase() || undefined })} /></td>
+                        <td><input type="number" step="0.1" value={r.salary ?? ''} onChange={(e) => setRow(i, { salary: e.target.value ? Number(e.target.value) : undefined })} /></td>
+                        <td><input type="number" value={r.years ?? ''} onChange={(e) => setRow(i, { years: e.target.value ? Number(e.target.value) : undefined })} /></td>
                         <td className="muted" title={[...r.warnings, r.raw].join(' · ')}>{r.warnings.length ? <Ic as={TriangleAlert} className="warnic" /> : ''}</td>
                       </tr>
                     ))}

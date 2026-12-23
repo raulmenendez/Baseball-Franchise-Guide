@@ -14,9 +14,11 @@ export interface Game {
 export type Schedule = Record<string, Game[]>;
 
 let cache: Promise<Schedule> | null = null;
+const NO_SCHEDULE = Promise.resolve<Schedule>({});
 
-/** Loaded on demand so the 140 KB file isn't part of the first download. */
-export function loadSchedule(): Promise<Schedule> {
+/** Loaded on demand so the 140 KB file isn't part of the first download. Only the first season has one: later ones are made up by the game. */
+export function loadSchedule(season = SEASON): Promise<Schedule> {
+  if (season !== SEASON) return NO_SCHEDULE;
   cache ??= import('./data/schedule-2026.json').then((m) => {
     const raw = (m.default ?? m) as unknown as { teams: Record<string, [string, string, number, number | null, number | null, number][]> };
     const out: Schedule = {};
@@ -42,6 +44,17 @@ export const KEY_DATES = [
   { date: '2026-09-27', label: 'Fin', long: 'Fin de la temporada regular', tip: 'Prepara los contratos que acaban y la agencia libre.' },
   { date: '2026-09-29', label: 'Playoffs', long: 'Empiezan los playoffs', tip: '' },
 ] as const;
+export type KeyDate = Omit<(typeof KEY_DATES)[number], 'date'> & { date: string };
+
+/** Key dates of a season of the save. After the first one they are approximate: the same weekday closest to the 2026 date. */
+export function keyDates(season: number): readonly KeyDate[] {
+  if (season === SEASON) return KEY_DATES;
+  return KEY_DATES.map((k) => {
+    const same = `${season}${k.date.slice(4)}`;
+    const off = (new Date(same + 'T12:00:00').getDay() - new Date(k.date + 'T12:00:00').getDay() + 7) % 7;
+    return { ...k, date: addDays(same, off > 3 ? 7 - off : -off) };
+  });
+}
 
 export const today = () => {
   const d = new Date();
@@ -70,7 +83,7 @@ export const weekday = (iso: string) => WEEKDAYS[getLang()][new Date(iso + 'T12:
 export const longDate = (iso: string) =>
   new Date(iso + 'T12:00:00').toLocaleDateString(getLang() === 'en' ? 'en-US' : 'es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 /** Text of a key date in the current language. */
-export const keyText = (k: (typeof KEY_DATES)[number]) => ({ label: t(k.label), long: t(k.long), tip: k.tip ? t(k.tip) : '' });
+export const keyText = (k: KeyDate) => ({ label: t(k.label), long: t(k.long), tip: k.tip ? t(k.tip) : '' });
 
 /** Wins and losses from a list of games, using real results or your save's results. */
 export function record(games: Game[], pick: (g: Game) => [number, number] | null) {

@@ -526,7 +526,7 @@ function GamesStrip({ franchise, m, onPick, onCalendar }: { franchise: Franchise
 /** Full preview of a game (Game Day page). */
 export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; showBack: boolean }) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
-  useEffect(() => { loadSchedule().then(setSchedule); }, []);
+  useEffect(() => { loadSchedule(franchise.season).then(setSchedule); }, [franchise.season]);
   const [picked, setPicked] = useState<string | null>(null);
   // The save moved to another day (from the agenda column or the calendar): follow the next game again.
   const [shownDay, setShownDay] = useState(franchise.currentDate);
@@ -539,7 +539,7 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
   const head = (
     <>
       {showBack && <button className="backlink" onClick={onBack}>‹ {t('Agenda')}</button>}
-      <header className="pagehead hwhead"><small><Ic as={Baseball} />{t('Temporada')} 2026</small><h1>{t('Día de partido')}</h1></header>
+      <header className="pagehead hwhead"><small><Ic as={Baseball} />{t('Temporada')} {franchise.season}</small><h1>{t('Día de partido')}</h1></header>
     </>
   );
   if (!schedule) return <>{head}<p className="muted">{t('Cargando calendario…')}</p></>;

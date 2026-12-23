@@ -71,7 +71,7 @@ export const isShining = (g: Gem) => !g.cooled && !g.star;
 
 /** Gems the real season had shown by `day`: the most useful for your team first, then the ones who are stars by now and the ones who cooled off. */
 export function findGems(f: Franchise, file: GemFile | null, day: string, depth: PositionDepth[] = depthChart(f.players)): Gem[] {
-  if (!file) return [];
+  if (!file || f.season !== file.season) return [];
   const byName = new Map<string, Player>();
   for (const p of f.players) {
     const k = norm(p.name);
