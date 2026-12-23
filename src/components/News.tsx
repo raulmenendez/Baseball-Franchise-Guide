@@ -28,8 +28,10 @@ export default function News({ saveId, onOpen, ...now }: Props) {
   const rows = ROWS.filter((r) => now[r.id] > 0);
   if (!rows.length || (dismissed && rows.every((r) => now[r.id] <= (dismissed[r.id] ?? 0)))) return null;
   const dismiss = () => {
-    try { sessionStorage.setItem(key, JSON.stringify(now)); } catch { /* ignore */ }
-    setDismissed(now);
+    // Only the rows on screen: the others may be left out in this section and come back in another.
+    const next = { ...now, ...dismissed, ...Object.fromEntries(rows.map((r) => [r.id, now[r.id]])) };
+    try { sessionStorage.setItem(key, JSON.stringify(next)); } catch { /* ignore */ }
+    setDismissed(next);
   };
   return (
     <section className="news" aria-label={t('Novedades de la liga real')}>

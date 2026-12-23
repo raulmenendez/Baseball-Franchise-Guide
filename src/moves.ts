@@ -3,7 +3,7 @@ import { FREE_AGENT, RETIRED } from './types';
 import { t } from './i18n';
 import { myTeam, nickname, teamByAbbr, teamsOf } from './league';
 import { norm } from './realLineups';
-import { SEASON_END } from './schedule';
+import { SEASON, SEASON_END } from './schedule';
 
 /** Real moves of the 2026 season and its draft (scripts/build-moves.mjs), to copy them in the save. */
 export type Extra = 'cash' | 'ptbnl' | 'intl' | 'other';
@@ -37,6 +37,15 @@ const cached = <T,>(file: string) => {
 };
 export const loadMoves = cached<MovesFile>('moves-2026.json');
 export const loadDraft = cached<DraftFile>('draft-2026.json');
+
+/** Opening Day of the season after the real one: from then on, there is nothing real left to follow. */
+const NEXT_OPENING_DAY = '2027-03-25';
+/** Whether the save is still in its first season (or the winter after it), the one the real moves belong to. */
+export const inRealSeason = (f: Franchise) => f.season === SEASON && (f.currentDate ?? '') < NEXT_OPENING_DAY;
+
+/** Section of the app that lists a move */
+export type MovesSection = 'trades' | 'signings' | 'retirements';
+export const sectionOf = (m: Move): MovesSection => (m.k === 't' ? 'trades' : m.k === 'x' ? 'retirements' : 'signings');
 
 /** Players a move takes somewhere: [name, position, team it goes to ('FA' when released, 'RET' when retired)]. */
 export const movedPlayers = (m: Move): [string, string, string][] =>
@@ -118,13 +127,17 @@ export function indexMoves(f: Franchise, moves: Move[]): MoveIndex {
 /** Important move: a starter or a star changes team, a big leaguer retires, or it is your own team's. The rest are depth moves. */
 export const isKeyMove = (m: Move, index: MoveIndex, me?: string) => (m.k === 'x' && !m.minor) || index.level(m) > 0 || (!!me && teamsIn(m).includes(me));
 
+/** Its best player: [name, position, where he goes]. */
+export function headliner(m: Move, index: MoveIndex): [string, string, string] {
+  const ovr = (n: string) => index.player(n)?.overall ?? 0;
+  return movedPlayers(m).reduce((a, b) => (ovr(b[0]) > ovr(a[0]) ? b : a), ['', '', ''] as [string, string, string]);
+}
+
 /** Its best player and where he goes: «Tarik Skubal → Dodgers». */
 export function moveTitle(f: Franchise, m: Move, index: MoveIndex): string {
   if (m.k === 'x') return t('{name} se retira', { name: m.n });
-  const ovr = (n: string) => index.player(n)?.overall ?? 0;
-  const all = movedPlayers(m);
-  if (!all.length) return teamsIn(m).join(' / ');
-  const [n, , to] = all.reduce((a, b) => (ovr(b[0]) > ovr(a[0]) ? b : a));
+  const [n, , to] = headliner(m, index);
+  if (!n) return teamsIn(m).join(' / ');
   const team = teamByAbbr(f, to);
   return `${n} → ${to === FREE_AGENT ? t('Agente libre') : team ? nickname(team) : to}`;
 }
