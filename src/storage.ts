@@ -21,6 +21,17 @@ export function saveFranchises(list: Franchise[]): boolean {
   }
 }
 
+const OPEN_KEY = 'bfg-open-save';
+/** The save you had open on this device; the first one if there is none. */
+export function lastOpenSave(list: Franchise[]): string | null {
+  let id: string | null = null;
+  try { id = localStorage.getItem(OPEN_KEY); } catch { /* ignore */ }
+  return (list.find((f) => f.id === id) ?? list[0])?.id ?? null;
+}
+export function rememberOpenSave(id: string) {
+  try { localStorage.setItem(OPEN_KEY, id); } catch { /* ignore */ }
+}
+
 export const newId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()

@@ -2,24 +2,26 @@ import { Ic, Baseball } from './components/Icon';
 import { ArrowLeftRight, CalendarDays, Camera, PenLine } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Franchise } from './types';
-import { loadFranchises, saveFranchises, newId } from './storage';
+import { lastOpenSave, loadFranchises, newId, rememberOpenSave, saveFranchises } from './storage';
 import FranchiseView from './components/FranchiseView';
 import { demoFranchise } from './demo';
 import { byDivision, defaultTeams, myTeam, nickname, type LeagueTeam } from './league';
+import SaveInfo from './components/SaveInfo';
 import TeamBadge from './components/TeamBadge';
 import Disclaimer from './components/Disclaimer';
 import { OPENING_DAY } from './schedule';
 import { loadRosters, rosterPlayers } from './rosters';
 import { t, usePrefs } from './i18n';
 import { QuickPrefs } from './components/Preferences';
-import { CloudConflictDialog, CloudSyncPanel } from './components/CloudSync';
+import { ChooseSaveDialog, CloudConflictDialog, CloudSyncPanel } from './components/CloudSync';
 import { connectSaves, noteSaves, useCloudSync } from './cloud/sync';
 import { notify } from './notices';
 
 export default function App() {
   usePrefs(); // re-render everything when the language or theme changes
   const [franchises, setFranchises] = useState<Franchise[]>(loadFranchises);
-  const [openId, setOpenId] = useState<string | null>(() => loadFranchises()[0]?.id ?? null);
+  const [openId, setOpenId] = useState<string | null>(() => lastOpenSave(loadFranchises()));
+  useEffect(() => { if (openId) rememberOpenSave(openId); }, [openId]);
 
   const synced = useCloudSync().user !== null;
 
@@ -70,6 +72,7 @@ export default function App() {
   if (open) return (
     <>
       <FranchiseView key={open.id} franchise={open} onChange={update} saves={franchises} onOpenSave={setOpenId} onBack={() => setOpenId(null)} onDelete={() => remove(open.id)} />
+      <ChooseSaveDialog saves={franchises} openId={open.id} onOpen={setOpenId} />
       <CloudConflictDialog />
     </>
   );
@@ -102,7 +105,7 @@ export default function App() {
                 return (
                   <button key={f.id} className="save" onClick={() => setOpenId(f.id)} style={{ borderColor: tm?.color }}>
                     <TeamBadge team={tm} />
-                    <span><strong>{f.team}</strong><small>{t('Temporada')} {f.season} · {t('{n} jugadores', { n: f.players.filter((p) => !p.team).length })}</small></span>
+                    <SaveInfo save={f} />
                     <span className="go">›</span>
                   </button>
                 );

@@ -1,8 +1,10 @@
 import { Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react';
-import { resolveConflict, signInToSync, signOutOfSync, useCloudSync } from '../cloud/sync';
+import { finishChoosing, resolveConflict, signInToSync, signOutOfSync, useCloudSync } from '../cloud/sync';
 import { getLang, t, usePrefs } from '../i18n';
 import { myTeam } from '../league';
 import type { Franchise } from '../types';
+import { OPENING_DAY } from '../schedule';
+import SaveInfo from './SaveInfo';
 import TeamBadge from './TeamBadge';
 
 function GoogleMark() {
@@ -58,6 +60,32 @@ export function CloudSyncPanel() {
 
 const when = (d: string | number) => new Date(d).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const day = (f: Franchise) => (f.currentDate ? new Date(`${f.currentDate}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }) : null);
+
+/** First sign-in on a device that already had a save: pick the one to go on with. None is deleted. */
+export function ChooseSaveDialog({ saves, openId, onOpen }: { saves: Franchise[]; openId: string; onOpen: (id: string) => void }) {
+  usePrefs();
+  const { choose, conflicts } = useCloudSync();
+  if (!choose || conflicts.length || saves.length < 2) return null;
+  const progress = (f: Franchise) => `${f.season} ${f.currentDate ?? OPENING_DAY} ${f.updatedAt}`;
+  const list = [...saves].sort((a, b) => progress(b).localeCompare(progress(a))); // furthest on first
+  return (
+    <div className="modal top">
+      <div className="sheet cs-conflict" role="alertdialog" aria-modal="true" aria-labelledby="cs-choose">
+        <h2 id="cs-choose">{t('¿Con qué partida sigues aquí?')}</h2>
+        <p className="muted">{t('Tu cuenta y este dispositivo tenían partidas distintas. No se borra ninguna: las demás quedan en Tus partidas.')}</p>
+        <div className="saves">
+          {list.map((f) => (
+            <button key={f.id} className="save" style={{ borderLeftColor: myTeam(f)?.color }} onClick={() => { onOpen(f.id); finishChoosing(); }}>
+              <TeamBadge team={myTeam(f)} />
+              <SaveInfo save={f} note={f.id === openId ? t('Abierta ahora en este dispositivo') : t('Cambiada el {d}', { d: when(f.updatedAt) })} />
+              <span className="go">›</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /** A save changed on two devices without syncing in between: pick which to keep. */
 export function CloudConflictDialog() {
