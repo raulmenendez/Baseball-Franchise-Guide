@@ -7,6 +7,8 @@ import { myTeam, nickname, teamByAbbr, type LeagueTeam } from '../league';
 import { OPENING_DAY, gameKey, loadSchedule, realResult, record, shortDate, weekday, type Game, type Schedule } from '../schedule';
 import { battingOrder, divisionRank, gameKeys, lineupDuels, namedOnly, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type DuelSource, type Key } from '../gameday';
 import TeamBadge from './TeamBadge';
+import { FranchiseBadge } from './Stars';
+import { leagueStars } from '../stars';
 import { saveRows } from '../saveStandings';
 import ScoreSheet from './ScoreSheet';
 import SeasonCalendar from './SeasonCalendar';
@@ -150,7 +152,40 @@ function Tally({ duels, me, rival }: { duels: Duel[]; me: LeagueTeam; rival?: Le
   return <p className="tally">◀ {nickname(me)} · {t('Ganas {a} de {n} duelos', { a: won, n: both.length })}{lost ? ` · ${t('pierdes {b}', { b: lost })}` : ''} · {rival ? nickname(rival) : ''} ▶</p>;
 }
 
-function DuelRow({ label, a, b, wasA, wasB, ca, cb }: { label: string; a?: Player; b?: Player; wasA?: string; wasB?: string; ca: string; cb: string }) {
+/** Ids of every team's franchise players, to mark them in the game. */
+function useFranchiseIds(franchise: Franchise) {
+  return useMemo(() => new Set(leagueStars(franchise).flatMap((s) => s.franchise.map((p) => p.id))), [franchise]);
+}
+
+/** The best three of each side among the starters of this game, franchise players first. */
+function GameStars({ m, ids, ca, cb }: { m: Matchup; ids: Set<string>; ca: string; cb: string }) {
+  const best = (side: 'mine' | 'theirs') => {
+    const all = [m.sp![side], ...m.duels!.map((d) => d[side])].filter((p): p is Player => !!p && p.overall > 0);
+    return [...new Map(all.map((p) => [p.id, p])).values()].sort((x, y) => Number(ids.has(y.id)) - Number(ids.has(x.id)) || y.overall - x.overall).slice(0, 3);
+  };
+  const sides = [{ team: m.me, color: ca, list: best('mine') }, { team: m.rival, color: cb, list: best('theirs') }];
+  if (sides.every((x) => !x.list.length)) return null;
+  return (
+    <section className="card">
+      <h3 className="sectiontitle">{t('Estrellas del partido')}</h3>
+      <div className="gst">
+        {sides.map(({ team, color, list }, i) => (
+          <div key={i}>
+            <span className="gst-team"><TeamBadge team={team} size="sm" />{team ? nickname(team) : m.game!.rival}</span>
+            <ul>
+              {list.map((p) => (
+                <li key={p.id}><b style={{ background: color }}>{p.overall}</b><span>{short(p.name)}</span>{ids.has(p.id) && <FranchiseBadge short />}<small>{p.primaryPosition}</small></li>
+              ))}
+            </ul>
+            {!list.length && <p className="muted small-print">{t('Sin jugadores con media en tu partida.')}</p>}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function DuelRow({ label, a, b, wasA, wasB, ca, cb, stars }: { stars: Set<string>; label: string; a?: Player; b?: Player; wasA?: string; wasB?: string; ca: string; cb: string }) {
   const [open, setOpen] = useState(false);
   const win = a?.overall && b?.overall ? (a.overall > b.overall ? 'a' : b.overall > a.overall ? 'b' : null) : null;
   const rows: [string, number | undefined, number | undefined][] = a && b ? ([
@@ -166,11 +201,11 @@ function DuelRow({ label, a, b, wasA, wasB, ca, cb }: { label: string; a?: Playe
     <li className={`duel ${open ? 'open' : ''}`}>
       <button className="duel-top" onClick={() => setOpen(!open)} disabled={!rows.length} aria-expanded={open}>
         <span className={`dn left ${win === 'a' ? 'won' : ''}`}>
-          {a ? <><b className="o" style={win === 'a' ? { background: ca } : undefined}>{a.overall || '—'}</b> {short(a.name)}</> : <span className="muted">—</span>}
+          {a ? <><b className="o" style={win === 'a' ? { background: ca } : undefined}>{a.overall || '—'}</b> {short(a.name)}{stars.has(a.id) && <FranchiseBadge short />}</> : <span className="muted">—</span>}
         </span>
         <span className="dpos">{label}</span>
         <span className={`dn right ${win === 'b' ? 'won' : ''}`}>
-          {b ? <>{short(b.name)} <b className="o" style={win === 'b' ? { background: cb } : undefined}>{b.overall || '—'}</b></> : <span className="muted">—</span>}
+          {b ? <>{short(b.name)}{stars.has(b.id) && <FranchiseBadge short />} <b className="o" style={win === 'b' ? { background: cb } : undefined}>{b.overall || '—'}</b></> : <span className="muted">—</span>}
         </span>
       </button>
       <TugBar a={a?.overall || undefined} b={b?.overall || undefined} ca={ca} cb={cb} />
@@ -413,6 +448,7 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen, onOpenCalen
   franchise: Franchise; schedule: Schedule; onChange: (f: Franchise) => void; onOpen: () => void; onOpenCalendar: () => void;
 }) {
   const m = useMatchup(franchise, schedule);
+  const stars = useFranchiseIds(franchise);
   const [scoring, setScoring] = useState(false);
   if (!m.me) return null;
   if (!m.game) return <section className="card"><h2 style={{ marginTop: 0 }}>{t('Temporada regular terminada')}</h2><p className="muted">{t('Tu equipo ya ha jugado sus 162 partidos.')}</p></section>;
@@ -425,7 +461,7 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen, onOpenCalen
       {(m.sp!.mine || m.sp!.theirs) && (
         <div className="gd-sp">
           <span className="gd-sec"><Ic as={Star} />{t('Abridores probables')}</span>
-          <ul className="duels"><DuelRow label="SP" a={m.sp!.mine} b={m.sp!.theirs} ca={ca} cb={cb} /></ul>
+          <ul className="duels"><DuelRow label="SP" a={m.sp!.mine} b={m.sp!.theirs} ca={ca} cb={cb} stars={stars} /></ul>
         </div>
       )}
       {shown.length >= 3 && <MatchupStrip duels={m.duels!} ca={ca} cb={cb} onOpen={onOpen} />}
@@ -496,6 +532,7 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
   const [shownDay, setShownDay] = useState(franchise.currentDate);
   if (shownDay !== franchise.currentDate) { setShownDay(franchise.currentDate); setPicked(null); }
   const m = useMatchup(franchise, schedule, picked);
+  const stars = useFranchiseIds(franchise);
   const [scoring, setScoring] = useState(false);
   const [calOpen, setCalOpen] = useState(false);
 
@@ -519,9 +556,11 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
 
       <section className="card">
         <h3 className="sectiontitle">{t('Abridores probables')}</h3>
-        <ul className="duels"><DuelRow label="SP" a={m.sp!.mine} b={m.sp!.theirs} ca={ca} cb={cb} /></ul>
+        <ul className="duels"><DuelRow label="SP" a={m.sp!.mine} b={m.sp!.theirs} ca={ca} cb={cb} stars={stars} /></ul>
         <p className="small-print muted">{franchise.myLineups?.rotation?.length ? t('Según la rotación de tu partida (foto de Starting Rotation) y el orden de los partidos. Puede variar por descansos o lesiones.') : t('Según tu rotación de 5 abridores (por OVR) y el orden de los partidos. Puede variar por descansos o lesiones.')}</p>
       </section>
+
+      <GameStars m={m} ids={stars} ca={ca} cb={cb} />
 
       <Lineup franchise={franchise} m={m} ca={ca} cb={cb} onChange={onChange} />
 
@@ -532,7 +571,7 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
         </div>
         <Tally duels={m.duels!} me={m.me} rival={m.rival} />
         <ul className="duels">
-          {m.duels!.map((d) => <DuelRow key={d.position} label={d.position} a={d.mine} b={d.theirs} wasA={d.mineWas} wasB={d.theirsWas} ca={ca} cb={cb} />)}
+          {m.duels!.map((d) => <DuelRow key={d.position} label={d.position} a={d.mine} b={d.theirs} wasA={d.mineWas} wasB={d.theirsWas} ca={ca} cb={cb} stars={stars} />)}
         </ul>
         <DuelSourceNote franchise={franchise} m={m} onChange={onChange} />
         <p className="small-print muted">

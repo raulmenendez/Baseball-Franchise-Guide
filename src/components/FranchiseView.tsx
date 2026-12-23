@@ -18,7 +18,7 @@ import { notify } from '../notices';
 import Badge from './Badge';
 import News from './News';
 import Notices from './Notices';
-import Stars from './Stars';
+import { leagueStars, pendingStarMoves } from '../stars';
 import { rivalTeams, teamColors } from '../league';
 import Disclaimer from './Disclaimer';
 import Agenda from './Agenda';
@@ -77,7 +77,8 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
   // Opens Traspasos or Fichajes on what a notice is about (n remounts it there); any other way in starts it as usual.
   const [request, setRequest] = useState<{ view: MovesView; n: number }>({ view: 'done', n: 0 });
   const openMoves = (section: 'trades' | 'signings', view: MovesView) => { go(section); setRequest((r) => ({ view, n: r.n + 1 })); };
-  const badges = useMemo(() => navBadges(franchise, moves, index, day, pending, { rumors, results }), [franchise, moves, index, day, pending, rumors, results]);
+  const starMoves = useMemo(() => pendingStarMoves(franchise, leagueStars(franchise), moves, index, day), [franchise, moves, index, day]);
+  const badges = useMemo(() => navBadges(franchise, pending, starMoves.some((c) => c.due), { rumors, results }), [franchise, pending, starMoves, rumors, results]);
 
   // Agenda and Game Day take your team's colours (on :root, so the sheets opened over the page get them too).
   const tc = teamColors(franchise);
@@ -92,11 +93,11 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
   const agendaEl = <Agenda franchise={franchise} onChange={onChange} goTo={go} onEvaluateTrade={() => openMoves('trades', 'evaluate')} onOpenGameDay={() => go('gameday')} calendarSignal={calSignal} />;
 
   const navBtn = ({ id, short, icon }: (typeof BOTTOM)[number]) => (
-    <NavBtn key={id} icon={icon!} label={short()} on={tab === id || (id === 'roster' && tab === 'stars')} onClick={() => go(id)} badge={badges[id]} />
+    <NavBtn key={id} icon={icon!} label={short()} on={tab === id} onClick={() => go(id)} badge={badges[id]} />
   );
 
   return (
-    <div className={`page ${wide ? 'layout-wide' : 'layout-narrow'} ${tab === 'agenda' || tab === 'gameday' || tab === 'standings' || tab === 'stars' || tab === 'log' ? 'hwbg' : ''}`} style={(() => { const c = teamColors(franchise); return c ? ({ '--navy': c.color, '--red': c.color2 } as React.CSSProperties) : undefined; })()}>
+    <div className={`page ${wide ? 'layout-wide' : 'layout-narrow'} ${tab === 'agenda' || tab === 'gameday' || tab === 'standings' || tab === 'log' ? 'hwbg' : ''}`} style={(() => { const c = teamColors(franchise); return c ? ({ '--navy': c.color, '--red': c.color2 } as React.CSSProperties) : undefined; })()}>
       <Header franchise={franchise} onChange={onChange} saves={saves} onOpenSave={onOpenSave} onBack={onBack} onDelete={onDelete} wide={wide} tab={tab} go={go} sections={SECTIONS} badges={badges} />
       <div className="shell">
         <main className={`content ${wide ? '' : 'withnav'}`}>
@@ -107,14 +108,7 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
             }} />
           {tab === 'agenda' && !wide && <div className="agenda hw">{agendaEl}</div>}
           {tab === 'summary' && <Summary franchise={franchise} onSelect={setEditing} />}
-          {(tab === 'roster' || tab === 'stars') && (
-            <div className="segmented mkswitch">
-              <button className={tab === 'roster' ? 'on' : ''} aria-pressed={tab === 'roster'} onClick={() => go('roster')}>{t('Por equipo')}</button>
-              <button className={tab === 'stars' ? 'on' : ''} aria-pressed={tab === 'stars'} onClick={() => go('stars')}>{t('Estrellas')}<Badge badge={badges.roster} /></button>
-            </div>
-          )}
-          {tab === 'stars' && <Stars franchise={franchise} onChange={onChange} onSelect={setEditing} />}
-          {tab === 'roster' && <Roster franchise={franchise} onSelect={setEditing} onAdd={addPlayer} onPhoto={() => go('photo')} />}
+          {tab === 'roster' && <Roster franchise={franchise} changes={starMoves} onChange={onChange} onOpenMove={(c) => openMoves(c.move.k === 't' ? 'trades' : 'signings', 'pending')} onSelect={setEditing} onAdd={addPlayer} onPhoto={() => go('photo')} />}
           {tab === 'trades' && <Trades key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />}
           {tab === 'signings' && <Signings key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} />}
           {tab === 'freeAgents' && <FreeAgents franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />}

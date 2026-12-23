@@ -1,7 +1,6 @@
 import type { Tab } from './components/Header';
 import { myTeam } from './league';
 import { isKeyMove, type Move, type MoveIndex } from './moves';
-import { leagueStars, pendingStarMoves } from './stars';
 import type { Franchise } from './types';
 import { t } from './i18n';
 
@@ -26,14 +25,14 @@ export function pendingMoves(f: Franchise, moves: Move[], index: MoveIndex, day:
 }
 
 /** What each section has to say. Free agents and the photo reader are tools, not to-do lists: they never get a badge. */
-export function navBadges(f: Franchise, moves: Move[], index: MoveIndex, day: string, pending: PendingMoves, news: { rumors: number; results: number }): NavBadges {
+export function navBadges(f: Franchise, pending: PendingMoves, starsMoved: boolean, news: { rumors: number; results: number }): NavBadges {
   const out: NavBadges = {};
   const total = pending.all.length;
   if (pending.trades) out.trades = { count: pending.trades };
   else if (news.rumors) out.trades = { dot: true, label: 'Rumores nuevos' };
   if (pending.signings) out.signings = { count: pending.signings };
   if (total) out.agenda = f.currentDate ? { count: total } : { dot: true, label: 'Marca por qué día vas' };
-  if (pendingStarMoves(f, leagueStars(f), moves, index, day).some((x) => x.due)) out.roster = { dot: true, label: 'Hay estrellas que ya han cambiado de equipo' };
+  if (starsMoved) out.roster = { dot: true, label: 'Hay estrellas que ya han cambiado de equipo' };
   if (news.results) out.standings = { count: news.results, label: news.results === 1 ? '1 resultado real nuevo' : '{n} resultados reales nuevos' };
   return out;
 }
