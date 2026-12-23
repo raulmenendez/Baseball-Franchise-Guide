@@ -40,8 +40,14 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
         // The photo reader (OCR, ~11 MB) is only downloaded the first time you read a photo.
-        globIgnores: ['ocr/**'],
+        // Sync between devices (Firebase SDK) only for those who sign in: cached the first time it is used.
+        globIgnores: ['ocr/**', 'assets/firebaseClient-*.js'],
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) => /\/assets\/firebaseClient-[\w-]+\.js$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'cloud-sync-sdk', expiration: { maxEntries: 3 }, cacheableResponse: { statuses: [0, 200] } },
+          },
           {
             // Agenda fonts (same as the basketball app): kept for offline use once loaded
             urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',

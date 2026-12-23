@@ -13,7 +13,8 @@ El calendario real de 2026 (2.429 partidos con resultado) está en `src/data/sch
 
 ## Qué más hace
 
-- Varias franquicias, guardadas en el propio dispositivo (localStorage). Sin cuentas ni servidor.
+- Varias franquicias, guardadas en el propio dispositivo (localStorage). La cuenta es opcional: solo hace falta para sincronizar.
+- **Sincronizar entre dispositivos** (opcional): al entrar con Google desde el menú o la pantalla inicial, tus partidas son las mismas en el móvil, la tablet y el PC. Si una partida cambia en dos dispositivos sin conexión entre medias, la app pregunta cuál conservar. Ver *Configurar la sincronización*.
 - Plantilla completa: posición principal y secundarias, nivel (primer equipo a Rookie), OVR, potencial, edad, mano, contrato y ratings del juego.
 - Vista **Equipo**: resumen (media, edad, nómina frente a presupuesto, contratos que acaban), profundidad por posición y **puntos a reforzar** (huecos, posiciones por debajo del nivel del equipo, titulares veteranos, contratos que acaban, prospectos casi listos).
 - **Foto**: lee la plantilla desde una foto de la tele o una captura con OCR (Tesseract) en el propio dispositivo, gratis y sin internet. Recorte y giro de la imagen, tabla para revisar y corregir, y corrección automática de nombres parecidos a jugadores que ya tienes.
@@ -52,3 +53,22 @@ Para usarla en el móvil: publica `dist/` en un hosting estático (Netlify, Verc
 ## Aviso
 
 App no oficial creada por aficionados. Sin relación con MLB, la MLBPA, sus equipos ni los creadores de ningún videojuego. Los nombres y colores de los equipos se usan solo como referencia, sin logos ni marcas gráficas.
+
+## Configurar la sincronización
+
+Usa Firebase (acceso con Google y Firestore), igual que la app de básquet, y puede compartir proyecto con ella: las partidas de béisbol van en `users/{uid}/saves/baseball-{id}`. Sin configurar, la app no muestra la opción.
+
+1. En la [consola de Firebase](https://console.firebase.google.com/): proyecto con una app web, acceso con Google activado en Authentication, el dominio de la web (`raulmenendez.github.io`) en los dominios autorizados y una base de datos Firestore con estas reglas:
+
+   ```
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /users/{uid}/saves/{save} {
+         allow read, write: if request.auth != null && request.auth.uid == uid;
+       }
+     }
+   }
+   ```
+2. En GitHub, *Settings → Secrets and variables → Actions → Variables*: variable `FIREBASE_CONFIG` con el `firebaseConfig` que da la consola (no es secreto; quién puede leer cada partida lo deciden las reglas).
+3. Volver a lanzar el despliegue. En local, la misma configuración va en `VITE_FIREBASE_CONFIG`.

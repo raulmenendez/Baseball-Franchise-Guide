@@ -11,8 +11,14 @@ export function loadFranchises(): Franchise[] {
   }
 }
 
-export function saveFranchises(list: Franchise[]) {
-  localStorage.setItem(KEY, JSON.stringify(list));
+/** False if it does not fit in this device's storage. */
+export function saveFranchises(list: Franchise[]): boolean {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export const newId = () =>

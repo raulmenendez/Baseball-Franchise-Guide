@@ -12,13 +12,22 @@ import { OPENING_DAY } from './schedule';
 import { loadRosters, rosterPlayers } from './rosters';
 import { t, usePrefs } from './i18n';
 import { QuickPrefs } from './components/Preferences';
+import { CloudConflictDialog, CloudSyncPanel } from './components/CloudSync';
+import { connectSaves, noteSaves, useCloudSync } from './cloud/sync';
+import { notify } from './notices';
 
 export default function App() {
   usePrefs(); // re-render everything when the language or theme changes
   const [franchises, setFranchises] = useState<Franchise[]>(loadFranchises);
   const [openId, setOpenId] = useState<string | null>(() => loadFranchises()[0]?.id ?? null);
 
-  useEffect(() => saveFranchises(franchises), [franchises]);
+  const synced = useCloudSync().user !== null;
+
+  useEffect(() => connectSaves(setFranchises), []);
+  useEffect(() => {
+    if (saveFranchises(franchises)) noteSaves(franchises);
+    else notify(t('No queda espacio en este dispositivo: los últimos cambios no se han guardado.'));
+  }, [franchises]);
 
   const open = franchises.find((f) => f.id === openId) ?? null;
 
@@ -26,7 +35,7 @@ export default function App() {
     setFranchises((list) => list.map((x) => (x.id === f.id ? { ...f, updatedAt: new Date().toISOString() } : x)));
 
   const remove = (id: string) => {
-    if (!window.confirm(t('¿Borrar esta franquicia y todos sus datos?'))) return;
+    if (!window.confirm(synced ? t('¿Borrar esta franquicia y todos sus datos? Se borrará también de tus otros dispositivos.') : t('¿Borrar esta franquicia y todos sus datos?'))) return;
     setFranchises((list) => list.filter((x) => x.id !== id));
     setOpenId(null);
   };
@@ -58,7 +67,12 @@ export default function App() {
     });
   }, [emptyId]);
 
-  if (open) return <FranchiseView key={open.id} franchise={open} onChange={update} saves={franchises} onOpenSave={setOpenId} onBack={() => setOpenId(null)} onDelete={() => remove(open.id)} />;
+  if (open) return (
+    <>
+      <FranchiseView key={open.id} franchise={open} onChange={update} saves={franchises} onOpenSave={setOpenId} onBack={() => setOpenId(null)} onDelete={() => remove(open.id)} />
+      <CloudConflictDialog />
+    </>
+  );
 
   return (
     <div className="home">
@@ -78,6 +92,7 @@ export default function App() {
       </header>
 
       <main className="content">
+        <CloudSyncPanel />
         {franchises.length > 0 && (
           <section>
             <h2 className="eyebrow-dark">{t('Tus partidas')}</h2>
@@ -121,6 +136,7 @@ export default function App() {
         </section>
         <Disclaimer />
       </main>
+      <CloudConflictDialog />
     </div>
   );
 }
