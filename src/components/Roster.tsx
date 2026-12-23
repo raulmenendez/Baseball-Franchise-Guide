@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { LEVELS, levelLabel, POSITIONS, type Player } from '../types';
 import { t } from '../i18n';
+import { FranchiseBadge } from './Stars';
 
 type SortKey = 'overall' | 'age' | 'name' | 'salary' | 'years';
 
-export default function Roster({ players, onSelect, onAdd }: { players: Player[]; onSelect: (p: Player) => void; onAdd: () => void }) {
+export default function Roster({ players, franchisePlayers, onSelect, onAdd }: { players: Player[]; franchisePlayers: Player[]; onSelect: (p: Player) => void; onAdd: () => void }) {
   const [level, setLevel] = useState<string>('MLB');
   const [pos, setPos] = useState<string>('');
   const [q, setQ] = useState('');
@@ -51,7 +52,7 @@ export default function Roster({ players, onSelect, onAdd }: { players: Player[]
           {list.map((p) => (
             <tr key={p.id} onClick={() => onSelect(p)}>
               <td className="ovr">{p.overall || '—'}</td>
-              <td>{p.name}{p.level !== 'MLB' && <span className="muted"> · {p.level}</span>}</td>
+              <td>{p.name}{franchisePlayers.includes(p) && <FranchiseBadge short />}{p.level !== 'MLB' && <span className="muted"> · {p.level}</span>}</td>
               <td>{p.primaryPosition}{p.secondaryPositions.length ? <span className="muted">/{p.secondaryPositions.join('/')}</span> : null}</td>
               <td>{p.age}</td>
               <td>{p.potential ?? '–'}</td>
