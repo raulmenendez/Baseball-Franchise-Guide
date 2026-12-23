@@ -9,6 +9,25 @@ import TradeFromPhoto from './TradeFromPhoto';
 import TeamSelect from './TeamSelect';
 import { rivalTeams } from '../league';
 import { t } from '../i18n';
+import Gems, { GemBadge } from './Gems';
+import { findGems, isShining, newGems, useGems, useGemsSeen } from '../gems';
+import { OPENING_DAY } from '../schedule';
+
+/** A free agent joins your team. */
+function signPlayer(franchise: Franchise, onChange: (f: Franchise) => void, p: Player) {
+  const years = Math.max(1, p.contract.yearsLeft);
+  onChange(logChange(franchise, { ...franchise, players: franchise.players.map((x) => (x.id === p.id ? { ...x, team: undefined, level: 'MLB', contract: { ...x.contract, yearsLeft: years, status: 'Firmado' } } : x)) }, 'sign'));
+  notify(t('Fichado: {name} llega a tu equipo.', { name: p.name }));
+}
+
+/** Gems found by the day of the save, and the ids of the ones still shining (for the chip of the lists). */
+function useSaveGems(franchise: Franchise) {
+  const file = useGems();
+  return useMemo(() => {
+    const gems = findGems(franchise, file, franchise.currentDate ?? OPENING_DAY);
+    return { gems, ids: new Set(gems.filter(isShining).map((g) => g.player.id)) };
+  }, [franchise, file]);
+}
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onSelect: (p: Player) => void; onAdd: (team: string) => void }
 
@@ -16,41 +35,42 @@ interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onSele
 export function FreeAgents({ franchise, onChange, onSelect, onAdd }: Props) {
   const [pos, setPos] = useState('');
   const fas = useMemo(() => rankCandidates(franchise, franchise.players.filter(isFreeAgent)), [franchise]);
-  const sign = (p: Player) => {
-    const years = Math.max(1, p.contract.yearsLeft);
-    onChange(logChange(franchise, { ...franchise, players: franchise.players.map((x) => (x.id === p.id ? { ...x, team: undefined, level: 'MLB', contract: { ...x.contract, yearsLeft: years, status: 'Firmado' } } : x)) }, 'sign'));
-    notify(t('Fichado: {name} llega a tu equipo.', { name: p.name }));
-  };
+  const { ids } = useSaveGems(franchise);
   return (
     <>
       <StrategyCard franchise={franchise} onChange={onChange} />
       <h2>{t('Agentes libres')} ({fas.length})</h2>
       <PosFilter value={pos} onChange={setPos} add={t('Añadir agente libre')} onAdd={() => onAdd(FREE_AGENT)} />
-      <FitList fits={atPosition(fas, pos)} empty={t('Añade los agentes libres que veas en el juego (a mano, por CSV o con una foto) y te digo cuáles encajan mejor.')}
-        action={(f) => <button className="primary" onClick={() => sign(f.player)}>{t('Fichar')}</button>} onSelect={onSelect} />
+      <FitList gems={ids} fits={atPosition(fas, pos)} empty={t('Añade los agentes libres que veas en el juego (a mano, por CSV o con una foto) y te digo cuáles encajan mejor.')}
+        action={(f) => <button className="primary" onClick={() => signPlayer(franchise, onChange, f.player)}>{t('Fichar')}</button>} onSelect={onSelect} />
     </>
   );
 }
 
 /** Traspasos → Evaluar: the verdict on a trade of yours, and the players of other teams who would fit. */
-export function TradeAssistant({ franchise, onChange, onSelect, onAdd, give, setGive, get, setGet }: Props & TBProps) {
-  const [view, setView] = useState<'trade' | 'targets'>('trade');
+export function TradeAssistant({ franchise, onChange, onSelect, onAdd, give, setGive, get, setGet, initialView = 'trade' }: Props & TBProps & { initialView?: 'trade' | 'gems' }) {
+  const [view, setView] = useState<'trade' | 'targets' | 'gems'>(initialView);
+  const { gems, ids } = useSaveGems(franchise);
+  const fresh = newGems(franchise, gems, useGemsSeen(franchise.id)).length;
   const [pos, setPos] = useState('');
   const targets = useMemo(() => rankCandidates(franchise, franchise.players.filter((p) => !isMine(p) && !isFreeAgent(p) && !isRetired(p))), [franchise]);
   const toTrade = (p: Player) => { setGet(get.some((x) => x.id === p.id) ? get : [...get, p]); setView('trade'); };
   return (
     <>
       <StrategyCard franchise={franchise} onChange={onChange} />
-      <nav className="subtabs" aria-label={t('Evaluar')}>
+      <nav className="subtabs tight" aria-label={t('Evaluar')}>
         <button className={view === 'trade' ? 'active' : ''} aria-pressed={view === 'trade'} onClick={() => setView('trade')}>{t('Evaluar traspaso')}</button>
-        <button className={view === 'targets' ? 'active' : ''} aria-pressed={view === 'targets'} onClick={() => setView('targets')}>{t('Objetivos')} ({targets.length})</button>
+        <button className={view === 'targets' ? 'active' : ''} aria-pressed={view === 'targets'} onClick={() => setView('targets')}>{t('Objetivos')}</button>
+        <button className={view === 'gems' ? 'active' : ''} aria-pressed={view === 'gems'} onClick={() => setView('gems')}>{t('Gemas')}{view !== 'gems' && fresh > 0 ? <> · <b>{fresh === 1 ? t('1 nueva') : t('{n} nuevas', { n: fresh })}</b></> : ` (${gems.length})`}</button>
       </nav>
       {view === 'trade' ? (
         <TradeBuilder franchise={franchise} onChange={onChange} give={give} setGive={setGive} get={get} setGet={setGet} />
+      ) : view === 'gems' ? (
+        <Gems franchise={franchise} onChange={onChange} onSelect={onSelect} onTrade={toTrade} onSign={(p) => signPlayer(franchise, onChange, p)} />
       ) : (
         <>
           <PosFilter value={pos} onChange={setPos} add={t('Añadir jugador de otro equipo')} onAdd={() => onAdd(rivalTeams(franchise)[0]?.name ?? 'Otro equipo')} />
-          <FitList fits={atPosition(targets, pos)} empty={t('Añade jugadores de otros equipos que te interesen y te los ordeno por encaje y por lo que costarían.')}
+          <FitList gems={ids} fits={atPosition(targets, pos)} empty={t('Añade jugadores de otros equipos que te interesen y te los ordeno por encaje y por lo que costarían.')}
             action={(f) => <button className="primary" onClick={() => toTrade(f.player)}>{t('Evaluar traspaso')}</button>} onSelect={onSelect} />
         </>
       )}
@@ -88,7 +108,7 @@ function StrategyCard({ franchise, onChange }: { franchise: Franchise; onChange:
   );
 }
 
-function FitList({ fits, empty, action, onSelect }: { fits: Fit[]; empty: string; action: (f: Fit) => JSX.Element; onSelect: (p: Player) => void }) {
+function FitList({ fits, gems, empty, action, onSelect }: { fits: Fit[]; gems: Set<string>; empty: string; action: (f: Fit) => JSX.Element; onSelect: (p: Player) => void }) {
   if (!fits.length) return <p className="muted">{empty}</p>;
   return (
     <ul className="fits">
@@ -98,7 +118,7 @@ function FitList({ fits, empty, action, onSelect }: { fits: Fit[]; empty: string
             <span className="rank">{i + 1}</span>
             <span className="ovr big">{f.player.overall || '—'}</span>
             <div>
-              <strong>{f.player.name}</strong>
+              <strong>{f.player.name}</strong> {gems.has(f.player.id) && <GemBadge />}
               <div className="muted">{f.player.primaryPosition}{f.player.secondaryPositions.length ? `/${f.player.secondaryPositions.join('/')}` : ''} · {t('{n} años', { n: f.player.age })} · pot {f.player.potential ?? '–'} · {teamLabel(f.player)}</div>
               <div className="muted">{f.cost.toFixed(1)} {t('M$/año')}{f.player.contract.yearsLeft ? ` · ${t('{n} años', { n: f.player.contract.yearsLeft })}` : ''} · {t('valor')} {f.value.toFixed(0)}</div>
             </div>

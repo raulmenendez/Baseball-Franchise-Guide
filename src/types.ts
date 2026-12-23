@@ -113,6 +113,8 @@ export interface Franchise {
   franchisePlayers?: Record<string, string[]>;
   /** How the assistant weighs now vs. future */
   strategy?: Strategy;
+  /** Scout mode: tell me when the real season shows a new hidden gem */
+  scout?: boolean;
   players: Player[];
   createdAt: string;
   updatedAt: string;

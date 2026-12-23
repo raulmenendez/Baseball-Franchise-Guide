@@ -1,5 +1,7 @@
-import type { Player } from '../types';
+import { teamLabel, type Player } from '../types';
 import { teamDepth, teamSummary, SLOTS, type PositionDepth } from '../analysis';
+import type { Gem } from '../gems';
+import { GemBadge } from './Gems';
 import { t } from '../i18n';
 
 /** Numbers of a team at a glance. `budget` only exists for yours. */
@@ -24,8 +26,8 @@ export function TeamStats({ players, budget }: { players: Player[]; budget?: num
   );
 }
 
-/** What a team lacks and who plays where. */
-export function TeamPositions({ depth, onSelect }: { depth: PositionDepth[]; onSelect: (p: Player) => void }) {
+/** What a team lacks and who plays where. `gemsAt`: hidden gems who would start at a weak spot. */
+export function TeamPositions({ depth, gemsAt, onSelect }: { depth: PositionDepth[]; gemsAt: (d: PositionDepth) => Gem[]; onSelect: (p: Player) => void }) {
   const needs = depth.filter((d) => d.flags.length);
   return (
     <>
@@ -33,7 +35,13 @@ export function TeamPositions({ depth, onSelect }: { depth: PositionDepth[]; onS
       {needs.length === 0 ? <p className="muted">{t('No veo huecos claros con los datos actuales.')}</p> : (
         <ul className="needs">
           {needs.map((d) => (
-            <li key={d.position}><span className="pos">{d.position}</span> {d.flags.join(' · ')}</li>
+            <li key={d.position}><span className="pos">{d.position}</span> {d.flags.join(' · ')}
+              {gemsAt(d).map((g) => (
+                <button key={g.player.id} className="needgem" onClick={() => onSelect(g.player)}>
+                  <GemBadge /> <b>{g.player.name}</b> <small>{g.player.overall} · {t('rinde como {n}', { n: g.merit })} · {teamLabel(g.player)}</small>
+                </button>
+              ))}
+            </li>
           ))}
         </ul>
       )}

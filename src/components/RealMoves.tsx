@@ -19,7 +19,7 @@ import { hasLiveRumors, readRumors } from '../rumors';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void }
 /** What Traspasos or Fichajes opens on: the whole list, only what is still to be done, the rumors or the evaluator. */
-export type MovesView = 'done' | 'rumors' | 'pending' | 'evaluate';
+export type MovesView = 'done' | 'rumors' | 'pending' | 'evaluate' | 'gems';
 /** due = still to be done, up to the day of your save */
 type StatusFilter = 'all' | 'due' | 'pending' | 'done';
 
@@ -33,7 +33,7 @@ const CAREER = ['Veterano', 'All-Star', 'Leyenda'];
 export function Trades({ franchise, onChange, onSelect, onAdd, initialView = 'done' }: Props & { onSelect: (p: Player) => void; onAdd: (team: string) => void; initialView?: MovesView }) {
   // Rumors only exist for the season being played now.
   const hasRumors = hasLiveRumors(franchise);
-  const [view, setView] = useState<'done' | 'rumors' | 'evaluate'>(initialView === 'evaluate' ? 'evaluate' : initialView === 'rumors' && hasRumors ? 'rumors' : 'done');
+  const [view, setView] = useState<'done' | 'rumors' | 'evaluate'>(initialView === 'evaluate' || initialView === 'gems' ? 'evaluate' : initialView === 'rumors' && hasRumors ? 'rumors' : 'done');
   const [team, setTeam] = useState('');
   const [search, setSearch] = useState(''); // player of a rumor that came true
   const newRumors = useNewRumors(hasRumors);
@@ -55,7 +55,7 @@ export function Trades({ franchise, onChange, onSelect, onAdd, initialView = 'do
         )}
         <button className={view === 'evaluate' ? 'on' : ''} aria-pressed={view === 'evaluate'} onClick={() => setView('evaluate')}>{t('Evaluar')}</button>
       </div></SectionTabs>
-      {view === 'evaluate' && <TradeAssistant franchise={franchise} onChange={onChange} onSelect={onSelect} onAdd={onAdd} give={give} setGive={setGive} get={get} setGet={setGet} />}
+      {view === 'evaluate' && <TradeAssistant franchise={franchise} onChange={onChange} onSelect={onSelect} onAdd={onAdd} give={give} setGive={setGive} get={get} setGet={setGet} initialView={initialView === 'gems' ? 'gems' : 'trade'} />}
       {view === 'rumors' && <RumorsView franchise={franchise} moves={file?.moves ?? NO_MOVES} onOpenTrade={(player) => { setSearch(player); setTeam(''); setView('done'); }} />}
       {view === 'done' && <MoveList view="trades" franchise={franchise} onChange={onChange} team={team} setTeam={setTeam} search={search} pendingOnly={initialView === 'pending'} />}
     </>

@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { findGems, gemsFor, useGems } from '../gems';
+import { OPENING_DAY } from '../schedule';
 import { teamDepth, teamSummary } from '../analysis';
 import { byDivision, myTeam, nickname, teamsOf, type LeagueTeam } from '../league';
 import { headline, leagueStars, type StarMove } from '../stars';
@@ -51,6 +53,9 @@ export default function Teams({ franchise, changes, onChange, onOpenMove, onSele
   const players = byTeam.get(me ? team.name : '') ?? NONE;
   const stars = useMemo(() => leagueStars(franchise), [franchise]);
   const depth = useMemo(() => teamDepth(players), [players]);
+  const gemFile = useGems();
+  // Who could fix each weak spot of your team
+  const gems = useMemo(() => (mine && view === 'positions' ? findGems(franchise, gemFile, franchise.currentDate ?? OPENING_DAY) : []), [franchise, gemFile, mine, view]);
   const needs = depth.filter((d) => d.flags.length).length;
   // Teams whose stars have already changed in the real league, so the red dot of the section leads somewhere.
   const dueIn = (x: LeagueTeam) => changes.filter((c) => c.due && c.teams.includes(x.abbr)).length;
@@ -99,7 +104,7 @@ export default function Teams({ franchise, changes, onChange, onOpenMove, onSele
                 {s && <TeamStarsCard s={s} franchise={franchise} changes={changes.filter((c) => c.teams.includes(team.abbr))} onChange={onChange} onSelect={onSelect} onOpenMove={onOpenMove} />}
                 <Roster key={team.id} franchise={franchise} players={players} stars={s} onChange={onChange} onSelect={onSelect} onAdd={() => onAdd(mine ? undefined : team.name)} onPhoto={onPhoto} />
               </>
-            : players.length ? <TeamPositions depth={depth} onSelect={onSelect} />
+            : players.length ? <TeamPositions depth={depth} gemsAt={(d) => gemsFor(gems, d).slice(0, 2)} onSelect={onSelect} />
               : <p className="muted">{t('Añade jugadores o impórtalos desde el menú, en Datos y liga, para ver el análisis del equipo.')}</p>}
         </>
       )}
