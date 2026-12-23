@@ -4,6 +4,7 @@ import { evaluateTrade, playerValue, rankCandidates, type Fit } from '../market'
 import { depthChart } from '../analysis';
 import { newId } from '../storage';
 import { logChange } from '../log';
+import { notify } from '../notices';
 import TradeFromPhoto from './TradeFromPhoto';
 import TeamSelect from './TeamSelect';
 import { rivalTeams } from '../league';
@@ -26,6 +27,7 @@ export default function Market({ franchise, onChange, onSelect, onAdd }: Props) 
   const sign = (p: Player) => {
     const years = Math.max(1, p.contract.yearsLeft);
     onChange(logChange(franchise, { ...franchise, players: franchise.players.map((x) => (x.id === p.id ? { ...x, team: undefined, level: 'MLB', contract: { ...x.contract, yearsLeft: years, status: 'Firmado' } } : x)) }, 'sign'));
+    notify(t('Fichado: {name} llega a tu equipo.', { name: p.name }));
   };
   const toTrade = (p: Player) => { setGet((g) => (g.some((x) => x.id === p.id) ? g : [...g, p])); setView('trade'); };
 
@@ -103,7 +105,6 @@ function TradeBuilder({ franchise, onChange, give, setGive, get, setGet }: TBPro
   const givePlayers = mine.filter((p) => give.includes(p.id));
   const result = givePlayers.length || get.length ? evaluateTrade(franchise, givePlayers, get) : null;
   const [quick, setQuick] = useState({ name: '', pos: 'SS' as Position, ovr: '', age: '', salary: '', years: '', pot: '', team: '' });
-  const [done, setDone] = useState('');
 
   const addQuick = () => {
     if (!quick.name) return;
@@ -137,7 +138,7 @@ function TradeBuilder({ franchise, onChange, give, setGive, get, setGet }: TBPro
       .map((p) => (give.includes(p.id) ? { ...p, team: otherTeam } : getIds.has(p.id) ? { ...p, team: undefined } : p));
     onChange(logChange(before, { ...before, players }, 'trade'));
     setGive([]); setGet([]);
-    setDone(t('Traspaso hecho: llegan {a} y se van {b}.', { a: get.map((p) => p.name).join(', ') || t('nadie'), b: givePlayers.map((p) => p.name).join(', ') || t('nadie') }));
+    notify(t('Traspaso hecho: llegan {a} y se van {b}.', { a: get.map((p) => p.name).join(', ') || t('nadie'), b: givePlayers.map((p) => p.name).join(', ') || t('nadie') }));
   };
 
   return (
@@ -176,7 +177,6 @@ function TradeBuilder({ franchise, onChange, give, setGive, get, setGet }: TBPro
         </section>
       </div>
 
-      {done && <p className="toast" onClick={() => setDone('')}>{done}</p>}
       {result && (
         <section className={`card verdict ${result.verdict}`}>
           <h2 style={{ marginTop: 0 }}>{result.headline}</h2>

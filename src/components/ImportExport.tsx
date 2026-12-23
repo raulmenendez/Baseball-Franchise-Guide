@@ -4,6 +4,7 @@ import { parseRosterCsv, CSV_TEMPLATE, type CsvResult } from '../csv';
 import { mergeByName } from '../players';
 import LeagueEditor from './LeagueEditor';
 import { t } from '../i18n';
+import { notify } from '../notices';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void }
 
@@ -11,7 +12,6 @@ export default function ImportExport({ franchise, onChange }: Props) {
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<CsvResult | null>(null);
   const [mode, setMode] = useState<'add' | 'replace'>('add');
-  const [msg, setMsg] = useState('');
 
   const readFile = (file: File, cb: (s: string) => void) => file.text().then(cb);
 
@@ -19,7 +19,7 @@ export default function ImportExport({ franchise, onChange }: Props) {
     if (!preview) return;
     const players: Player[] = mode === 'replace' ? preview.players : mergeByName(franchise.players, preview.players);
     onChange({ ...franchise, players });
-    setMsg(t('Importados {n} jugadores.', { n: preview.players.length }));
+    notify(t('Importados {n} jugadores.', { n: preview.players.length }));
     setPreview(null);
     setText('');
   };
@@ -67,7 +67,6 @@ export default function ImportExport({ franchise, onChange }: Props) {
           <label>{t('Presupuesto')} (M$)<input type="number" step="0.1" value={franchise.budget ?? ''} onChange={(e) => onChange({ ...franchise, budget: e.target.value ? Number(e.target.value) : undefined })} /></label>
         </div>
       </section>
-      {msg && <p className="toast" onClick={() => setMsg('')}>{msg}</p>}
     </>
   );
 }
