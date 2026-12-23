@@ -27,10 +27,11 @@ export function pendingMoves(f: Franchise, moves: Move[], index: MoveIndex, day:
 }
 
 /** What each section has to say. Free agents and the photo reader are tools, not to-do lists: they never get a badge. */
-export function navBadges(f: Franchise, pending: PendingMoves, starsMoved: boolean, news: { rumors: number; results: number }): NavBadges {
+export function navBadges(f: Franchise, pending: PendingMoves, starsMoved: boolean, news: { rumors: number; gems: number; results: number }): NavBadges {
   const out: NavBadges = {};
   const total = pending.all.length;
   if (pending.trades) out.trades = { count: pending.trades };
+  else if (news.gems) out.trades = { dot: true, label: 'Gemas nuevas' };
   else if (news.rumors) out.trades = { dot: true, label: 'Rumores nuevos' };
   if (pending.signings) out.signings = { count: pending.signings };
   if (pending.retirements) out.retirements = { count: pending.retirements };
