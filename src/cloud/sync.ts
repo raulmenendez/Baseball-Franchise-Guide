@@ -29,11 +29,15 @@ export interface SyncState {
   /** Spanish source text of the last problem (translated by the UI), with its code if it is not a known one. */
   error: { text: string; code?: string } | null;
   conflicts: Conflict[];
+  /** The account and this device had different saves: ask once which one to go on with here. */
+  choose: boolean;
 }
 
 // The basketball app shares this site's localStorage: our keys need their own prefix.
 const ON_KEY = 'bfg-cloud-on';
 const META_KEY = 'bfg-cloud-meta';
+/** Account whose saves you have already chosen from on this device. */
+const CHOSEN_KEY = 'bfg-cloud-chosen';
 const PUSH_DELAY = 1200;
 const RETRY_DELAY = 30_000;
 
@@ -62,7 +66,7 @@ const metaOf = (id: string): SaveMeta => (meta.saves[id] ??= {});
 
 /* State for the UI ------------------------------------------------------------ */
 
-let state: SyncState = { status: FIREBASE_CONFIG ? 'signed-out' : 'off', user: null, lastSync: null, error: null, conflicts: [] };
+let state: SyncState = { status: FIREBASE_CONFIG ? 'signed-out' : 'off', user: null, lastSync: null, error: null, conflicts: [], choose: false };
 const listeners = new Set<() => void>();
 function setState(patch: Partial<SyncState>) {
   state = { ...state, ...patch };
@@ -121,13 +125,28 @@ let stopWatching: (() => void) | null = null;
 let latest = new Map<string, CloudSave>();
 const timers = new Map<string, number>();
 const uploading = new Set<string>();
+/** Saves new to this device in the last answer of the cloud */
+const bringing = new Set<string>();
+
+const saveChosen = () => { if (state.user) write(CHOSEN_KEY, state.user.uid); };
 
 function onCloudSaves(saves: Map<string, CloudSave>, fromCache: boolean) {
   // A copy from the SDK's cache may be empty or old: wait for the server before deciding anything.
   if (fromCache) return refreshStatus();
   latest = saves;
+  const before = new Set(local?.keys());
+  bringing.clear();
   let updated = false;
   for (const [id, cloud] of saves) updated = receive(id, cloud) || updated;
+  // First time with this account: the saves of both are now in the list, but the one open is still this
+  // device's. Without asking, it looks as if the other had never arrived.
+  const first = state.user !== null && read(CHOSEN_KEY) !== state.user.uid;
+  if (first) {
+    if (before.size && before.size + bringing.size > 1) setState({ choose: true });
+    else saveChosen();
+  } else if (bringing.size) {
+    notify({ text: t('Partida nueva de tu otro dispositivo'), detail: t('está en Tus partidas') });
+  }
   // Made here before signing in, or gone from the cloud
   for (const [id] of local ?? []) if (!saves.has(id) && !uploading.has(id)) { metaOf(id).dirty = true; schedulePush(id, 0); }
   saveMeta();
@@ -171,6 +190,7 @@ function receive(id: string, cloud: CloudSave): boolean {
   if (!here) {
     // Deleted here just after an upload whose answer never came: go on with the deletion.
     if (m.dirty && m.upload && m.upload === cloud.upload) return settle(true);
+    bringing.add(id);
     bring(id, theirs, cloud.version);
     return false;
   }
@@ -293,7 +313,7 @@ function stop() {
 
 function onUser(user: CloudUser | null) {
   stop();
-  if (!user) return setState({ status: 'signed-out', user: null, conflicts: [], lastSync: null });
+  if (!user) return setState({ status: 'signed-out', user: null, conflicts: [], choose: false, lastSync: null });
   // What this device knew was about another account: start afresh with this one.
   if (meta.uid !== user.uid) { meta = { uid: user.uid, saves: {} }; saveMeta(); }
   setState({ user, error: null, conflicts: [], lastSync: null });
@@ -348,7 +368,13 @@ export async function signOutOfSync() {
   stop();
   write(ON_KEY, '0');
   await client?.signOut().catch(() => undefined);
-  setState({ status: 'signed-out', user: null, conflicts: [], lastSync: null, error: null });
+  setState({ status: 'signed-out', user: null, conflicts: [], choose: false, lastSync: null, error: null });
+}
+
+/** You picked the save to go on with (App opens it); the others stay in the list. */
+export function finishChoosing() {
+  saveChosen();
+  setState({ choose: false });
 }
 
 /** Answer to a conflict: keep the account's save or this device's. */

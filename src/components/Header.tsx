@@ -12,6 +12,7 @@ import Badge from './Badge';
 import { CloudSyncPanel } from './CloudSync';
 import { useCloudSync } from '../cloud/sync';
 import Preferences from './Preferences';
+import SaveInfo from './SaveInfo';
 import TeamBadge from './TeamBadge';
 
 export type Tab = 'agenda' | 'summary' | 'roster' | 'stars' | 'market' | 'moves' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings' | 'log';
@@ -138,7 +139,7 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
             {saves.map((f) => (
               <button key={f.id} className="save" aria-current={f.id === franchise.id} style={{ borderLeftColor: myTeam(f)?.color }} onClick={() => { setSheet(null); if (f.id !== franchise.id) onOpenSave(f.id); }}>
                 <TeamBadge team={myTeam(f)} />
-                <span><strong>{f.team}</strong><small>{t('Temporada')} {f.season} · {t('{n} jugadores', { n: f.players.filter((p) => !p.team).length })}</small></span>
+                <SaveInfo save={f} />
                 {f.id === franchise.id && <span className="go"><Check size={20} aria-hidden /></span>}
               </button>
             ))}
