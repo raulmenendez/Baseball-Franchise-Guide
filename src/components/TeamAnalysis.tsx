@@ -1,30 +1,34 @@
-import { isMine, type Franchise, type Player } from '../types';
-import { depthChart, teamSummary, SLOTS } from '../analysis';
+import type { Player } from '../types';
+import { teamDepth, teamSummary, SLOTS, type PositionDepth } from '../analysis';
 import { t } from '../i18n';
 
-export default function Summary({ franchise, onSelect }: { franchise: Franchise; onSelect: (p: Player) => void }) {
-  const s = teamSummary(franchise.players);
-  const depth = depthChart(franchise.players);
-  const needs = depth.filter((d) => d.flags.length);
-
-  if (!franchise.players.some(isMine))
-    return <p className="muted">{t('Añade jugadores en Plantillas o impórtalos desde el menú, en Datos y liga, para ver el análisis del equipo.')}</p>;
-
+/** Numbers of a team at a glance. `budget` only exists for yours. */
+export function TeamStats({ players, budget }: { players: Player[]; budget?: number }) {
+  const s = teamSummary(players);
   return (
-    <>
-      <section className="stats">
-        <Stat label={t('Primer equipo')} value={`${s.mlbCount}/26`} />
-        <Stat label={t('Media OVR')} value={s.avgOvr.toFixed(1)} />
-        <Stat label={t('Edad media')} value={s.avgAge.toFixed(1)} />
+    <section className="stats teamstats">
+      <Stat label={t('Primer equipo')} value={`${s.mlbCount}/26`} />
+      <Stat label={t('Media OVR')} value={s.avgOvr ? s.avgOvr.toFixed(1) : '—'} />
+      <Stat label={t('Edad media')} value={s.avgAge ? s.avgAge.toFixed(1) : '—'} />
+      {/* Contracts come from a photo or by hand: without them there is nothing to add up */}
+      {s.contracts && <>
         <Stat
           label={t('Nómina')}
           value={`${s.payroll.toFixed(1)} M$`}
-          sub={franchise.budget ? t('de {n} M$', { n: franchise.budget }) : undefined}
-          warn={!!franchise.budget && s.payroll > franchise.budget}
+          sub={budget ? t('de {n} M$', { n: budget }) : undefined}
+          warn={!!budget && s.payroll > budget}
         />
         <Stat label={t('Contratos que acaban')} value={String(s.expiring)} />
-      </section>
+      </>}
+    </section>
+  );
+}
 
+/** What a team lacks and who plays where. */
+export function TeamPositions({ depth, onSelect }: { depth: PositionDepth[]; onSelect: (p: Player) => void }) {
+  const needs = depth.filter((d) => d.flags.length);
+  return (
+    <>
       <h2>{t('Puntos a reforzar')}</h2>
       {needs.length === 0 ? <p className="muted">{t('No veo huecos claros con los datos actuales.')}</p> : (
         <ul className="needs">
@@ -44,7 +48,7 @@ export default function Summary({ franchise, onSelect }: { franchise: Franchise;
             </div>
             <ol>
               {d.players.slice(0, SLOTS[d.position] + 2).map((p) => (
-                <li key={p.id} className={d.starters.includes(p) ? "" : "bench"} onClick={() => onSelect(p)}>
+                <li key={p.id} className={d.starters.includes(p) ? '' : 'bench'} onClick={() => onSelect(p)}>
                   <span className="ovr">{p.overall || '—'}</span> {p.name}
                   <span className="muted"> · {p.age}{t('a')}{p.level !== 'MLB' ? ` · ${p.level}` : ''}{p.primaryPosition !== d.position ? ` · (${p.primaryPosition})` : ''}</span>
                 </li>
@@ -56,6 +60,8 @@ export default function Summary({ franchise, onSelect }: { franchise: Franchise;
     </>
   );
 }
+
+export const weakSpots = (players: Player[]) => teamDepth(players).filter((d) => d.flags.length).length;
 
 function Stat({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) {
   return (

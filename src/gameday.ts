@@ -1,5 +1,5 @@
 /** Game Day: everything about one game of your team (rival, records, probable starters, duels by position, keys). */
-import { depthChart, SLOTS } from './analysis';
+import { depthChart, SLOTS, teamDepth } from './analysis';
 import { myTeam, teamByAbbr, teamsOf, type LeagueTeam } from './league';
 import { gameKey, realResult, record, standings, type Game, type Schedule } from './schedule';
 import { isMine, type Franchise, type Player, type Position } from './types';
@@ -85,9 +85,6 @@ export function realForm(s: Schedule, abbr: string, before: string): Form {
   };
 }
 
-/** The other team's players, as a roster of "mine" so the depth chart can be reused. */
-const asMine = (players: Player[]) => players.map((p) => ({ ...p, team: undefined }));
-
 export function rivalPlayers(f: Franchise, rival?: LeagueTeam) {
   return rival ? f.players.filter((p) => p.team === rival.name) : [];
 }
@@ -95,7 +92,7 @@ export function rivalPlayers(f: Franchise, rival?: LeagueTeam) {
 /** Starter of each position on both sides (from the rosters you loaded). */
 export function positionDuels(f: Franchise, rival?: LeagueTeam): Duel[] {
   const mine = depthChart(f.players);
-  const theirs = depthChart(asMine(rivalPlayers(f, rival)));
+  const theirs = teamDepth(rivalPlayers(f, rival));
   return DUEL_POSITIONS.map((position) => ({
     position,
     mine: mine.find((d) => d.position === position)?.starters[0],
@@ -105,7 +102,7 @@ export function positionDuels(f: Franchise, rival?: LeagueTeam): Duel[] {
 
 /** Five-man rotation, best first: the probable starter of a game goes by how many games came before it. */
 function rotation(players: Player[]) {
-  const sp = depthChart(asMine(players)).find((d) => d.position === 'SP');
+  const sp = teamDepth(players).find((d) => d.position === 'SP');
   return (sp?.starters ?? []).slice(0, SLOTS.SP);
 }
 

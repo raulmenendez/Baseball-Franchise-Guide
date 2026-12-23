@@ -54,7 +54,7 @@ export function evaluateFit(p: Player, f: Franchise, depth: PositionDepth[] = de
     const gain = (p.overall - (weakest?.overall ?? 55)) - (p.primaryPosition === d.position ? 0 : 2);
     if (!best || gain > best.gain) best = { position: d.position, replaces: weakest, gain };
   }
-  const payroll = teamSummary(f.players).payroll;
+  const payroll = teamSummary(f.players.filter(isMine)).payroll;
   const extra = p.contract.salary - (best?.replaces && best.gain > 0 ? 0 : 0);
   const overBudget = !!f.budget && payroll + extra > f.budget;
   const value = playerValue(p, strategy);
@@ -116,7 +116,7 @@ export function evaluateTrade(f: Franchise, give: Player[], get: Player[]): Trad
     .concat(get.filter((p) => !f.players.some((x) => x.id === p.id)).map((p) => ({ ...p, team: undefined })));
 
   const dB = depthChart(before), dA = depthChart(after);
-  const sB = teamSummary(before), sA = teamSummary(after);
+  const sB = teamSummary(before.filter(isMine)), sA = teamSummary(after.filter(isMine));
   const strengthBefore = teamStrength(dB), strengthAfter = teamStrength(dA);
   const valueGive = give.reduce((s, p) => s + playerValue(p, strategy), 0);
   const valueGet = get.reduce((s, p) => s + playerValue(p, strategy), 0);

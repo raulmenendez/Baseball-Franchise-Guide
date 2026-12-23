@@ -1,8 +1,7 @@
-import { ArrowLeftRight, CalendarDays, GraduationCap, PenLine, Shield, UserPlus, Users, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, CalendarDays, GraduationCap, PenLine, Trophy, UserPlus, Users, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { Franchise, Player } from '../types';
-import Summary from './Summary';
-import Roster from './Roster';
+import Teams from './Teams';
 import ImportExport from './ImportExport';
 import PlayerForm from './PlayerForm';
 import PhotoImport from './PhotoImport';
@@ -93,7 +92,7 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
   const agendaEl = <Agenda franchise={franchise} onChange={onChange} goTo={go} onEvaluateTrade={() => openMoves('trades', 'evaluate')} onOpenGameDay={() => go('gameday')} calendarSignal={calSignal} />;
 
   const navBtn = ({ id, short, icon }: (typeof BOTTOM)[number]) => (
-    <NavBtn key={id} icon={icon!} label={short()} on={tab === id} onClick={() => go(id)} badge={badges[id]} />
+    <NavBtn key={id} icon={icon} label={short()} on={tab === id} onClick={() => go(id)} badge={badges[id]} />
   );
 
   return (
@@ -107,8 +106,7 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
               else openMoves(what === 'signings' ? 'signings' : 'trades', what === 'rumors' ? 'rumors' : 'pending');
             }} />
           {tab === 'agenda' && !wide && <div className="agenda hw">{agendaEl}</div>}
-          {tab === 'summary' && <Summary franchise={franchise} onSelect={setEditing} />}
-          {tab === 'roster' && <Roster franchise={franchise} changes={starMoves} onChange={onChange} onOpenMove={(c) => openMoves(c.move.k === 't' ? 'trades' : 'signings', 'pending')} onSelect={setEditing} onAdd={addPlayer} onPhoto={() => go('photo')} />}
+          {tab === 'roster' && <Teams franchise={franchise} changes={starMoves} onChange={onChange} onOpenMove={(c) => openMoves(c.move.k === 't' ? 'trades' : 'signings', 'pending')} onSelect={setEditing} onAdd={addPlayer} onPhoto={() => go('photo')} />}
           {tab === 'trades' && <Trades key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />}
           {tab === 'signings' && <Signings key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} />}
           {tab === 'freeAgents' && <FreeAgents franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />}
@@ -163,21 +161,17 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
   );
 }
 
-/**
- * Same sections, names and order as the basketball app, whose third one is Retiradas. Baseball has
- * Equipo (needs and depth by position) there: it covers a single real season, with no retirements to copy.
- */
-const SECTIONS: (Section & { icon?: LucideIcon })[] = [
+/** Same sections, names and order as the basketball app, without its Retiradas: baseball covers a single real season. */
+const SECTIONS: (Section & { icon: LucideIcon })[] = [
   { id: 'trades', label: () => tx('Traspasos', 'Trades'), short: () => tx('Traspasos', 'Trades'), icon: ArrowLeftRight },
   { id: 'signings', label: () => t('Fichajes'), short: () => t('Fichajes'), icon: PenLine },
-  { id: 'summary', label: () => t('Equipo'), short: () => t('Equipo'), icon: Shield },
   { id: 'roster', label: () => t('Plantillas'), short: () => t('Plantillas'), icon: Users },
   { id: 'freeAgents', label: () => t('Agentes libres'), short: () => t('Libres'), icon: UserPlus },
   { id: 'draft', label: () => t('Draft'), short: () => t('Draft'), icon: GraduationCap },
-  { id: 'standings', label: () => t('Clasificación'), short: () => t('Clasif.') },
+  { id: 'standings', label: () => t('Clasificación'), short: () => t('Clasif.'), icon: Trophy },
 ];
-/** The bottom bar has the agenda in the middle; the standings are behind the cup of the header. */
-const BOTTOM = SECTIONS.filter((x) => x.icon);
+/** The bottom bar has the agenda in the middle, with the standings in the place of basketball's Retiradas. */
+const BOTTOM = (['trades', 'signings', 'standings', 'roster', 'freeAgents', 'draft'] as Tab[]).map((id) => SECTIONS.find((x) => x.id === id)!);
 
 function NavBtn({ icon: Icon, label, on, onClick, badge }: { icon: LucideIcon; label: string; on: boolean; onClick: () => void; badge?: NavBadge }) {
   return (
