@@ -21,10 +21,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RUMOR_DAYS = 14;
 const MAX_ITEMS = 250;
 
-/** `market`: a general news feed, so only its headlines about trades and contracts are kept. */
+/** `pages`: older pages read on the first run, to start with the two weeks. `market`: a general news feed, so only its headlines about trades and contracts are kept. */
 const FEEDS = [
-  { source: 'MLB Trade Rumors', url: 'https://www.mlbtraderumors.com/feed' },
-  { source: 'RealGM', url: 'https://baseball.realgm.com/rss/wiretap/0/0.xml' },
+  { source: 'MLB Trade Rumors', url: 'https://www.mlbtraderumors.com/feed', pages: 12 },
   { source: 'MLB.com', url: 'https://www.mlb.com/feeds/news/rss.xml', market: true },
   { source: 'ESPN', url: 'https://www.espn.com/espn/rss/mlb/news', market: true },
 ];
@@ -49,6 +48,8 @@ const TEAM_RES = Object.entries(TEAM_WORDS).map(([id, words]) => [id, new RegExp
 export const teamsIn = (text) =>
   TEAM_RES.flatMap(([id, re]) => { const m = re.exec(text); return m ? [[m.index, id]] : []; }).sort((a, b) => a[0] - b[0]).map(([, id]) => id);
 
+/** Clubs of other leagues that share a nickname with a team (NPB, KBO) */
+const FOREIGN = /\b(?:Hanshin|Kia|KIA) Tigers\b|\b(?:Yomiuri|Lotte) Giants\b|\bSeibu Lions\b/g;
 const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[‘’]/g, "'");
 const SUFFIX = /\s+(Jr\.?|Sr\.?|II|III|IV)$/;
 const nameKey = (s) => plain(s).replace(SUFFIX, '').toLowerCase().replace(/[^a-z]/g, '');
@@ -128,13 +129,13 @@ export function parseFeed(xml, { source, market }, players) {
     const link = tag(it, 'link');
     const when = new Date(tag(it, 'pubDate') || tag(it, 'dc:date'));
     if (!title || !/^https:\/\//.test(link) || Number.isNaN(when.getTime())) continue;
-    // Chats, mailbags and daily round-ups are not about a rumor
-    if (/\bchat\b|mailbag|the opener|podcast|wiretap/i.test(title)) continue;
+    // Chats, mailbags, round-ups and old history are not about a rumor
+    if (/\bchat\b|this date in|mailbag|the opener|podcast|wiretap/i.test(title)) continue;
     const body = stripHtml(tag(it, 'content:encoded') || tag(it, 'description')).slice(0, 1500);
     const who = playersIn(title, body, players);
-    const teams = teamsIn(plain(title));
+    const teams = teamsIn(plain(title).replace(FOREIGN, ''));
     for (const p of who) if (p.team && !teams.includes(p.team)) teams.push(p.team);
-    if (!teams.length) teams.push(...teamsIn(plain(body.slice(0, 400))).slice(0, 3));
+    if (!teams.length) teams.push(...teamsIn(plain(body.slice(0, 400)).replace(FOREIGN, '')).slice(0, 3));
     if (!teams.length && !who.length) continue;
     const kind = kindOf(title, body.slice(0, 300));
     // Only market news, as in the basketball app: injury reports are left out.
@@ -162,23 +163,28 @@ async function readPrevious(from) {
 
 async function main() {
   const players = await loadPlayers();
+  const previous = await readPrevious(arg('--previous'));
   const fresh = [];
   const sample = arg('--sample');
   if (sample) fresh.push(...parseFeed(await readFile(sample, 'utf8'), FEEDS[0], players));
   else {
     for (const feed of FEEDS) {
-      try {
-        const res = await fetch(feed.url, { headers: { 'User-Agent': 'FranchiseGuideRumors/1.0 (+GitHub Actions)' }, signal: AbortSignal.timeout(30000) });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const items = parseFeed(await res.text(), feed, players);
-        console.log(`${feed.source}: ${items.length} headlines`);
-        fresh.push(...items);
-      } catch (e) {
-        console.warn(`${feed.source}: ${e.message}`);
+      const pages = previous.some((i) => i.source === feed.source) ? 1 : feed.pages ?? 1;
+      for (let page = 1; page <= pages; page++) {
+        try {
+          const res = await fetch(page > 1 ? `${feed.url}?paged=${page}` : feed.url, { headers: { 'User-Agent': 'FranchiseGuideRumors/1.0 (+GitHub Actions)' }, signal: AbortSignal.timeout(30000) });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const xml = await res.text();
+          const items = parseFeed(xml, feed, players);
+          console.log(`${feed.source}${page > 1 ? ` (page ${page})` : ''}: ${items.length} headlines of ${xml.match(/<item\b/gi)?.length ?? 0}`);
+          fresh.push(...items);
+        } catch (e) {
+          console.warn(`${feed.source}: ${e.message}`);
+          break;
+        }
       }
     }
   }
-  const previous = await readPrevious(arg('--previous'));
   if (!fresh.length) {
     console.error('No feed answered: the published list stays as it is.');
     process.exit(1);
