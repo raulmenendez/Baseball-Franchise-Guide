@@ -13,6 +13,7 @@ export interface PendingMoves {
   all: Move[];
   trades: number;
   signings: number;
+  retirements: number;
 }
 
 /** Real moves already due by the day of your save that you have neither done nor skipped (the important ones and your team's). */
@@ -21,7 +22,8 @@ export function pendingMoves(f: Franchise, moves: Move[], index: MoveIndex, day:
   const all = moves.filter((m) => m.k !== 'f' && m.d <= day && isKeyMove(m, index, me) && index.status(m) === 'pending')
     .sort((a, b) => a.d.localeCompare(b.d));
   const trades = all.filter((m) => m.k === 't').length;
-  return { all, trades, signings: all.length - trades };
+  const retirements = all.filter((m) => m.k === 'x').length;
+  return { all, trades, signings: all.length - trades - retirements, retirements };
 }
 
 /** What each section has to say. Free agents and the photo reader are tools, not to-do lists: they never get a badge. */
@@ -31,6 +33,7 @@ export function navBadges(f: Franchise, pending: PendingMoves, starsMoved: boole
   if (pending.trades) out.trades = { count: pending.trades };
   else if (news.rumors) out.trades = { dot: true, label: 'Rumores nuevos' };
   if (pending.signings) out.signings = { count: pending.signings };
+  if (pending.retirements) out.retirements = { count: pending.retirements };
   if (total) out.agenda = f.currentDate ? { count: total } : { dot: true, label: 'Marca por qué día vas' };
   if (starsMoved) out.roster = { dot: true, label: 'Hay estrellas que ya han cambiado de equipo' };
   if (news.results) out.standings = { count: news.results, label: news.results === 1 ? '1 resultado real nuevo' : '{n} resultados reales nuevos' };

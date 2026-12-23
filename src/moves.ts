@@ -1,5 +1,5 @@
 import type { Franchise, Player } from './types';
-import { FREE_AGENT } from './types';
+import { FREE_AGENT, RETIRED } from './types';
 import { t } from './i18n';
 import { myTeam, nickname, teamByAbbr, teamsOf } from './league';
 import { norm } from './realLineups';
@@ -16,7 +16,13 @@ export interface Trade {
 }
 /** s = signing, w = waiver claim, r = release, f = became a free agent (not listed, only used to follow the player) */
 export interface Single { id: string; d: string; k: 's' | 'w' | 'r' | 'f'; n: string; p: string; to?: string; from?: string; minor?: 1 }
-export type Move = Trade | Single;
+/** x = retires. `from`: last team in the majors; `said`: day he announced it, if he then played the season out. */
+export interface Retirement {
+  id: string; d: string; k: 'x'; n: string; p: string; from?: string; to?: undefined; minor?: 1; said?: string;
+  /** [seasons in the majors, first, last, All-Star games, MVPs, Cy Youngs, World Series] */
+  career?: [number, number, number, number, number, number, number];
+}
+export type Move = Trade | Single | Retirement;
 export interface MovesFile { built: string; from: string; moves: Move[] }
 
 /** [pick, round, team, name, position, school, 1 = high school, age, prospect rank, signing bonus] */
@@ -32,10 +38,10 @@ const cached = <T,>(file: string) => {
 export const loadMoves = cached<MovesFile>('moves-2026.json');
 export const loadDraft = cached<DraftFile>('draft-2026.json');
 
-/** Players a move takes somewhere: [name, position, team it goes to ('FA' when released)]. */
+/** Players a move takes somewhere: [name, position, team it goes to ('FA' when released, 'RET' when retired)]. */
 export const movedPlayers = (m: Move): [string, string, string][] =>
   m.k === 't' ? m.legs.flatMap(([team, list]) => list.map(([n, p]): [string, string, string] => [n, p, team]))
-    : [[m.n, m.p, m.k === 'r' || m.k === 'f' ? FREE_AGENT : m.to!]];
+    : [[m.n, m.p, m.k === 'x' ? RETIRED : m.k === 'r' || m.k === 'f' ? FREE_AGENT : m.to!]];
 export const teamsIn = (m: Move): string[] => (m.k === 't' ? m.legs.map((l) => l[0]) : [m.to, m.from].filter((x): x is string => !!x));
 
 /**
@@ -48,7 +54,7 @@ export interface MoveIndex {
   status: (m: Move) => MoveStatus;
   /** Player of the save with this name */
   player: (name: string) => Player | undefined;
-  /** 2 = star, 1 = starter level, 0 = depth, from the overall of its best player */
+  /** 2 = star, 1 = starter level, 0 = depth, from the overall of its best player (a retirement: from his career) */
   level: (m: Move) => 0 | 1 | 2;
 }
 
@@ -95,23 +101,26 @@ export function indexMoves(f: Franchise, moves: Move[]): MoveIndex {
     if (mark) return mark.s;
     const here = movedPlayers(m).map(([n]) => ({ n, p: player(n) })).filter((x): x is { n: string; p: Player } => !!x.p);
     if (!here.length) return 'absent';
+    if (m.k === 'x') return at(here[0].p) === RETIRED ? 'included' : 'pending';
     // The best player decides: depth pieces are often missing or out of date in the rosters.
     const { n, p } = here.reduce((a, b) => (b.p.overall > a.p.overall ? b : a));
     const steps = path.get(norm(n))!;
     return past(steps, steps.findIndex((x) => x.i === order.get(m.id)), at(p)) ? 'included' : 'pending';
   };
   const level = (m: Move) => {
+    if (m.k === 'x') { const [, , , stars = 0, mvp = 0, cy = 0] = m.career ?? []; return mvp || cy || stars >= 6 ? 2 : stars ? 1 : 0; }
     const best = Math.max(0, ...movedPlayers(m).map(([n]) => player(n)?.overall ?? 0));
     return best >= 80 ? 2 : best >= 73 ? 1 : 0;
   };
   return { status, player, level };
 }
 
-/** Important move: a starter or a star changes team, or it is your own team's. The rest are depth moves. */
-export const isKeyMove = (m: Move, index: MoveIndex, me?: string) => index.level(m) > 0 || (!!me && teamsIn(m).includes(me));
+/** Important move: a starter or a star changes team, a big leaguer retires, or it is your own team's. The rest are depth moves. */
+export const isKeyMove = (m: Move, index: MoveIndex, me?: string) => (m.k === 'x' && !m.minor) || index.level(m) > 0 || (!!me && teamsIn(m).includes(me));
 
 /** Its best player and where he goes: «Tarik Skubal → Dodgers». */
 export function moveTitle(f: Franchise, m: Move, index: MoveIndex): string {
+  if (m.k === 'x') return t('{name} se retira', { name: m.n });
   const ovr = (n: string) => index.player(n)?.overall ?? 0;
   const all = movedPlayers(m);
   if (!all.length) return teamsIn(m).join(' / ');
@@ -128,7 +137,7 @@ export function doMove(f: Franchise, m: Move, index: MoveIndex): Franchise {
   for (const [n, , team] of movedPlayers(m)) {
     const p = index.player(n);
     if (!p) continue;
-    const dest = team === FREE_AGENT ? FREE_AGENT : team === me ? undefined : teamByAbbr(f, team)?.name;
+    const dest = team === FREE_AGENT || team === RETIRED ? team : team === me ? undefined : teamByAbbr(f, team)?.name;
     if (dest === undefined && team !== me) continue;
     if (p.team === dest) continue;
     prev[p.id] = p.team ?? null;

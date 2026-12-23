@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CONTRACT_STATUSES, LEVELS, levelLabel, POSITIONS, RATING_GROUPS, isPitcher, type Hand, type Player, type Position, type Ratings } from '../types';
+import { RETIRED, CONTRACT_STATUSES, LEVELS, levelLabel, POSITIONS, RATING_GROUPS, isPitcher, type Hand, type Player, type Position, type Ratings } from '../types';
 import { newId } from '../storage';
 import type { LeagueTeam } from '../league';
 import TeamSelect from './TeamSelect';
@@ -35,7 +35,7 @@ export default function PlayerForm({ player, defaultTeam, teams, onSave, onDelet
         <label>{t('Nombre')}<input required value={p.name} onChange={(e) => set('name', e.target.value)} /></label>
         <div className="grid">
           <label>{t('Dónde está')}
-            <TeamSelect teams={teams} value={p.team ?? ''} onChange={(v) => set('team', v || undefined)} placeholder={t('Mi equipo')} extra={[{ value: 'FA', label: t('Agente libre') }]} />
+            <TeamSelect teams={teams} value={p.team ?? ''} onChange={(v) => set('team', v || undefined)} placeholder={t('Mi equipo')} extra={[{ value: 'FA', label: t('Agente libre') }, { value: RETIRED, label: t('Retirado') }]} />
           </label>
         </div>
         <div className="grid">

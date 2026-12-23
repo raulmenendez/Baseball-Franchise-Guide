@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FREE_AGENT, POSITIONS, STRATEGIES, isFreeAgent, isMine, teamLabel, type Franchise, type Player, type Position } from '../types';
+import { FREE_AGENT, POSITIONS, STRATEGIES, isFreeAgent, isMine, isRetired, teamLabel, type Franchise, type Player, type Position } from '../types';
 import { evaluateTrade, playerValue, rankCandidates, type Fit } from '../market';
 import { depthChart } from '../analysis';
 import { newId } from '../storage';
@@ -36,7 +36,7 @@ export function FreeAgents({ franchise, onChange, onSelect, onAdd }: Props) {
 export function TradeAssistant({ franchise, onChange, onSelect, onAdd, give, setGive, get, setGet }: Props & TBProps) {
   const [view, setView] = useState<'trade' | 'targets'>('trade');
   const [pos, setPos] = useState('');
-  const targets = useMemo(() => rankCandidates(franchise, franchise.players.filter((p) => !isMine(p) && !isFreeAgent(p))), [franchise]);
+  const targets = useMemo(() => rankCandidates(franchise, franchise.players.filter((p) => !isMine(p) && !isFreeAgent(p) && !isRetired(p))), [franchise]);
   const toTrade = (p: Player) => { setGet(get.some((x) => x.id === p.id) ? get : [...get, p]); setView('trade'); };
   return (
     <>
@@ -115,7 +115,7 @@ interface TBProps { franchise: Franchise; onChange: (f: Franchise) => void; give
 
 function TradeBuilder({ franchise, onChange, give, setGive, get, setGet }: TBProps) {
   const mine = franchise.players.filter(isMine).sort((a, b) => b.overall - a.overall);
-  const others = franchise.players.filter((p) => !isMine(p) && !get.some((g) => g.id === p.id)).sort((a, b) => b.overall - a.overall);
+  const others = franchise.players.filter((p) => !isMine(p) && !isRetired(p) && !get.some((g) => g.id === p.id)).sort((a, b) => b.overall - a.overall);
   const givePlayers = mine.filter((p) => give.includes(p.id));
   const result = givePlayers.length || get.length ? evaluateTrade(franchise, givePlayers, get) : null;
   const [quick, setQuick] = useState({ name: '', pos: 'SS' as Position, ovr: '', age: '', salary: '', years: '', pot: '', team: '' });

@@ -41,7 +41,7 @@ export default function NextUp({ franchise, onChange, due, index, onOpen }: Prop
     const late = move.d < day;
     const title = moveTitle(franchise, move, index);
     const label = late ? t('Atrasado') : t('Hoy');
-    const kind = t(move.k === 't' ? 'Traspaso' : move.k === 'w' ? 'Waivers' : move.k === 'r' ? 'Despido' : 'Fichaje');
+    const kind = t(move.k === 't' ? 'Traspaso' : move.k === 'w' ? 'Waivers' : move.k === 'r' ? 'Despido' : move.k === 'x' ? 'Retirada' : 'Fichaje');
     return (
       <div className={`nextup nu-move ${late ? 'late' : ''}`}>
         <button className="nu-open" onClick={onOpen} aria-label={`${t('Agenda')}: ${label}, ${title}`}>

@@ -1,13 +1,12 @@
-import { ArrowLeftRight, CalendarDays, GraduationCap, PenLine, Shield, UserPlus, Users, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, CalendarDays, GraduationCap, PenLine, UserMinus, UserPlus, Users, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { Franchise, Player } from '../types';
-import Summary from './Summary';
-import Roster from './Roster';
+import Teams from './Teams';
 import ImportExport from './ImportExport';
 import PlayerForm from './PlayerForm';
 import PhotoImport from './PhotoImport';
 import { FreeAgents } from './Market';
-import { Draft, Signings, Trades, type MovesView } from './RealMoves';
+import { Draft, Retirements, Signings, Trades, type MovesSection, type MovesView } from './RealMoves';
 import { useNewRumors } from '../hooks/useNewRumors';
 import { hasLiveRumors } from '../rumors';
 import { indexMoves, loadMoves, type MovesFile } from '../moves';
@@ -76,7 +75,7 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
   const rumors = useNewRumors(hasLiveRumors(franchise));
   // Opens Traspasos or Fichajes on what a notice is about (n remounts it there); any other way in starts it as usual.
   const [request, setRequest] = useState<{ view: MovesView; n: number }>({ view: 'done', n: 0 });
-  const openMoves = (section: 'trades' | 'signings', view: MovesView) => { go(section); setRequest((r) => ({ view, n: r.n + 1 })); };
+  const openMoves = (section: MovesSection, view: MovesView) => { go(section); setRequest((r) => ({ view, n: r.n + 1 })); };
   const starMoves = useMemo(() => pendingStarMoves(franchise, leagueStars(franchise), moves, index, day), [franchise, moves, index, day]);
   const badges = useMemo(() => navBadges(franchise, pending, starMoves.some((c) => c.due), { rumors, results }), [franchise, pending, starMoves, rumors, results]);
 
@@ -101,16 +100,16 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
       <Header franchise={franchise} onChange={onChange} saves={saves} onOpenSave={onOpenSave} onBack={onBack} onDelete={onDelete} wide={wide} tab={tab} go={go} sections={SECTIONS} badges={badges} />
       <div className="shell">
         <main className={`content ${wide ? '' : 'withnav'}`}>
-          <News saveId={franchise.id} trades={pending.trades} signings={pending.signings} rumors={rumors} results={tab === 'standings' ? 0 : results}
+          <News saveId={franchise.id} trades={pending.trades} signings={pending.signings} retirements={pending.retirements} rumors={rumors} results={tab === 'standings' ? 0 : results}
             onOpen={(what) => {
               if (what === 'results') { showStandingsView('results'); go('standings'); }
-              else openMoves(what === 'signings' ? 'signings' : 'trades', what === 'rumors' ? 'rumors' : 'pending');
+              else openMoves(what === 'rumors' ? 'trades' : what, what === 'rumors' ? 'rumors' : 'pending');
             }} />
           {tab === 'agenda' && !wide && <div className="agenda hw">{agendaEl}</div>}
-          {tab === 'summary' && <Summary franchise={franchise} onSelect={setEditing} />}
-          {tab === 'roster' && <Roster franchise={franchise} changes={starMoves} onChange={onChange} onOpenMove={(c) => openMoves(c.move.k === 't' ? 'trades' : 'signings', 'pending')} onSelect={setEditing} onAdd={addPlayer} onPhoto={() => go('photo')} />}
+          {tab === 'roster' && <Teams franchise={franchise} changes={starMoves} onChange={onChange} onOpenMove={(c) => openMoves(c.move.k === 't' ? 'trades' : c.move.k === 'x' ? 'retirements' : 'signings', 'pending')} onSelect={setEditing} onAdd={addPlayer} onPhoto={() => go('photo')} />}
           {tab === 'trades' && <Trades key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />}
           {tab === 'signings' && <Signings key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} />}
+          {tab === 'retirements' && <Retirements key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} />}
           {tab === 'freeAgents' && <FreeAgents franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />}
           {tab === 'draft' && <Draft franchise={franchise} onChange={onChange} />}
           {tab === 'photo' && <PhotoImport franchise={franchise} onChange={onChange} onDone={() => go('roster')} />}
@@ -163,14 +162,11 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
   );
 }
 
-/**
- * Same sections, names and order as the basketball app, whose third one is Retiradas. Baseball has
- * Equipo (needs and depth by position) there: it covers a single real season, with no retirements to copy.
- */
+/** Same sections, names and order as the basketball app. */
 const SECTIONS: (Section & { icon?: LucideIcon })[] = [
   { id: 'trades', label: () => tx('Traspasos', 'Trades'), short: () => tx('Traspasos', 'Trades'), icon: ArrowLeftRight },
   { id: 'signings', label: () => t('Fichajes'), short: () => t('Fichajes'), icon: PenLine },
-  { id: 'summary', label: () => t('Equipo'), short: () => t('Equipo'), icon: Shield },
+  { id: 'retirements', label: () => t('Retiradas'), short: () => tx('Retiradas', 'Retire'), icon: UserMinus },
   { id: 'roster', label: () => t('Plantillas'), short: () => t('Plantillas'), icon: Users },
   { id: 'freeAgents', label: () => t('Agentes libres'), short: () => t('Libres'), icon: UserPlus },
   { id: 'draft', label: () => t('Draft'), short: () => t('Draft'), icon: GraduationCap },

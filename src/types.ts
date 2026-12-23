@@ -63,7 +63,7 @@ export interface Player {
   contract: Contract;
   ratings: Ratings;
   notes?: string;
-  /** Where the player is: undefined = your team, 'FA' = free agent, otherwise another team's name */
+  /** Where the player is: undefined = your team, 'FA' = free agent, 'RET' = retired, otherwise another team's name */
   team?: string;
 }
 
@@ -73,7 +73,7 @@ export interface LogEntry {
   /** Day of your save (YYYY-MM-DD) */
   d: string;
   kind: 'sign' | 'trade' | 'edit';
-  /** Teams by abbreviation, 'FA' for free agents. `level` and `contract`: before the change, to undo it. */
+  /** Teams by abbreviation, 'FA' for free agents, 'RET' for retired. `level` and `contract`: before the change, to undo it. */
   players: { id: string; name: string; pos: Position; from: string; to: string; level: Level; contract: Contract }[];
 }
 
@@ -161,9 +161,12 @@ export const RATING_GROUPS: { title: string; fields: { key: keyof Ratings; label
 export const isPitcher = (p: Position) => p === 'SP' || p === 'RP' || p === 'CP';
 
 export const FREE_AGENT = 'FA';
+/** Kept in the franchise, out of every list, so a retirement can be undone. */
+export const RETIRED = 'RET';
+export const isRetired = (p: Player) => p.team === RETIRED;
 export const isMine = (p: Player) => !p.team;
 export const isFreeAgent = (p: Player) => p.team === FREE_AGENT;
-export const teamLabel = (p: Player) => (!p.team ? t('Mi equipo') : p.team === FREE_AGENT ? t('Agente libre') : p.team);
+export const teamLabel = (p: Player) => (!p.team ? t('Mi equipo') : p.team === FREE_AGENT ? t('Agente libre') : p.team === RETIRED ? t('Retirado') : p.team);
 
 export type Strategy = 'win' | 'balanced' | 'rebuild';
 export const STRATEGIES: { id: Strategy; label: string; hint: string }[] = [

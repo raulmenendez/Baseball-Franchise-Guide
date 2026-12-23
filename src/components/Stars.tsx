@@ -4,7 +4,7 @@ import { nickname, teamByAbbr } from '../league';
 import { shortDate } from '../schedule';
 import { headline, isTwoWay, mainSkills, MAX_FRANCHISE, resetFranchise, type StarMove, type TeamStars } from '../stars';
 import { teamTheme } from '../teamTheme';
-import { FREE_AGENT, type Franchise, type Player } from '../types';
+import { FREE_AGENT, RETIRED, type Franchise, type Player } from '../types';
 import { t } from '../i18n';
 import { Ic } from './Icon';
 
@@ -70,7 +70,7 @@ export function TeamStarsCard({ s, franchise, changes, onChange, onSelect, onOpe
             return (
               <button key={c.move.id + c.player.id} className={c.due ? 'due' : ''} onClick={() => onOpenMove(c)}>
                 <Ic as={out ? ArrowUpRight : ArrowDownLeft} />
-                <span>{out ? (c.to === FREE_AGENT ? t('{name} queda libre', { name: c.player.name }) : t('{name} se va a los {team}', { name: c.player.name, team: place(franchise, c.to) })) : t('Llega {name}', { name: c.player.name })}</span>
+                <span>{out ? (c.to === RETIRED ? t('{name} se retira', { name: c.player.name }) : c.to === FREE_AGENT ? t('{name} queda libre', { name: c.player.name }) : t('{name} se va a los {team}', { name: c.player.name, team: place(franchise, c.to) })) : t('Llega {name}', { name: c.player.name })}</span>
                 <small>{shortDate(c.move.d)} ›</small>
               </button>
             );
