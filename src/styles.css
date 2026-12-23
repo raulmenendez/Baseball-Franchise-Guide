@@ -51,6 +51,7 @@ table.roster { width: 100%; border-collapse: collapse; background: var(--card); 
 .roster th, .roster td { padding: 0.5rem; text-align: left; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
 .roster th { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
 .roster tbody tr { cursor: pointer; }
+@media (max-width: 480px) { .roster th, .roster td { padding: 0.5rem 0.25rem; font-size: 0.82rem; } .roster th { font-size: 0.62rem; } .roster td:nth-child(3) { overflow-wrap: anywhere; } }
 .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
 .sheet { background: var(--card); width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 1rem 1rem calc(env(safe-area-inset-bottom) + 1rem); }
 @media (min-width: 700px) { .modal { align-items: center; } .sheet { border-radius: 16px; } }
@@ -153,10 +154,12 @@ optgroup { font-style: normal; }
 
 /* ---------- Franchise shell ---------- */
 .content.withnav { padding-bottom: calc(env(safe-area-inset-bottom) + 6rem); }
-.bottomnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 72px repeat(2, minmax(0, 1fr)); height: calc(4rem + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: color-mix(in srgb, var(--card) 95%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
+.bottomnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 64px repeat(3, minmax(0, 1fr)); height: calc(4rem + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: color-mix(in srgb, var(--card) 95%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
 .bottomnav button { position: relative; border: none; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; padding: 0; min-width: 0; color: var(--muted); cursor: pointer; }
 .bottomnav button:active { transform: scale(0.97); }
-.bottomnav button small { font-size: 0.68rem; line-height: 1; font-weight: 500; white-space: nowrap; }
+.bottomnav button small { font-size: 10.5px; line-height: 1; font-weight: 500; white-space: nowrap; }
+@media (min-width: 400px) { .bottomnav button small { font-size: 11px; } }
+@media (max-width: 359px) { .bottomnav button small { font-size: 9px; letter-spacing: -0.02em; } }
 .bottomnav button.on { color: var(--text); }
 .bottomnav button.on small { font-weight: 700; }
 .bottomnav button.on::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 2rem; height: 3px; border-radius: 0 0 3px 3px; background: var(--team-accent, #e8772e); }
@@ -627,6 +630,8 @@ table.standings { width: 100%; border-collapse: collapse; }
 .topnav { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 14px; height: 100%; margin-left: 10px; font-family: var(--f-sans); }
 .topnav button { position: relative; border: none; border-radius: 0; background: none; color: rgba(255, 255, 255, 0.6); font-size: 13.5px; font-weight: 500; padding: 0 1px; white-space: nowrap; }
 .topnav button:hover, .topnav button.on { color: #fff; }
+.topnav .nl-full { display: none; }
+@media (min-width: 1280px) { .topnav .nl-short { display: none; } .topnav .nl-full { display: inline; } }
 .topnav button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--team-accent, #e8772e); }
 .tb-stripes { height: 4px; background: linear-gradient(to bottom, var(--team-accent, #e8772e) 0 50%, color-mix(in srgb, var(--team-accent, #e8772e) 45%, var(--team-bg, #13233f)) 50% 100%); }
 @media (min-width: 640px) { .topbar-in { padding: 0 24px; gap: 12px; } .tb-brand, .tb-settings { display: block; } }
@@ -858,6 +863,7 @@ table.standings { width: 100%; border-collapse: collapse; }
 
 /* Real moves of the season (trades, signings, draft) */
 .mkswitch { margin-bottom: 0.8rem; }
+.teamselect { margin-bottom: 0.6rem; font-weight: 700; }
 .mvfilters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.5rem; }
 .mvcount { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.3rem; margin: 0.5rem 0; min-height: 2.2rem; }
 .moves, .picks, .mvlegs, .mvweek { list-style: none; padding: 0; margin: 0; }

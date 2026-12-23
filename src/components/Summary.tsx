@@ -8,7 +8,7 @@ export default function Summary({ franchise, onSelect }: { franchise: Franchise;
   const needs = depth.filter((d) => d.flags.length);
 
   if (!franchise.players.some(isMine))
-    return <p className="muted">{t('Añade jugadores en la pestaña Plantilla o impórtalos desde el menú, en Datos y liga, para ver el análisis del equipo.')}</p>;
+    return <p className="muted">{t('Añade jugadores en Plantillas o impórtalos desde el menú, en Datos y liga, para ver el análisis del equipo.')}</p>;
 
   return (
     <>

@@ -29,10 +29,11 @@ export function pendingMoves(f: Franchise, moves: Move[], index: MoveIndex, day:
 export function navBadges(f: Franchise, moves: Move[], index: MoveIndex, day: string, pending: PendingMoves, news: { rumors: number; results: number }): NavBadges {
   const out: NavBadges = {};
   const total = pending.all.length;
-  if (total) out.moves = { count: total };
-  else if (news.rumors) out.moves = { dot: true, label: 'Rumores nuevos' };
+  if (pending.trades) out.trades = { count: pending.trades };
+  else if (news.rumors) out.trades = { dot: true, label: 'Rumores nuevos' };
+  if (pending.signings) out.signings = { count: pending.signings };
   if (total) out.agenda = f.currentDate ? { count: total } : { dot: true, label: 'Marca por qué día vas' };
-  if (pendingStarMoves(f, leagueStars(f), moves, index, day).some((x) => x.due)) out.stars = { dot: true, label: 'Hay estrellas que ya han cambiado de equipo' };
+  if (pendingStarMoves(f, leagueStars(f), moves, index, day).some((x) => x.due)) out.roster = { dot: true, label: 'Hay estrellas que ya han cambiado de equipo' };
   if (news.results) out.standings = { count: news.results, label: news.results === 1 ? '1 resultado real nuevo' : '{n} resultados reales nuevos' };
   return out;
 }

@@ -15,9 +15,9 @@ import { MovesCard } from './RealMoves';
 import { saveRows } from '../saveStandings';
 import { t } from '../i18n';
 
-interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'market' | 'photo' | 'summary' | 'setup' | 'standings' | 'moves') => void; onOpenGameDay: () => void; calendarSignal?: number }
+interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'trades' | 'signings' | 'setup' | 'standings') => void; onEvaluateTrade: () => void; onOpenGameDay: () => void; calendarSignal?: number }
 
-export default function Agenda({ franchise, onChange, goTo, onOpenGameDay, calendarSignal = 0 }: Props) {
+export default function Agenda({ franchise, onChange, goTo, onEvaluateTrade, onOpenGameDay, calendarSignal = 0 }: Props) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [calOpen, setCalOpen] = useState(false);
   useEffect(() => { loadSchedule().then(setSchedule); }, []);
@@ -103,7 +103,7 @@ export default function Agenda({ franchise, onChange, goTo, onOpenGameDay, calen
           <p>
             <b>{t('Próxima fecha clave')}: {keyText(nextKey).long}, {shortDate(nextKey.date)} ({daysBetween(day, nextKey.date) === 0 ? t('hoy') : t('en {n} días', { n: daysBetween(day, nextKey.date) })})</b>
             {keyText(nextKey).tip && <><br /><span>{keyText(nextKey).tip}</span></>}
-            {(nextKey.label === 'Traspasos' || nextKey.label === 'All-Star') && <> <a onClick={() => goTo('market')}>{t('Ir al Mercado')}</a></>}
+            {(nextKey.label === 'Traspasos' || nextKey.label === 'All-Star') && <> <a onClick={onEvaluateTrade}>{t('Evaluar un traspaso')}</a></>}
             {next && next.date !== day && <><br /><a onClick={() => setDay(next.date)}>{t('Ir al próximo partido')} ({shortDate(next.date)})</a></>}
           </p>
         </div>
@@ -118,7 +118,7 @@ export default function Agenda({ franchise, onChange, goTo, onOpenGameDay, calen
 
       <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />
       <SyncPhotos franchise={franchise} schedule={schedule} onChange={onChange} />
-      <MovesCard franchise={franchise} day={day} onOpen={() => goTo('moves')} />
+      <MovesCard franchise={franchise} day={day} onOpen={goTo} />
 
       <section className="stats">
         <div className="stat"><span className="value">{mine.w}–{mine.l}</span><span className="label">{t('Tu partida')}</span></div>

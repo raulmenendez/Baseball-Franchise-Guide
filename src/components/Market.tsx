@@ -11,66 +11,80 @@ import { rivalTeams } from '../league';
 import { t } from '../i18n';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onSelect: (p: Player) => void; onAdd: (team: string) => void }
-type View = 'fa' | 'targets' | 'trade';
 
-export default function Market({ franchise, onChange, onSelect, onAdd }: Props) {
-  const [view, setView] = useState<View>('fa');
-  const [give, setGive] = useState<string[]>([]);
-  const [get, setGet] = useState<Player[]>([]);
-  const [posFilter, setPosFilter] = useState('');
-  const strategy = franchise.strategy ?? 'balanced';
-
+/** Agentes libres: ranked by how much they help your team, following your strategy. */
+export function FreeAgents({ franchise, onChange, onSelect, onAdd }: Props) {
+  const [pos, setPos] = useState('');
   const fas = useMemo(() => rankCandidates(franchise, franchise.players.filter(isFreeAgent)), [franchise]);
-  const targets = useMemo(() => rankCandidates(franchise, franchise.players.filter((p) => !isMine(p) && !isFreeAgent(p))), [franchise]);
-  const filt = (l: Fit[]) => (posFilter ? l.filter((x) => x.player.primaryPosition === posFilter || x.position === posFilter) : l);
-
   const sign = (p: Player) => {
     const years = Math.max(1, p.contract.yearsLeft);
     onChange(logChange(franchise, { ...franchise, players: franchise.players.map((x) => (x.id === p.id ? { ...x, team: undefined, level: 'MLB', contract: { ...x.contract, yearsLeft: years, status: 'Firmado' } } : x)) }, 'sign'));
     notify(t('Fichado: {name} llega a tu equipo.', { name: p.name }));
   };
-  const toTrade = (p: Player) => { setGet((g) => (g.some((x) => x.id === p.id) ? g : [...g, p])); setView('trade'); };
-
   return (
     <>
-      <section className="card">
-        <h2 style={{ marginTop: 0 }}>{t('Estrategia')}</h2>
-        <div className="segmented">
-          {STRATEGIES.map((s) => (
-            <button key={s.id} className={strategy === s.id ? 'on' : ''} onClick={() => onChange({ ...franchise, strategy: s.id })}>{t(s.label)}</button>
-          ))}
-        </div>
-        <p className="muted">{t(STRATEGIES.find((s) => s.id === strategy)!.hint)}</p>
-      </section>
+      <StrategyCard franchise={franchise} onChange={onChange} />
+      <h2>{t('Agentes libres')} ({fas.length})</h2>
+      <PosFilter value={pos} onChange={setPos} add={t('Añadir agente libre')} onAdd={() => onAdd(FREE_AGENT)} />
+      <FitList fits={atPosition(fas, pos)} empty={t('Añade los agentes libres que veas en el juego (a mano, por CSV o con una foto) y te digo cuáles encajan mejor.')}
+        action={(f) => <button className="primary" onClick={() => sign(f.player)}>{t('Fichar')}</button>} onSelect={onSelect} />
+    </>
+  );
+}
 
-      <nav className="subtabs">
-        <button className={view === 'fa' ? 'active' : ''} onClick={() => setView('fa')}>{t('Agentes libres')} ({fas.length})</button>
-        <button className={view === 'targets' ? 'active' : ''} onClick={() => setView('targets')}>{t('Objetivos')} ({targets.length})</button>
-        <button className={view === 'trade' ? 'active' : ''} onClick={() => setView('trade')}>{t('Evaluar traspaso')}</button>
+/** Traspasos → Evaluar: the verdict on a trade of yours, and the players of other teams who would fit. */
+export function TradeAssistant({ franchise, onChange, onSelect, onAdd, give, setGive, get, setGet }: Props & TBProps) {
+  const [view, setView] = useState<'trade' | 'targets'>('trade');
+  const [pos, setPos] = useState('');
+  const targets = useMemo(() => rankCandidates(franchise, franchise.players.filter((p) => !isMine(p) && !isFreeAgent(p))), [franchise]);
+  const toTrade = (p: Player) => { setGet(get.some((x) => x.id === p.id) ? get : [...get, p]); setView('trade'); };
+  return (
+    <>
+      <StrategyCard franchise={franchise} onChange={onChange} />
+      <nav className="subtabs" aria-label={t('Evaluar')}>
+        <button className={view === 'trade' ? 'active' : ''} aria-pressed={view === 'trade'} onClick={() => setView('trade')}>{t('Evaluar traspaso')}</button>
+        <button className={view === 'targets' ? 'active' : ''} aria-pressed={view === 'targets'} onClick={() => setView('targets')}>{t('Objetivos')} ({targets.length})</button>
       </nav>
-
-      {view !== 'trade' && (
-        <div className="row">
-          <select value={posFilter} onChange={(e) => setPosFilter(e.target.value)} style={{ width: 'auto' }}>
-            <option value="">{t('Todas las posiciones')}</option>
-            {POSITIONS.map((p) => <option key={p}>{p}</option>)}
-          </select>
-          <button onClick={() => onAdd(view === 'fa' ? FREE_AGENT : rivalTeams(franchise)[0]?.name ?? 'Otro equipo')}>+ {view === 'fa' ? t('Añadir agente libre') : t('Añadir jugador de otro equipo')}</button>
-        </div>
-      )}
-
-      {view === 'fa' && (
-        <FitList fits={filt(fas)} empty={t('Añade los agentes libres que veas en el juego (a mano, por CSV o con una foto) y te digo cuáles encajan mejor.')}
-          action={(f) => <button className="primary" onClick={() => sign(f.player)}>{t('Fichar')}</button>} onSelect={onSelect} />
-      )}
-      {view === 'targets' && (
-        <FitList fits={filt(targets)} empty={t('Añade jugadores de otros equipos que te interesen y te los ordeno por encaje y por lo que costarían.')}
-          action={(f) => <button className="primary" onClick={() => toTrade(f.player)}>{t('Evaluar traspaso')}</button>} onSelect={onSelect} />
-      )}
-      {view === 'trade' && (
+      {view === 'trade' ? (
         <TradeBuilder franchise={franchise} onChange={onChange} give={give} setGive={setGive} get={get} setGet={setGet} />
+      ) : (
+        <>
+          <PosFilter value={pos} onChange={setPos} add={t('Añadir jugador de otro equipo')} onAdd={() => onAdd(rivalTeams(franchise)[0]?.name ?? 'Otro equipo')} />
+          <FitList fits={atPosition(targets, pos)} empty={t('Añade jugadores de otros equipos que te interesen y te los ordeno por encaje y por lo que costarían.')}
+            action={(f) => <button className="primary" onClick={() => toTrade(f.player)}>{t('Evaluar traspaso')}</button>} onSelect={onSelect} />
+        </>
       )}
     </>
+  );
+}
+
+const atPosition = (l: Fit[], pos: string) => (pos ? l.filter((x) => x.player.primaryPosition === pos || x.position === pos) : l);
+
+function PosFilter({ value, onChange, add, onAdd }: { value: string; onChange: (v: string) => void; add: string; onAdd: () => void }) {
+  return (
+    <div className="row">
+      <select value={value} onChange={(e) => onChange(e.target.value)} style={{ width: 'auto' }} aria-label={t('Todas las posiciones')}>
+        <option value="">{t('Todas las posiciones')}</option>
+        {POSITIONS.map((p) => <option key={p}>{p}</option>)}
+      </select>
+      <button onClick={onAdd}>+ {add}</button>
+    </div>
+  );
+}
+
+/** How the assistant weighs now against the future, for free agents and trades alike. */
+function StrategyCard({ franchise, onChange }: { franchise: Franchise; onChange: (f: Franchise) => void }) {
+  const strategy = franchise.strategy ?? 'balanced';
+  return (
+    <section className="card">
+      <h2 style={{ marginTop: 0 }}>{t('Estrategia')}</h2>
+      <div className="segmented">
+        {STRATEGIES.map((s) => (
+          <button key={s.id} className={strategy === s.id ? 'on' : ''} aria-pressed={strategy === s.id} onClick={() => onChange({ ...franchise, strategy: s.id })}>{t(s.label)}</button>
+        ))}
+      </div>
+      <p className="muted">{t(STRATEGIES.find((s) => s.id === strategy)!.hint)}</p>
+    </section>
   );
 }
 

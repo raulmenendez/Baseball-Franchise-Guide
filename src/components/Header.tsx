@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ClipboardList, Database, Download, FolderOpen, Menu as MenuIcon, Plus, Settings, SlidersHorizontal, Trash2, Trophy, Upload, X } from 'lucide-react';
+import { Camera, Check, ChevronDown, ClipboardList, Database, Download, FolderOpen, Menu as MenuIcon, Plus, Settings, SlidersHorizontal, Trash2, Trophy, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Franchise } from '../types';
 import { byDivision, myTeam, nickname, switchTeam, teamsOf } from '../league';
@@ -15,7 +15,14 @@ import Preferences from './Preferences';
 import SaveInfo from './SaveInfo';
 import TeamBadge from './TeamBadge';
 
-export type Tab = 'agenda' | 'summary' | 'roster' | 'stars' | 'market' | 'moves' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings' | 'log';
+export type Tab = 'agenda' | 'trades' | 'signings' | 'summary' | 'roster' | 'stars' | 'freeAgents' | 'draft' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings' | 'log';
+
+export interface Section {
+  id: Tab;
+  /** Full name, and the one for the bottom bar and narrow PCs */
+  label: () => string;
+  short: () => string;
+}
 
 interface Props {
   franchise: Franchise;
@@ -29,7 +36,7 @@ interface Props {
   wide: boolean;
   tab: Tab;
   go: (x: Tab) => void;
-  sections: { id: Tab; label: string }[];
+  sections: Section[];
   badges: NavBadges;
 }
 
@@ -63,6 +70,7 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
   const pages = (
     <>
       {item('log', ClipboardList, t('Registro de movimientos'))}
+      {item('photo', Camera, t('Leer fotos'))}
       {item('setup', SlidersHorizontal, t('Configurar el juego'))}
       {item('data', Database, t('Datos y liga'))}
     </>
@@ -87,7 +95,7 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
           {!wide && (
             <button className="tb-round" onClick={() => setDrawer(true)} aria-haspopup="dialog" aria-expanded={drawer} aria-label={t('Abrir menú')}><MenuIcon size={22} aria-hidden /></button>
           )}
-          <button className="tb-brand" onClick={() => go(wide ? 'summary' : 'agenda')}>
+          <button className="tb-brand" onClick={() => go(wide ? 'trades' : 'agenda')}>
             <small>Franchise Guide</small>
             <b>{wide ? <>{nameOf(franchise)} <span>{franchise.season}</span></> : 'Baseball'}</b>
           </button>
@@ -100,13 +108,18 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
           )}
           {wide && (
             <nav className="topnav" aria-label={t('Secciones')}>
-              {sections.map((x) => (
-                <button key={x.id} className={tab === x.id ? 'on' : ''} aria-current={tab === x.id ? 'page' : undefined} onClick={() => go(x.id)}>{t(x.label)}<Badge badge={badges[x.id]} /></button>
-              ))}
+              {sections.map((x) => {
+                const on = tab === x.id || (x.id === 'roster' && tab === 'stars');
+                return (
+                  <button key={x.id} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={() => go(x.id)}>
+                    <span className="nl-short">{x.short()}</span><span className="nl-full">{x.label()}</span><Badge badge={badges[x.id]} />
+                  </button>
+                );
+              })}
             </nav>
           )}
           <div className="tb-settings" ref={settingsRef}>
-            <button className={`tb-round ${tab === 'log' || tab === 'setup' || tab === 'data' ? 'on' : ''}`} onClick={() => setSettings(!settings)} aria-expanded={settings} aria-label={t('Ajustes')} title={t('Ajustes')}><Settings size={22} aria-hidden /></button>
+            <button className={`tb-round ${tab === 'log' || tab === 'photo' || tab === 'setup' || tab === 'data' ? 'on' : ''}`} onClick={() => setSettings(!settings)} aria-expanded={settings} aria-label={t('Ajustes')} title={t('Ajustes')}><Settings size={22} aria-hidden /></button>
             {settings && (
               <div className="tb-drop">
                 <nav aria-label={t('Ajustes')}>

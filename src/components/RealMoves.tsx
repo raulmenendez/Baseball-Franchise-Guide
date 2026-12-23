@@ -8,18 +8,17 @@ import {
 import { notify } from '../notices';
 import { norm } from '../realLineups';
 import { OPENING_DAY, monthName, shortDate } from '../schedule';
-import type { Franchise } from '../types';
-import { t, tx } from '../i18n';
-import Badge from './Badge';
+import type { Franchise, Player } from '../types';
+import { t } from '../i18n';
+import { TradeAssistant } from './Market';
 import TeamBadge from './TeamBadge';
 import RumorsView from './RumorsView';
 import { useNewRumors } from '../hooks/useNewRumors';
 import { hasLiveRumors, readRumors } from '../rumors';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void }
-/** Opens the trades on the rumors, or on the ones still to be done (from a notice). */
-export type MovesView = 'done' | 'rumors' | 'pending' | 'pendingSignings';
-type View = 'trades' | 'signings' | 'draft';
+/** What Traspasos or Fichajes opens on: the whole list, only what is still to be done, the rumors or the evaluator. */
+export type MovesView = 'done' | 'rumors' | 'pending' | 'evaluate';
 type StatusFilter = 'all' | 'pending' | 'done';
 
 const PAGE = 40;
@@ -27,46 +26,56 @@ const EXTRA: Record<Extra, string> = { cash: 'dinero', ptbnl: 'jugador por defin
 const KIND: Record<Single['k'], string> = { s: 'Agente libre', w: 'Waivers', r: 'Despido', f: 'Agente libre' };
 const LEVEL = ['Menor', 'Importante', 'Bombazo'];
 
-/** Real trades, signings and draft of the season, to copy them in the save (like the basketball app's queues). */
-export default function RealMoves({ franchise, onChange, initialView = 'done', pending }: Props & { initialView?: MovesView; /** Moves due and still to do, for the tabs */ pending: { trades: number; signings: number } }) {
-  const [view, setView] = useState<View>(initialView === 'pendingSignings' ? 'signings' : 'trades');
-  const [team, setTeam] = useState('');
-  // Trades that happened, or what the real league talks about (only on the season being played now).
+/** Traspasos: the real ones to copy in the save, the rumors of the real league and the evaluator of your own. */
+export function Trades({ franchise, onChange, onSelect, onAdd, initialView = 'done' }: Props & { onSelect: (p: Player) => void; onAdd: (team: string) => void; initialView?: MovesView }) {
+  // Rumors only exist for the season being played now.
   const hasRumors = hasLiveRumors(franchise);
-  const [rumors, setRumors] = useState(initialView === 'rumors');
+  const [view, setView] = useState<'done' | 'rumors' | 'evaluate'>(initialView === 'evaluate' ? 'evaluate' : initialView === 'rumors' && hasRumors ? 'rumors' : 'done');
+  const [team, setTeam] = useState('');
+  const [search, setSearch] = useState(''); // player of a rumor that came true
   const newRumors = useNewRumors(hasRumors);
   const file = useFile<MovesFile>(loadMoves);
-  const [search, setSearch] = useState(''); // player of a rumor that came true
-  const showRumors = hasRumors && rumors;
+  // Kept here so a trade being built survives a look at the real ones.
+  const [give, setGive] = useState<string[]>([]);
+  const [get, setGet] = useState<Player[]>([]);
   const done = (file?.moves ?? []).filter((m) => m.k === 't').length;
   const total = hasRumors ? readRumors()?.items.length ?? 0 : 0;
   return (
     <>
-      <section className="card">
-        <h2 style={{ marginTop: 0 }}>{t('Movimientos reales de 2026')}</h2>
-        <p className="muted" style={{ margin: 0 }}>{t('Lo que pasó de verdad esta temporada, con su fecha, por si quieres copiarlo en tu partida. Al marcar «Hecho», la app lleva a los jugadores a su nuevo equipo.')}</p>
-      </section>
-      <nav className="subtabs" aria-label={t('Movimientos reales')}>
-        {([['trades', tx('Traspasos', 'Trades')], ['signings', t('Fichajes')], ['draft', t('Draft')]] as const).map(([id, label]) => (
-          <button key={id} className={view === id ? 'active' : ''} aria-pressed={view === id} onClick={() => { setView(id); setSearch(''); }}>{label}{id !== 'draft' && pending[id] > 0 && <Badge badge={{ count: pending[id] }} />}</button>
-        ))}
-      </nav>
-      {view === 'trades' && hasRumors && (
-        <div className="segmented mkswitch rmswitch">
-          <button className={showRumors ? '' : 'on'} aria-pressed={!showRumors} onClick={() => { setRumors(false); setSearch(''); }}>{t('Hechos')} {done > 0 && <small>{done}</small>}</button>
-          <button className={showRumors ? 'on' : ''} aria-pressed={showRumors} onClick={() => setRumors(true)}>
-            {t('Rumores')} {!showRumors && newRumors > 0 ? <small className="new">{newRumors === 1 ? t('1 nuevo') : t('{n} nuevos', { n: newRumors })}</small> : total > 0 && <small>{total}</small>}
+      <Intro title={t('Traspasos de 2026')} text={t('Los traspasos reales con su fecha, por si quieres copiarlos en tu partida, los rumores y un asistente para valorar los tuyos.')} />
+      <div className="segmented mkswitch rmswitch">
+        <button className={view === 'done' ? 'on' : ''} aria-pressed={view === 'done'} onClick={() => { setView('done'); setSearch(''); }}>{t('Hechos')} {done > 0 && <small>{done}</small>}</button>
+        {hasRumors && (
+          <button className={view === 'rumors' ? 'on' : ''} aria-pressed={view === 'rumors'} onClick={() => setView('rumors')}>
+            {t('Rumores')} {view !== 'rumors' && newRumors > 0 ? <small className="new">{newRumors === 1 ? t('1 nuevo') : t('{n} nuevos', { n: newRumors })}</small> : total > 0 && <small>{total}</small>}
           </button>
-        </div>
-      )}
-      {view === 'draft'
-        ? <Draft franchise={franchise} onChange={onChange} />
-        : view === 'trades' && showRumors
-          ? <RumorsView franchise={franchise} moves={file?.moves ?? NO_MOVES} onOpenTrade={(player) => { setSearch(player); setTeam(''); setRumors(false); }} />
-          : <MoveList key={view} view={view} franchise={franchise} onChange={onChange} team={team} setTeam={setTeam} search={search} pendingOnly={initialView === 'pending' || initialView === 'pendingSignings'} />}
+        )}
+        <button className={view === 'evaluate' ? 'on' : ''} aria-pressed={view === 'evaluate'} onClick={() => setView('evaluate')}>{t('Evaluar')}</button>
+      </div>
+      {view === 'evaluate' && <TradeAssistant franchise={franchise} onChange={onChange} onSelect={onSelect} onAdd={onAdd} give={give} setGive={setGive} get={get} setGet={setGet} />}
+      {view === 'rumors' && <RumorsView franchise={franchise} moves={file?.moves ?? NO_MOVES} onOpenTrade={(player) => { setSearch(player); setTeam(''); setView('done'); }} />}
+      {view === 'done' && <MoveList view="trades" franchise={franchise} onChange={onChange} team={team} setTeam={setTeam} search={search} pendingOnly={initialView === 'pending'} />}
     </>
   );
 }
+
+/** Fichajes: real signings, waivers and releases, to copy them in the save. */
+export function Signings({ franchise, onChange, initialView = 'done' }: Props & { initialView?: MovesView }) {
+  const [team, setTeam] = useState('');
+  return (
+    <>
+      <Intro title={t('Fichajes de 2026')} text={t('Los fichajes, waivers y despidos reales, con su fecha. Al marcar «Hecho», la app lleva a los jugadores a su nuevo equipo.')} />
+      <MoveList view="signings" franchise={franchise} onChange={onChange} team={team} setTeam={setTeam} search="" pendingOnly={initialView === 'pending'} />
+    </>
+  );
+}
+
+const Intro = ({ title, text }: { title: string; text: string }) => (
+  <section className="card">
+    <h2 style={{ marginTop: 0 }}>{title}</h2>
+    <p className="muted" style={{ margin: 0 }}>{text}</p>
+  </section>
+);
 const NO_MOVES: Move[] = [];
 
 function useFile<T>(load: () => Promise<T | null>): T | null | undefined {
@@ -228,7 +237,8 @@ function Team({ franchise, abbr }: { franchise: Franchise; abbr: string }) {
   return <span className="mvteam"><TeamBadge team={tm} size="sm" /> {tm ? nickname(tm) : abbr}</span>;
 }
 
-function Draft({ franchise, onChange }: Props) {
+/** Draft: the real one of July. */
+export function Draft({ franchise, onChange }: Props) {
   const file = useFile<DraftFile>(loadDraft);
   const me = myTeam(franchise)?.abbr ?? '';
   const [team, setTeam] = useState(me);
@@ -242,7 +252,7 @@ function Draft({ franchise, onChange }: Props) {
   const picks = file.picks.filter((p) => (q ? norm(p[3]).includes(q) : (!team || p[2] === team) && (!!team || p[1] === round)));
   return (
     <>
-      <p className="muted">{t('El draft real de julio de 2026. Si un jugador no sale en el draft de tu partida, elige uno de su posición y edad.')}</p>
+      <Intro title={t('Draft de 2026')} text={t('El draft real de julio de 2026. Si un jugador no sale en el draft de tu partida, elige uno de su posición y edad.')} />
       <div className="mvfilters">
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Buscar jugador…')} aria-label={t('Buscar jugador…')} />
         <TeamPick franchise={franchise} value={team} onChange={setTeam} />
@@ -286,7 +296,7 @@ function roundName(r: string, short = false) {
 }
 
 /** Agenda card: the real moves of the last days of your save, and how many are left to copy. */
-export function MovesCard({ franchise, day, onOpen }: { franchise: Franchise; day: string; onOpen: () => void }) {
+export function MovesCard({ franchise, day, onOpen }: { franchise: Franchise; day: string; onOpen: (section: 'trades' | 'signings') => void }) {
   const file = useFile<MovesFile>(loadMoves);
   const index = useMemo(() => indexMoves(franchise, file?.moves ?? []), [franchise, file]);
   if (!file) return null;
@@ -307,7 +317,8 @@ export function MovesCard({ franchise, day, onOpen }: { franchise: Franchise; da
       <p className="muted" style={{ margin: '0.3rem 0 0' }}>
         {pending === 0 ? t('Tu partida ya refleja los importantes hasta hoy.') : pending === 1 ? t('Te queda 1 importante por copiar hasta hoy.') : t('Te quedan {n} importantes por copiar hasta hoy.', { n: pending })}
       </p>
-      <button className="st-more" onClick={onOpen}>{t('Ver traspasos, fichajes y draft')} ›</button>
+      <button className="st-more" onClick={() => onOpen('trades')}>{t('Ver los traspasos')} ›</button>
+      <button className="st-more" onClick={() => onOpen('signings')}>{t('Ver los fichajes')} ›</button>
     </section>
   );
 }
