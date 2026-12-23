@@ -918,7 +918,7 @@ table.standings { width: 100%; border-collapse: collapse; }
 .tk-head span { font-family: var(--f-cond); font-size: 1.15rem; font-weight: 700; line-height: 1.2; }
 .tk-head svg { grid-area: 1 / 2 / 3; color: var(--muted); transform: rotate(180deg); transition: transform 0.15s; }
 .tasks.folded .tk-head svg { transform: none; }
-.tk-head small { color: var(--muted); font-size: 0.84rem; font-weight: 400; }
+.tk-head small { font-family: var(--f-sans); color: var(--muted); font-size: 0.84rem; font-weight: 400; }
 .tasks.clear .tk-head small { color: #067647; font-weight: 600; }
 [data-theme='dark'] .tasks.clear .tk-head small { color: #32d583; }
 .tk-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; margin-top: 0.65rem; }
