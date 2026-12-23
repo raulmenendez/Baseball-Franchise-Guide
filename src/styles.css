@@ -913,8 +913,12 @@ table.standings { width: 100%; border-collapse: collapse; }
 /* Agenda: the real moves to copy before the next game */
 .hw .tasks { border-left: 4px solid var(--hw-orange); }
 .hw .tasks.clear { border-left-color: #0f8a52; }
-.tk-head h3 { margin: 0; font-family: var(--f-cond); font-size: 1.15rem; font-weight: 700; line-height: 1.2; }
-.tk-head small { color: var(--muted); font-size: 0.84rem; }
+.tk-head { margin: 0; }
+.tk-head button { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 0.5rem; width: 100%; min-height: 44px; padding: 0; border: none; border-radius: 8px; background: none; text-align: left; }
+.tk-head span { font-family: var(--f-cond); font-size: 1.15rem; font-weight: 700; line-height: 1.2; }
+.tk-head svg { grid-area: 1 / 2 / 3; color: var(--muted); transform: rotate(180deg); transition: transform 0.15s; }
+.tasks.folded .tk-head svg { transform: none; }
+.tk-head small { color: var(--muted); font-size: 0.84rem; font-weight: 400; }
 .tasks.clear .tk-head small { color: #067647; font-weight: 600; }
 [data-theme='dark'] .tasks.clear .tk-head small { color: #32d583; }
 .tk-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; margin-top: 0.65rem; }

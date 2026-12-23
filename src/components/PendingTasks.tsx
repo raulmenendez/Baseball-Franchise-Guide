@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Check, ChevronRight, PenLine, UserMinus, X, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronDown, ChevronRight, PenLine, UserMinus, X, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { PendingMoves } from '../badges';
 import { nickname, teamByAbbr } from '../league';
@@ -28,10 +28,18 @@ const TILES: { id: MovesSection; icon: LucideIcon; label: () => string }[] = [
 /** Rows of each group at first, and how many more each «Ver más» brings */
 const SHOWN = 3;
 const MORE = 10;
+/** Folded or not, remembered on this device */
+const FOLD_KEY = 'bfg-tasks-folded';
+const readFolded = () => { try { return localStorage.getItem(FOLD_KEY) === '1'; } catch { return false; } };
 
 /** Agenda, right under the day of your save: the real moves to copy before you play, today's and the overdue ones. */
 export default function PendingTasks({ franchise, onChange, day, pending, index, hasGame, onOpen }: Props) {
   const [shown, setShown] = useState(SHOWN);
+  const [folded, setFolded] = useState(readFolded);
+  const fold = () => {
+    try { localStorage.setItem(FOLD_KEY, folded ? '0' : '1'); } catch { /* ignore */ }
+    setFolded(!folded);
+  };
   const total = pending.all.length;
   const groups = [
     { id: 'today', label: t('Hoy'), list: pending.all.filter((m) => m.d === day) },
@@ -44,37 +52,40 @@ export default function PendingTasks({ franchise, onChange, day, pending, index,
   };
 
   return (
-    <section className={`card tasks ${total ? '' : 'clear'}`} aria-labelledby="tasks-title">
-      <div className="tk-head">
-        <h3 id="tasks-title">{hasGame ? t('Antes del próximo partido') : t('Pendiente en tu partida')}</h3>
+    <section className={`card tasks ${total ? '' : 'clear'} ${folded ? 'folded' : ''}`} aria-labelledby="tasks-title">
+      <h3 className="tk-head"><button onClick={fold} aria-expanded={!folded} aria-controls="tasks-detail">
+        <span id="tasks-title">{hasGame ? t('Antes del próximo partido') : t('Pendiente en tu partida')}</span>
         <small>{total === 0 ? t('Todo al día hasta el {d}', { d: shortDate(day) }) : total === 1 ? t('1 movimiento real por copiar hasta el {d}', { d: shortDate(day) }) : t('{n} movimientos reales por copiar hasta el {d}', { n: total, d: shortDate(day) })}</small>
-      </div>
-      <div className="tk-tiles">
-        {TILES.map(({ id, icon: Icon, label }) => {
-          const n = pending[id];
-          return (
-            <button key={id} className={`tk-tile ${id} ${n ? 'todo' : 'ok'}`} onClick={() => onOpen(id, n > 0)} aria-label={`${label()}: ${n === 0 ? t('al día') : n === 1 ? t('1 pendiente') : t('{n} pendientes', { n })}`}>
-              <span className="tk-icon"><Icon size={17} aria-hidden /></span>
-              <b>{n || <Check size={20} strokeWidth={3} aria-hidden />}</b>
-              <small>{label()}</small>
-            </button>
-          );
-        })}
-      </div>
-      {groups.map((g) => (
-        <div key={g.id} className={`tk-group ${g.id}`}>
-          <h4>{g.label} <span>{g.list.length}</span></h4>
-          <ul>
-            {g.list.slice(0, shown).map((m) => (
-              <Task key={m.id} move={m} franchise={franchise} index={index} late={g.id === 'late'}
-                onOpen={() => onOpen(sectionOf(m), true)}
-                onDone={() => decide(m, doMove(franchise, m, index), t('Hecho'))}
-                onSkip={() => decide(m, skipMove(franchise, m.id), t('Omitido'))} />
-            ))}
-          </ul>
+        <ChevronDown size={20} aria-hidden />
+      </button></h3>
+      <div id="tasks-detail" hidden={folded}>
+        <div className="tk-tiles">
+          {TILES.map(({ id, icon: Icon, label }) => {
+            const n = pending[id];
+            return (
+              <button key={id} className={`tk-tile ${id} ${n ? 'todo' : 'ok'}`} onClick={() => onOpen(id, n > 0)} aria-label={`${label()}: ${n === 0 ? t('al día') : n === 1 ? t('1 pendiente') : t('{n} pendientes', { n })}`}>
+                <span className="tk-icon"><Icon size={17} aria-hidden /></span>
+                <b>{n || <Check size={20} strokeWidth={3} aria-hidden />}</b>
+                <small>{label()}</small>
+              </button>
+            );
+          })}
         </div>
-      ))}
-      {hidden > 0 && <button className="st-more" onClick={() => setShown(shown + MORE)}>{t('Ver más ({n})', { n: hidden })}</button>}
+        {groups.map((g) => (
+          <div key={g.id} className={`tk-group ${g.id}`}>
+            <h4>{g.label} <span>{g.list.length}</span></h4>
+            <ul>
+              {g.list.slice(0, shown).map((m) => (
+                <Task key={m.id} move={m} franchise={franchise} index={index} late={g.id === 'late'}
+                  onOpen={() => onOpen(sectionOf(m), true)}
+                  onDone={() => decide(m, doMove(franchise, m, index), t('Hecho'))}
+                  onSkip={() => decide(m, skipMove(franchise, m.id), t('Omitido'))} />
+              ))}
+            </ul>
+          </div>
+        ))}
+        {hidden > 0 && <button className="st-more" onClick={() => setShown(shown + MORE)}>{t('Ver más ({n})', { n: hidden })}</button>}
+      </div>
     </section>
   );
 }
