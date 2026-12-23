@@ -2,7 +2,7 @@ import { Ic, Baseball } from './Icon';
 import { Camera, ChevronDown, Images, ListOrdered, Loader2, TriangleAlert, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { Franchise, Player, Position } from '../types';
+import { FREE_AGENT, type Franchise, type Player, type Position } from '../types';
 import { myTeam, nickname, rivalTeams, teamByAbbr } from '../league';
 import { shortDate, type Schedule } from '../schedule';
 import { readSyncPhoto, type PhotoRead, type ResultRow, type StandRow } from '../photoSync';
@@ -96,7 +96,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
     if (read.kind === 'roster') {
       const { franchise: f, games: gs } = latest.current;
       const next = gs.find((g) => g.date >= (f.currentDate ?? ''));
-      const team = read.rosterTeam ?? (next ? teamByAbbr(f, next.rival)?.name : undefined) ?? '';
+      const team = read.rosterTeam ?? (gs.length && next ? teamByAbbr(f, next.rival)?.name : undefined) ?? '';
       setRosters((prev) => [...prev, { team, rows: read.roster, lineups: read.lineups }]);
     }
   };
@@ -186,15 +186,15 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
         const own = players.filter((p) => p.team === team);
         const old = matchPlayer(x.name, own, players);
         if (old) {
-          // Keep what you already had (position, contract, ratings); update OVR, hands, team.
-          const upd: Player = { ...old, overall: x.ovr ?? old.overall, age: x.age ?? old.age, bats: ls?.rotation ? old.bats : x.bats ?? old.bats, throws: x.throws ?? old.throws, team };
+          // Keep what you already had (position, ratings) and what the photo does not show.
+          const upd: Player = { ...old, seen: f.season, potential: x.potential ?? old.potential, contract: contractOf(x, old, team), overall: x.ovr ?? old.overall, age: x.age ?? old.age, bats: ls?.rotation ? old.bats : x.bats ?? old.bats, throws: x.throws ?? old.throws, team };
           players = players.map((p) => (p.id === old.id ? upd : p));
           ids.push(old.id);
         } else {
           const p: Player = {
             id: newId(), name: x.name, primaryPosition: (x.pos || 'DH') as Position, secondaryPositions: [], age: x.age ?? 27, overall: x.ovr ?? 60,
             potential: x.potential, bats: x.bats ?? 'R', throws: x.throws ?? 'R', level: 'MLB', ratings: {},
-            contract: { salary: x.salary ?? 0, yearsLeft: x.years ?? 1, status: 'Firmado' }, team,
+            contract: contractOf(x, undefined, team), team, seen: f.season,
           };
           players = [...players, p];
           ids.push(p.id);
@@ -324,12 +324,12 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
           {rosters.length > 0 && (
             <Section icon={<Users size={16} aria-hidden />} title={t('Plantillas')}
               badge={{ text: t('{n} jugadores', { n: rosterRows }), tone: 'ok' }}
-              summary={rosters.map((r) => (r.team && r.team !== me?.name ? r.team : t('Mi equipo'))).join(' · ')}
+              summary={rosters.map((r) => (r.team === FREE_AGENT ? t('Agentes libres') : r.team && r.team !== me?.name ? r.team : t('Mi equipo'))).join(' · ')}
               on={use.roster} onToggle={(v) => setUse((u) => ({ ...u, roster: v }))}>
               {rosters.map((r, i) => (
                 <div key={i} className="sy-roster">
                   <label className="row" style={{ margin: '0.2rem 0 0.2rem' }}>{t('Equipo')}{' '}
-                    <TeamSelect teams={rivalTeams(franchise)} value={r.team === me?.name ? '' : r.team} placeholder={t('Mi equipo')}
+                    <TeamSelect teams={rivalTeams(franchise)} value={r.team === me?.name ? '' : r.team} placeholder={t('Mi equipo')} extra={[{ value: FREE_AGENT, label: t('Agentes libres') }]}
                       onChange={(v) => setRosters(rosters.map((x, k) => (k === i ? { ...x, team: v } : x)))} />
                   </label>
                   {r.lineups && (r.lineups.vs || r.lineups.rotation) && (
@@ -342,7 +342,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
                       {r.rows.map((x, j) => (
                         <li key={j}>
                           <input type="checkbox" checked={x.include} onChange={(e) => setRosters(rosters.map((y, k) => (k === i ? { ...y, rows: y.rows.map((z, m) => (m === j ? { ...z, include: e.target.checked } : z)) } : y)))} />
-                          <span className="ovr">{x.ovr ?? '?'}</span> {x.name} <span className="muted">{x.pos}{x.age ? ` · ${x.age}${t('a')}` : ''}</span>
+                          <span className="ovr">{x.ovr ?? '?'}</span> {x.name} <span className="muted">{[x.pos, x.age ? `${x.age}${t('a')}` : '', x.potential ? `pot ${x.potential}` : '', x.salary !== undefined ? `${x.salary} M$` : '', x.years !== undefined ? t('{n} años', { n: x.years }) : ''].filter(Boolean).join(' · ')}</span>
                         </li>
                       ))}
                     </ul>
@@ -378,6 +378,14 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
     </div>,
     document.body,
   );
+}
+
+/** The contract the photo shows on top of the one you had; signing or leaving free agency changes its status. */
+function contractOf(x: PhotoRead['roster'][number], old: Player | undefined, team: string | undefined): Player['contract'] {
+  const was = old?.contract ?? { salary: 0, yearsLeft: 0, status: 'Firmado' as const };
+  const free = team === FREE_AGENT;
+  const status = free ? 'Agente libre' : was.status === 'Agente libre' ? 'Firmado' : was.status;
+  return { salary: x.salary ?? was.salary, yearsLeft: free ? 0 : x.years ?? was.yearsLeft, status };
 }
 
 function Section({ icon, title, badge, summary, on, onToggle, children }: {

@@ -51,3 +51,21 @@ export function matchPlayer(name: string, first: Player[], all: Player[]): Playe
   };
   return exact(first) ?? exact(all) ?? near(first) ?? near(all);
 }
+
+/**
+ * Whose roster a photo is when it does not say it: the team most of its players are on, by name
+ * ('' for yours, 'FA' for the free agents). Undefined when it is not clear.
+ */
+export function teamOfNames(names: string[], all: Player[]): string | undefined {
+  const byName = new Map(all.map((p) => [plain(p.name), p]));
+  const votes = new Map<string, number>();
+  let known = 0;
+  for (const n of names) {
+    const p = byName.get(plain(n));
+    if (!p) continue;
+    known++;
+    votes.set(p.team ?? '', (votes.get(p.team ?? '') ?? 0) + 1);
+  }
+  const [team, n] = [...votes].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  return n >= 3 && n > known / 2 ? team : undefined;
+}

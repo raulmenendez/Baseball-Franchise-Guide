@@ -11,6 +11,8 @@ import { rivalTeams } from '../league';
 import { t } from '../i18n';
 import Gems, { GemBadge } from './Gems';
 import { findGems, isShining, newGems, useGems, useGemsSeen } from '../gems';
+import Advisor from './Advisor';
+import { isFirstSeason } from '../season';
 import { OPENING_DAY } from '../schedule';
 
 /** A free agent joins your team. */
@@ -47,9 +49,11 @@ export function FreeAgents({ franchise, onChange, onSelect, onAdd }: Props) {
   );
 }
 
-/** Traspasos → Evaluar: the verdict on a trade of yours, and the players of other teams who would fit. */
-export function TradeAssistant({ franchise, onChange, onSelect, onAdd, give, setGive, get, setGet, initialView = 'trade' }: Props & TBProps & { initialView?: 'trade' | 'gems' }) {
-  const [view, setView] = useState<'trade' | 'targets' | 'gems'>(initialView);
+export type AssistantView = 'advisor' | 'trade' | 'targets' | 'gems';
+
+/** Traspasos → Evaluar: the advisor, the verdict on a trade of yours, and the players of other teams who would fit. */
+export function TradeAssistant({ franchise, onChange, onSelect, onAdd, give, setGive, get, setGet, initialView = 'advisor' }: Props & TBProps & { initialView?: AssistantView }) {
+  const [view, setView] = useState<AssistantView>(initialView);
   const { gems, ids } = useSaveGems(franchise);
   const fresh = newGems(franchise, gems, useGemsSeen(franchise.id)).length;
   const [pos, setPos] = useState('');
@@ -59,11 +63,15 @@ export function TradeAssistant({ franchise, onChange, onSelect, onAdd, give, set
     <>
       <StrategyCard franchise={franchise} onChange={onChange} />
       <nav className="subtabs tight" aria-label={t('Evaluar')}>
+        <button className={view === 'advisor' ? 'active' : ''} aria-pressed={view === 'advisor'} onClick={() => setView('advisor')}>{t('Asesor')}</button>
         <button className={view === 'trade' ? 'active' : ''} aria-pressed={view === 'trade'} onClick={() => setView('trade')}>{t('Evaluar traspaso')}</button>
         <button className={view === 'targets' ? 'active' : ''} aria-pressed={view === 'targets'} onClick={() => setView('targets')}>{t('Objetivos')}</button>
-        <button className={view === 'gems' ? 'active' : ''} aria-pressed={view === 'gems'} onClick={() => setView('gems')}>{t('Gemas')}{view !== 'gems' && fresh > 0 ? <> · <b>{fresh === 1 ? t('1 nueva') : t('{n} nuevas', { n: fresh })}</b></> : ` (${gems.length})`}</button>
+        {isFirstSeason(franchise) && <button className={view === 'gems' ? 'active' : ''} aria-pressed={view === 'gems'} onClick={() => setView('gems')}>{t('Gemas')}{view !== 'gems' && fresh > 0 ? <> · <b>{fresh === 1 ? t('1 nueva') : t('{n} nuevas', { n: fresh })}</b></> : ` (${gems.length})`}</button>}
       </nav>
-      {view === 'trade' ? (
+      {view === 'advisor' ? (
+        <Advisor franchise={franchise} onChange={onChange} onSelect={onSelect} onSign={(p) => signPlayer(franchise, onChange, p)}
+          onTrade={(a, b) => { setGive(a.map((p) => p.id)); setGet(b); setView('trade'); window.scrollTo(0, 0); }} />
+      ) : view === 'trade' ? (
         <TradeBuilder franchise={franchise} onChange={onChange} give={give} setGive={setGive} get={get} setGet={setGet} />
       ) : view === 'gems' ? (
         <Gems franchise={franchise} onChange={onChange} onSelect={onSelect} onTrade={toTrade} onSign={(p) => signPlayer(franchise, onChange, p)} />

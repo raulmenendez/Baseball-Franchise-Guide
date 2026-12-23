@@ -22,7 +22,7 @@ interface Props {
  */
 export default function NextUp({ franchise, onChange, due, index, onOpen }: Props) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
-  useEffect(() => { loadSchedule().then(setSchedule); }, []);
+  useEffect(() => { loadSchedule(franchise.season).then(setSchedule); }, [franchise.season]);
   const me = myTeam(franchise);
   const day = franchise.currentDate ?? OPENING_DAY;
   const move = due[0];

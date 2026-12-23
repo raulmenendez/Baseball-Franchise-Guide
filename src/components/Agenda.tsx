@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Franchise } from '../types';
 import { myTeam, teamByAbbr, teamsOf, nickname } from '../league';
 import {
-  KEY_DATES, OPENING_DAY, addDays, gameKey, keyText, loadSchedule, longDate, realResult, record, shortDate, standings,
-  type Schedule,
+  OPENING_DAY, addDays, gameKey, keyDates, keyText, loadSchedule, longDate, realResult, record, shortDate, standings,
+  type KeyDate, type Schedule,
 } from '../schedule';
 import TeamBadge from './TeamBadge';
 import SeasonCalendar from './SeasonCalendar';
@@ -15,14 +15,17 @@ import PendingTasks from './PendingTasks';
 import type { PendingMoves } from '../badges';
 import type { MoveIndex, MovesSection } from '../moves';
 import { saveRows } from '../saveStandings';
+import { AdvisorCard } from './Advisor';
+import { NextSeasonCard } from './NextSeason';
+import { isFirstSeason, seasonIsOver } from '../season';
 import { t } from '../i18n';
 
-interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'setup' | 'standings') => void; pending: PendingMoves | null; moveIndex: MoveIndex; onOpenMoves: (section: MovesSection, pendingOnly: boolean) => void; onEvaluateTrade: () => void; onOpenGameDay: () => void; calendarSignal?: number }
+interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'setup' | 'standings') => void; pending: PendingMoves | null; moveIndex: MoveIndex; onOpenMoves: (section: MovesSection, pendingOnly: boolean) => void; onEvaluateTrade: () => void; onOpenGameDay: () => void; onOpenAdvisor: () => void; calendarSignal?: number }
 
-export default function Agenda({ franchise, onChange, goTo, pending, moveIndex, onOpenMoves, onEvaluateTrade, onOpenGameDay, calendarSignal = 0 }: Props) {
+export default function Agenda({ franchise, onChange, goTo, pending, moveIndex, onOpenMoves, onEvaluateTrade, onOpenGameDay, onOpenAdvisor, calendarSignal = 0 }: Props) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [calOpen, setCalOpen] = useState(false);
-  useEffect(() => { loadSchedule().then(setSchedule); }, []);
+  useEffect(() => { loadSchedule(franchise.season).then(setSchedule); }, [franchise.season]);
   // The centre button of the bottom bar opens the calendar when you are already on the agenda
   const firstSignal = useRef(calendarSignal);
   useEffect(() => { if (calendarSignal !== firstSignal.current) setCalOpen(true); }, [calendarSignal]);
@@ -45,16 +48,18 @@ export default function Agenda({ franchise, onChange, goTo, pending, moveIndex, 
   const division = teamsOf(franchise).filter((t) => t.league === me.league && t.division === me.division);
   const saveTable = saveRows(franchise, games) ?? {};
   const hasSave = division.some((x) => saveTable[x.abbr]);
-  const showSave = hasSave && tableView === 'save';
+  const showSave = hasSave && (tableView === 'save' || !isFirstSeason(franchise));
   const table = showSave
     ? division.map((x) => ({ abbr: x.abbr, w: saveTable[x.abbr]?.[0] ?? 0, l: saveTable[x.abbr]?.[1] ?? 0 }))
         .sort((x, y) => y.w / Math.max(1, y.w + y.l) - x.w / Math.max(1, x.w + x.l))
         .map((r, i, arr) => ({ ...r, gb: i === 0 ? 0 : ((arr[0].w - r.w) + (r.l - arr[0].l)) / 2 }))
     : standings(schedule, division.map((t) => t.abbr), day);
-  const nextKey = KEY_DATES.find((k) => k.date >= day);
+  const first = isFirstSeason(franchise);
+  const dates = keyDates(franchise.season);
+  const nextKey = dates.find((k) => k.date >= day);
   // Stops are evenly spaced; the bar fills between them in proportion to the days passed.
   const progress = (() => {
-    const k = KEY_DATES.map((x) => x.date);
+    const k = dates.map((x) => x.date);
     if (day <= k[0]) return 0;
     if (day >= k[k.length - 1]) return 1;
     const i = k.findIndex((d, j) => day >= d && day < k[j + 1]);
@@ -70,7 +75,7 @@ export default function Agenda({ franchise, onChange, goTo, pending, moveIndex, 
             <button className="sc-arrow" aria-label={t('Día anterior')} onClick={() => setDay(addDays(day, -1))}>‹</button>
             <button className="sc-date" onClick={() => setCalOpen(true)} aria-label={t('Cambiar el día')}>
               <span className="sc-big">{longDay(day)} <i aria-hidden>▾</i></span>
-              <small>{longWeekday(day)} · {phaseOf(day)}</small>
+              <small>{longWeekday(day)} · {phaseOf(day, dates)}</small>
             </button>
             <button className="sc-arrow" aria-label={t('Día siguiente')} onClick={() => setDay(addDays(day, 1))}>›</button>
           </div>
@@ -83,14 +88,14 @@ export default function Agenda({ franchise, onChange, goTo, pending, moveIndex, 
         )}
         <div className="rail">
           <div className="rail-track" />
-          {day >= KEY_DATES[0].date && (
+          {day >= dates[0].date && (
             <>
               <div className="rail-fill" style={{ width: `calc(83.33% * ${progress})` }} />
               <div className="rail-dot" style={{ left: `calc(8.33% + 83.33% * ${progress} - 8.5px)` }} />
             </>
           )}
           <div className="rail-stops">
-            {KEY_DATES.map((k) => (
+            {dates.map((k) => (
               <button key={k.date} className={k.date <= day ? 'past' : ''} onClick={() => setDay(k.date)} title={keyText(k).long}>
                 <span className="rd" /><b>{keyText(k).label}</b><small>{shortDate(k.date)}</small>
               </button>
@@ -100,6 +105,9 @@ export default function Agenda({ franchise, onChange, goTo, pending, moveIndex, 
       </section>
 
       {pending && <PendingTasks franchise={franchise} onChange={onChange} day={day} pending={pending} index={moveIndex} hasGame={!!next} onOpen={onOpenMoves} />}
+
+      {!first && <AdvisorCard franchise={franchise} onOpen={onOpenAdvisor} />}
+      {seasonIsOver(franchise) && <NextSeasonCard franchise={franchise} onChange={onChange} />}
 
       {nextKey && (
         <div className="nexthint">
@@ -113,25 +121,25 @@ export default function Agenda({ franchise, onChange, goTo, pending, moveIndex, 
         </div>
       )}
 
-      {day <= OPENING_DAY && (
+      {first && day <= OPENING_DAY && (
         <section className="card clickable setuplink" onClick={() => goTo('setup')}>
           <h3 className="sectiontitle" style={{ margin: 0 }}><Ic as={SlidersHorizontal} />{t('Antes de empezar: configura tu partida')}</h3>
           <p className="muted" style={{ margin: '0.3rem 0 0' }}>{t('Ajustes y sliders recomendados para que la simulación se parezca a la temporada real.')}</p>
         </section>
       )}
 
-      <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />
+      {first && <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />}
       <SyncPhotos franchise={franchise} schedule={schedule} onChange={onChange} />
 
-      <section className="stats">
+      {first && <section className="stats">
         <div className="stat"><span className="value">{mine.w}–{mine.l}</span><span className="label">{t('Tu partida')}</span></div>
         <div className="stat"><span className="value">{real.w}–{real.l}</span><span className="label">{t('Realidad hasta hoy')}</span></div>
         <div className="stat"><span className="value">{games.length - played.length}</span><span className="label">{t('Partidos por jugar')}</span></div>
-      </section>
+      </section>}
 
-      <section className="card">
+      {(first || hasSave) && <section className="card">
         <h3 className="sectiontitle">{t(me.league)} {t(me.division)} · {showSave ? t('clasificación de tu partida') : t('clasificación real a esta fecha')}</h3>
-        {hasSave && (
+        {hasSave && first && (
           <div className="segmented small left">
             <button className={showSave ? 'on' : ''} onClick={() => setTableView('save')}>{t('Mi partida')}</button>
             <button className={!showSave ? 'on' : ''} onClick={() => setTableView('real')}>{t('Realidad')}</button>
@@ -151,12 +159,12 @@ export default function Agenda({ franchise, onChange, goTo, pending, moveIndex, 
             })}
           </tbody>
         </table>
-        <button className="st-more" onClick={() => goTo('standings')}>{t('Clasificación completa y resultados reales')} ›</button>
-      </section>
+        <button className="st-more" onClick={() => goTo('standings')}>{first ? t('Clasificación completa y resultados reales') : t('Clasificación completa')} ›</button>
+      </section>}
 
       <section className="card clickable" onClick={() => setCalOpen(true)}>
         <h3 className="sectiontitle" style={{ margin: 0 }}><Ic as={CalendarDays} />{t('Calendario de la temporada')}</h3>
-        <p className="muted" style={{ margin: '0.3rem 0 0' }}>{t('Los 162 partidos de tu equipo por meses, con los hitos (draft, All-Star, traspasos…) y tus resultados.')}</p>
+        <p className="muted" style={{ margin: '0.3rem 0 0' }}>{first ? t('Los 162 partidos de tu equipo por meses, con los hitos (draft, All-Star, traspasos…) y tus resultados.') : t('Los hitos de la temporada: draft, All-Star, cierre de traspasos…')}</p>
       </section>
 
       {calOpen && <SeasonCalendar franchise={franchise} schedule={schedule} onChange={onChange} onClose={() => setCalOpen(false)} />}
@@ -170,8 +178,8 @@ const longDay = (d: string) => `${shortDate(d)} ${d.slice(0, 4)}`;
 const longWeekday = (d: string) => longDate(d).split(',')[0];
 
 /** Where the season is on a day, between the key dates. */
-function phaseOf(day: string) {
-  const k = KEY_DATES.map((x) => x.date);
+function phaseOf(day: string, dates: readonly KeyDate[]) {
+  const k = dates.map((x) => x.date);
   if (day < k[0]) return t('Pretemporada');
   if (day < k[1]) return t('Temporada regular');
   if (day < k[2]) return t('Semana del draft');

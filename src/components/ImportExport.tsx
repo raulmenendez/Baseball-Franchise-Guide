@@ -4,6 +4,7 @@ import { parseRosterCsv, CSV_TEMPLATE, type CsvResult } from '../csv';
 import { mergeByName } from '../players';
 import LeagueEditor from './LeagueEditor';
 import { t } from '../i18n';
+import { NextSeasonButton } from './NextSeason';
 import { notify } from '../notices';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void }
@@ -17,7 +18,8 @@ export default function ImportExport({ franchise, onChange }: Props) {
 
   const apply = () => {
     if (!preview) return;
-    const players: Player[] = mode === 'replace' ? preview.players : mergeByName(franchise.players, preview.players);
+    const read = preview.players.map((p) => ({ ...p, seen: franchise.season }));
+    const players: Player[] = mode === 'replace' ? read : mergeByName(franchise.players, read);
     onChange({ ...franchise, players });
     notify(t('Importados {n} jugadores.', { n: preview.players.length }));
     setPreview(null);
@@ -63,9 +65,10 @@ export default function ImportExport({ franchise, onChange }: Props) {
       <section className="card">
         <h2>{t('Ajustes de la franquicia')}</h2>
         <div className="grid">
-          <label>{t('Temporada')}<input type="number" value={franchise.season} onChange={(e) => onChange({ ...franchise, season: Number(e.target.value) })} /></label>
           <label>{t('Presupuesto')} (M$)<input type="number" step="0.1" value={franchise.budget ?? ''} onChange={(e) => onChange({ ...franchise, budget: e.target.value ? Number(e.target.value) : undefined })} /></label>
         </div>
+        <p className="muted">{t('Temporada')}: <b>{franchise.season}</b></p>
+        <NextSeasonButton franchise={franchise} onChange={onChange} />
       </section>
     </>
   );

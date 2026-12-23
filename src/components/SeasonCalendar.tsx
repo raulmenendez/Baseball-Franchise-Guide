@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Franchise } from '../types';
 import { myTeam, nickname, teamByAbbr } from '../league';
-import { KEY_DATES, OPENING_DAY, gameKey, keyText, longDate, monthName, realResult, record, shortDate, type Game, type Schedule } from '../schedule';
+import { OPENING_DAY, gameKey, keyDates, keyText, longDate, monthName, realResult, record, shortDate, type Game, type KeyDate, type Schedule } from '../schedule';
 import { resultsText, savedResult } from '../gameday';
 import ScoreSheet from './ScoreSheet';
 import SyncPhotos from './SyncPhotos';
@@ -40,7 +40,8 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose 
     for (const g of all) m.set(g.date, [...(m.get(g.date) ?? []), g]);
     return m;
   }, [all]);
-  const keyByDay = useMemo(() => new Map<string, (typeof KEY_DATES)[number]>(KEY_DATES.map((k) => [k.date, k])), []);
+  const dates = useMemo(() => keyDates(franchise.season), [franchise.season]);
+  const keyByDay = useMemo(() => new Map<string, KeyDate>(dates.map((k) => [k.date, k])), [dates]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !scoring && onClose();
@@ -53,7 +54,7 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose 
     return () => { document.body.style.overflow = prev; };
   }, []);
 
-  const year = 2026;
+  const year = franchise.season;
   const lead = (new Date(year, month - 1, 1).getDay() + 6) % 7; // Monday first
   const days = new Date(year, month, 0).getDate();
   const choose = (d: string) => { setSel(d); setMonth(Number(d.slice(5, 7))); };
@@ -78,10 +79,10 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose 
           <h2>{t('¿En qué día está tu partida?')}</h2>
           <button className="ghost-dark close" onClick={onClose} aria-label={t('Cerrar')}>✕</button>
         </div>
-        <p className="calsub">{t('Tus partidos y los hitos de la temporada, día a día. Toca un día para verlo.')}</p>
+        <p className="calsub">{all.length ? t('Tus partidos y los hitos de la temporada, día a día. Toca un día para verlo.') : t('Los hitos de la temporada, con fechas aproximadas. El calendario de partidos solo es el real en la primera.')}</p>
 
         <div className="milestones">
-          {KEY_DATES.map((k) => (
+          {dates.map((k) => (
             <button key={k.date} className={`milestone ${sel === k.date ? 'on' : ''}`} onClick={() => choose(k.date)}>
               {keyText(k).label} <span>{shortDate(k.date)}</span>
             </button>
@@ -161,10 +162,10 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose 
         </button>
 
         <div className="caltools">
-          <span className="tool">{t('Tu balance')} <b>{mine.w}-{mine.l}</b></span>
+          {all.length > 0 && <span className="tool">{t('Tu balance')} <b>{mine.w}-{mine.l}</b></span>}
           <SyncPhotos franchise={franchise} schedule={schedule} onChange={onChange} compact />
           {mine.w + mine.l > 0 && <button className="tool" onClick={share}>{copied ? `✓ ${t('Copiado')}` : `↗ ${t('Enviar resultados')}`}</button>}
-          <span className="muted small">{t('{n} partidos', { n: all.length })}</span>
+          {all.length > 0 && <span className="muted small">{t('{n} partidos', { n: all.length })}</span>}
         </div>
       </div>
     </div>
