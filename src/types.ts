@@ -67,6 +67,16 @@ export interface Player {
   team?: string;
 }
 
+/** A change of team you made by hand (signing, trade or edit), for the transaction log. */
+export interface LogEntry {
+  id: string;
+  /** Day of your save (YYYY-MM-DD) */
+  d: string;
+  kind: 'sign' | 'trade' | 'edit';
+  /** Teams by abbreviation, 'FA' for free agents. `level` and `contract`: before the change, to undo it. */
+  players: { id: string; name: string; pos: Position; from: string; to: string; level: Level; contract: Contract }[];
+}
+
 export interface Franchise {
   id: string;
   name: string;
@@ -95,6 +105,10 @@ export interface Franchise {
   myLineups?: { RHP?: string[]; LHP?: string[]; rotation?: string[]; /** Positions of each order, as in the photo */ pos?: { RHP?: string[]; LHP?: string[] } };
   /** Real moves of the season you decided on, by move id. `prev`: where each player it took was before (null = your team). */
   moves?: Record<string, { s: 'done' | 'skipped'; prev?: Record<string, string | null> }>;
+  /** Changes of team you made by hand */
+  log?: LogEntry[];
+  /** `myLineups` of the teams you had before changing team, by team id */
+  otherLineups?: Record<string, Franchise['myLineups']>;
   /** Franchise players you marked, by team id (normalised names). A team that isn't here shows the app's proposal. */
   franchisePlayers?: Record<string, string[]>;
   /** How the assistant weighs now vs. future */

@@ -1,5 +1,3 @@
-import { Ic } from './Icon';
-import { Settings, SlidersHorizontal } from 'lucide-react';
 import { ArrowLeftRight, CalendarDays, Camera, ClipboardList, Users, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { isMine, type Franchise, type Player } from '../types';
@@ -20,17 +18,17 @@ import { GameDayPage } from './GameDay';
 import RealRosters from './RealRosters';
 import LogoImporter from './LogoImporter';
 import Standings from './Standings';
-import Preferences from './Preferences';
+import Header, { type Tab } from './Header';
+import MoveLog from './MoveLog';
+import { logChange } from '../log';
 import { t } from '../i18n';
 import { teamTheme } from '../teamTheme';
 import NextUp from './NextUp';
 import { WIDE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 
-type Tab = 'agenda' | 'summary' | 'roster' | 'stars' | 'market' | 'moves' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings';
+interface Props { franchise: Franchise; onChange: (f: Franchise) => void; saves: Franchise[]; onOpenSave: (id: string) => void; onBack: () => void; onDelete: () => void }
 
-interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; onDelete: () => void }
-
-export default function FranchiseView({ franchise, onChange, onBack, onDelete }: Props) {
+export default function FranchiseView({ franchise, onChange, saves, onOpenSave, onBack, onDelete }: Props) {
   // PC and landscape tablet show the agenda as a side column, so they open on Equipo instead.
   const wide = useMediaQuery(WIDE_QUERY);
   const [tab, setTab] = useState<Tab>(() => (window.matchMedia?.(WIDE_QUERY).matches ? 'summary' : 'agenda'));
@@ -42,7 +40,7 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
 
   const savePlayer = (p: Player) => {
     const exists = franchise.players.some((x) => x.id === p.id);
-    onChange({ ...franchise, players: exists ? franchise.players.map((x) => (x.id === p.id ? p : x)) : [...franchise.players, p] });
+    onChange(logChange(franchise, { ...franchise, players: exists ? franchise.players.map((x) => (x.id === p.id ? p : x)) : [...franchise.players, p] }, 'edit'));
     setEditing(null);
   };
   const deletePlayer = (id: string) => {
@@ -60,36 +58,11 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
     return () => { for (const k of Object.keys(vars)) root.removeProperty(k); };
   }, [tc?.color, tc?.color2]);
 
-  const settingsOn = tab === 'data' || tab === 'setup';
   const agendaEl = <Agenda franchise={franchise} onChange={onChange} goTo={go} onOpenGameDay={() => go('gameday')} calendarSignal={calSignal} />;
 
   return (
-    <div className={`page ${wide ? 'layout-wide' : 'layout-narrow'} ${tab === 'agenda' || tab === 'gameday' || tab === 'standings' || tab === 'stars' ? 'hwbg' : ''}`} style={(() => { const c = teamColors(franchise); return c ? ({ '--navy': c.color, '--red': c.color2 } as React.CSSProperties) : undefined; })()}>
-      <header className={`topbar ${wide ? 'hwtop' : ''}`}>
-        <div className="topbar-in">
-          <button className={wide ? 'tb-round' : 'ghost'} onClick={onBack} aria-label={t('Volver')}>‹</button>
-          {wide ? (
-            <button className="tb-brand" onClick={() => go('summary')}>
-              <small>Franchise Guide</small>
-              <b>{franchise.team} <span>{franchise.season}</span></b>
-            </button>
-          ) : (
-            <h1>{franchise.team} <small>{franchise.season}</small></h1>
-          )}
-          {/* PC and landscape tablet: sections as text tabs in the header, like the basketball app */}
-          {wide && (
-            <nav className="topnav" aria-label={t('Secciones')}>
-              {SECTIONS.map((x) => (
-                <button key={x.id} className={tab === x.id ? 'on' : ''} aria-current={tab === x.id ? 'page' : undefined} onClick={() => go(x.id)}>
-                  {t(x.label)}
-                </button>
-              ))}
-            </nav>
-          )}
-          <button className={`${wide ? 'tb-round' : 'ghost'} settings ${settingsOn ? 'on' : ''}`} onClick={() => go('data')} aria-label={t('Ajustes')} title={t('Ajustes')}><Settings size={18} strokeWidth={2} aria-hidden /></button>
-        </div>
-        {wide && <div className="tb-stripes" aria-hidden />}
-      </header>
+    <div className={`page ${wide ? 'layout-wide' : 'layout-narrow'} ${tab === 'agenda' || tab === 'gameday' || tab === 'standings' || tab === 'stars' || tab === 'log' ? 'hwbg' : ''}`} style={(() => { const c = teamColors(franchise); return c ? ({ '--navy': c.color, '--red': c.color2 } as React.CSSProperties) : undefined; })()}>
+      <Header franchise={franchise} onChange={onChange} saves={saves} onOpenSave={onOpenSave} onBack={onBack} onDelete={onDelete} wide={wide} tab={tab} go={go} sections={SECTIONS} />
       <div className="shell">
         <main className={`content ${wide ? '' : 'withnav'}`}>
           {tab === 'agenda' && !wide && <div className="agenda hw">{agendaEl}</div>}
@@ -115,17 +88,13 @@ export default function FranchiseView({ franchise, onChange, onBack, onDelete }:
           {tab === 'photo' && <PhotoImport franchise={franchise} onChange={onChange} onDone={() => go('roster')} />}
           {tab === 'data' && (
             <>
-              <Preferences />
-              <section className="card clickable setuplink" onClick={() => go('setup')}>
-                <h3 className="sectiontitle" style={{ margin: 0 }}><Ic as={SlidersHorizontal} />{t('Configurar el juego')}</h3>
-                <p className="muted" style={{ margin: '0.3rem 0 0' }}>{t('Ajustes de franquicia, estilo de juego y sliders recomendados para una simulación realista.')}</p>
-              </section>
               <RealRosters franchise={franchise} onChange={onChange} />
               <LogoImporter />
-              <ImportExport franchise={franchise} onChange={onChange} onDelete={onDelete} />
+              <ImportExport franchise={franchise} onChange={onChange} />
             </>
           )}
           {tab === 'setup' && <GameSetup />}
+          {tab === 'log' && <MoveLog franchise={franchise} onChange={onChange} onOpenMoves={() => go('moves')} />}
           {tab === 'standings' && <Standings franchise={franchise} onChange={onChange} />}
           {tab === 'gameday' && <GameDayPage franchise={franchise} onChange={onChange} onBack={() => go('agenda')} showBack={!wide} />}
           <Disclaimer />

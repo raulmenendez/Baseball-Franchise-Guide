@@ -54,7 +54,8 @@ export interface MoveIndex {
 /** A step of a player: move number, day, and the teams he left and joined. */
 interface Step { i: number; d: string; from: string; to: string }
 
-const abbrOf = (f: Franchise) => {
+/** Where a player is, as an abbreviation ('FA' for free agents). */
+export const abbrOf = (f: Franchise) => {
   const me = myTeam(f)?.abbr ?? '';
   const byName = new Map(teamsOf(f).map((t) => [t.name, t.abbr]));
   return (p: Player) => (!p.team ? me : p.team === FREE_AGENT ? FREE_AGENT : byName.get(p.team) ?? p.team);

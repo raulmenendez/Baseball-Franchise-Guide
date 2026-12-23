@@ -72,6 +72,26 @@ export const myTeam = (f: Franchise): LeagueTeam | undefined => teamsOf(f).find(
 /** Other teams, for "where is this player" pickers. */
 export const rivalTeams = (f: Franchise) => teamsOf(f).filter((t) => t.id !== f.myTeamId);
 
+/** You now run another team of this save: your players stay with your old team and the new one's become yours. */
+export function switchTeam(f: Franchise, team: LeagueTeam): Franchise {
+  if (f.myTeamId === team.id) return f;
+  const old = myTeam(f);
+  const swap = (name: string | undefined) => (name === team.name ? undefined : name ?? old?.name);
+  return {
+    ...f,
+    teams: teamsOf(f),
+    myTeamId: team.id,
+    team: team.name,
+    name: f.name === f.team ? team.name : f.name,
+    players: f.players.map((p) => ({ ...p, team: swap(p.team) })),
+    // Where the players of the real moves came from follows the same change, so they can still be undone.
+    moves: f.moves && Object.fromEntries(Object.entries(f.moves).map(([id, m]) => [id, m.prev
+      ? { ...m, prev: Object.fromEntries(Object.entries(m.prev).map(([p, was]) => [p, swap(was ?? undefined) ?? null])) } : m])),
+    myLineups: f.otherLineups?.[team.id],
+    otherLineups: old ? { ...f.otherLineups, [old.id]: f.myLineups } : f.otherLineups,
+  };
+}
+
 /** Groups teams as league → division → teams, in display order. */
 export function byDivision(teams: LeagueTeam[]) {
   return LEAGUES.map((league) => ({

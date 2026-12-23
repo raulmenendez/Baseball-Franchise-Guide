@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { levelLabel, type Franchise, type Player } from '../types';
 import { parseRosterCsv, CSV_TEMPLATE, type CsvResult } from '../csv';
-import { downloadJson } from '../storage';
 import { mergeByName } from '../players';
 import LeagueEditor from './LeagueEditor';
 import { t } from '../i18n';
 
-interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onDelete: () => void }
+interface Props { franchise: Franchise; onChange: (f: Franchise) => void }
 
-export default function ImportExport({ franchise, onChange, onDelete }: Props) {
+export default function ImportExport({ franchise, onChange }: Props) {
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<CsvResult | null>(null);
   const [mode, setMode] = useState<'add' | 'replace'>('add');
@@ -23,18 +22,6 @@ export default function ImportExport({ franchise, onChange, onDelete }: Props) {
     setMsg(t('Importados {n} jugadores.', { n: preview.players.length }));
     setPreview(null);
     setText('');
-  };
-
-  const restore = (raw: string) => {
-    try {
-      const data = JSON.parse(raw) as Franchise;
-      if (!Array.isArray(data.players)) throw new Error();
-      if (!window.confirm(t('Esto reemplaza los datos actuales por la copia de "{name}" ({n} jugadores). ¿Seguir?', { name: data.name, n: data.players.length }))) return;
-      onChange({ ...data, id: franchise.id });
-      setMsg(t('Copia restaurada.'));
-    } catch {
-      setMsg(t('Ese archivo no es una copia válida de la app.'));
-    }
   };
 
   return (
@@ -71,15 +58,6 @@ export default function ImportExport({ franchise, onChange, onDelete }: Props) {
         )}
       </section>
 
-      <section className="card">
-        <h2>{t('Copia de seguridad')}</h2>
-        <p className="muted">{t('Los datos se guardan solo en este dispositivo. Exporta una copia para pasarla a otro (del PC al móvil, por ejemplo).')}</p>
-        <div className="row">
-          <button onClick={() => downloadJson(`${franchise.team}-${franchise.season}.json`.replace(/\s+/g, '_'), franchise)}>{t('Exportar copia')}</button>
-          <label className="filebtn">{t('Restaurar copia')}<input type="file" accept=".json" hidden onChange={(e) => e.target.files?.[0] && readFile(e.target.files[0], restore)} /></label>
-        </div>
-      </section>
-
       <LeagueEditor franchise={franchise} onChange={onChange} />
 
       <section className="card">
@@ -88,7 +66,6 @@ export default function ImportExport({ franchise, onChange, onDelete }: Props) {
           <label>{t('Temporada')}<input type="number" value={franchise.season} onChange={(e) => onChange({ ...franchise, season: Number(e.target.value) })} /></label>
           <label>{t('Presupuesto')} (M$)<input type="number" step="0.1" value={franchise.budget ?? ''} onChange={(e) => onChange({ ...franchise, budget: e.target.value ? Number(e.target.value) : undefined })} /></label>
         </div>
-        <button className="danger" onClick={onDelete}>{t('Borrar franquicia')}</button>
       </section>
       {msg && <p className="toast" onClick={() => setMsg('')}>{msg}</p>}
     </>

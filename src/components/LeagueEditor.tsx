@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Franchise } from '../types';
-import { byDivision, defaultTeams, teamsOf, type LeagueTeam } from '../league';
+import { byDivision, defaultTeams, switchTeam, teamsOf, type LeagueTeam } from '../league';
 import { t } from '../i18n';
 
 /** Rename teams on this device and pick which one is yours. Player assignments follow the rename. */
@@ -18,11 +18,6 @@ export default function LeagueEditor({ franchise, onChange }: { franchise: Franc
       team: franchise.myTeamId === tm.id ? clean : franchise.team,
       players: franchise.players.map((p) => (p.team === tm.name ? { ...p, team: clean } : p)),
     });
-  };
-
-  const setMine = (tm: LeagueTeam) => {
-    if (franchise.myTeamId === tm.id) return;
-    onChange({ ...franchise, myTeamId: tm.id, team: tm.name, teams });
   };
 
   const reset = () => {
@@ -60,7 +55,7 @@ export default function LeagueEditor({ franchise, onChange }: { franchise: Franc
                       onBlur={(e) => rename(tm, e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                     />
-                    <button className={franchise.myTeamId === tm.id ? 'chip on' : 'chip'} onClick={() => setMine(tm)} title={t('Marcar como mi equipo')}>
+                    <button className={franchise.myTeamId === tm.id ? 'chip on' : 'chip'} onClick={() => onChange(switchTeam(franchise, tm))} title={t('Marcar como mi equipo')}>
                       {franchise.myTeamId === tm.id ? `★ ${tm.abbr}` : tm.abbr}
                     </button>
                   </div>
