@@ -6,6 +6,7 @@ import type { Franchise, Player, Position } from '../types';
 import { myTeam, nickname, rivalTeams, teamByAbbr } from '../league';
 import { shortDate, type Schedule } from '../schedule';
 import { readSyncPhoto, type PhotoRead, type ResultRow, type StandRow } from '../photoSync';
+import { saveRows, withRows } from '../saveStandings';
 import { matchPlayer } from '../players';
 import { newId } from '../storage';
 import TeamSelect from './TeamSelect';
@@ -66,7 +67,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
 }) {
   const me = myTeam(franchise);
   const games = useMemo(() => (me ? schedule[me.abbr] ?? [] : []), [schedule, me]);
-  const saved = franchise.saveStandings?.rows ?? {};
+  const saved = saveRows(franchise, games) ?? {};
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [stand, setStand] = useState<StandRow[]>([]);
   const [results, setResults] = useState<ResultRow[]>([]);
@@ -162,7 +163,11 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
     let f = { ...franchise };
     let n = 0;
     if (use.standings && standToSave.length) {
-      f.saveStandings = { date: franchise.currentDate ?? '', rows: { ...saved, ...Object.fromEntries(standToSave.map((r) => [r.abbr, [r.w, r.l] as [number, number]])) } };
+      const rows = Object.fromEntries(standToSave.map((r) => [r.abbr, [r.w, r.l] as [number, number]]));
+      // A photo with your team says how many of your games it holds; without it, the results noted so far count as held.
+      f = me && rows[me.abbr]
+        ? { ...f, saveStandings: { date: franchise.currentDate ?? '', rows: { ...franchise.saveStandings?.rows, ...rows } } }
+        : withRows(f, { ...saved, ...rows });
       n += standToSave.length;
     }
     if (use.results && resultsToSave.length) {
