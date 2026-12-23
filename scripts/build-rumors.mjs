@@ -24,7 +24,6 @@ const MAX_ITEMS = 250;
 /** `pages`: older pages read on the first run, to start with the two weeks. `market`: a general news feed, so only its headlines about trades and contracts are kept. */
 const FEEDS = [
   { source: 'MLB Trade Rumors', url: 'https://www.mlbtraderumors.com/feed', pages: 12 },
-  { source: 'MLB.com', url: 'https://www.mlb.com/feeds/news/rss.xml', market: true },
   { source: 'ESPN', url: 'https://www.espn.com/espn/rss/mlb/news', market: true },
 ];
 
@@ -67,7 +66,12 @@ export async function loadPlayers() {
       players.set(k, { name, team: players.has(k) && players.get(k).team !== team ? null : team });
     }
   }
-  const move = (name, team) => { const p = players.get(nameKey(name)); if (p && p.team !== null) p.team = team; };
+  // Minor leaguers who are not in the rosters are known by their moves
+  const move = (name, team) => {
+    const p = players.get(nameKey(name));
+    if (!p) players.set(nameKey(name), { name, team });
+    else if (p.team !== null) p.team = team;
+  };
   for (const m of moves) {
     if (m.d <= rosters.activeDate) continue;
     if (m.k === 't') for (const [team, list] of m.legs) for (const [name] of list) move(name, team);
@@ -110,6 +114,7 @@ export function kindOf(title, body) {
   return INJURY.test(b) ? 'injury' : 'other';
 }
 
+const NOT_MARKET = /coaching staff|\bcoach\b|coordinator|front office|baseball ops|personnel moves|player development|interim gm|passes away/i;
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const decode = (s) =>
   s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -129,8 +134,9 @@ export function parseFeed(xml, { source, market }, players) {
     const link = tag(it, 'link');
     const when = new Date(tag(it, 'pubDate') || tag(it, 'dc:date'));
     if (!title || !/^https:\/\//.test(link) || Number.isNaN(when.getTime())) continue;
-    // Chats, mailbags, round-ups and old history are not about a rumor
-    if (/\bchat\b|this date in|mailbag|the opener|podcast|wiretap/i.test(title)) continue;
+    // Chats, polls, old history and news about coaches and executives are not about the market
+    if (NOT_MARKET.test(title)) continue;
+    if (/\bchat\b|this da(?:te|y) in|^poll:|mailbag|the opener|podcast|wiretap/i.test(title)) continue;
     const body = stripHtml(tag(it, 'content:encoded') || tag(it, 'description')).slice(0, 1500);
     const who = playersIn(title, body, players);
     const teams = teamsIn(plain(title).replace(FOREIGN, ''));

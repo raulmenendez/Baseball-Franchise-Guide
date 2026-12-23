@@ -899,7 +899,7 @@ table.standings { width: 100%; border-collapse: collapse; }
 .rmfoot { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.3rem; font-size: 0.85rem; }
 .rmteams { display: flex; flex-wrap: wrap; gap: 0.2rem 0.7rem; font-weight: 700; font-size: 0.78rem; }
 .rmteams span, .rmfoot > a, .rmfoot > button { display: inline-flex; align-items: center; gap: 0.3rem; }
-.rmfoot > a, .rmfoot > button { flex: none; min-height: 2.2rem; font-weight: 600; font-size: 0.85rem; color: var(--text); text-decoration: none; }
+.rmfoot > a, .rmfoot > button { flex: none; padding: 0; min-height: 2.2rem; font-weight: 600; font-size: 0.85rem; color: var(--text); text-decoration: none; }
 .mvtag.rm-trade { background: #fdecc8; color: #7a4100; }
 .mvtag.rm-signing { background: #d7ecfb; color: #0b4a73; }
 .mvtag.rm-real { background: #d3f4e0; color: #05603a; }

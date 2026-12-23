@@ -78,7 +78,8 @@ export async function refreshRumors(force = false): Promise<RumorList | null> {
 export function tradeForRumor(rumor: Rumor, moves: Move[]): string | null {
   if (!rumor.players.length) return null;
   const wanted = new Set(rumor.players.map(norm));
-  const from = rumor.date.slice(0, 10);
+  // Headlines carry UTC time: an evening trade in America is already the next day there.
+  const from = new Date(Date.parse(rumor.date) - 12 * 3600e3).toISOString().slice(0, 10);
   const until = new Date(Date.parse(rumor.date) + 42 * 86400e3).toISOString().slice(0, 10);
   for (const m of moves) {
     if (m.k !== 't' || m.d < from || m.d > until) continue;
