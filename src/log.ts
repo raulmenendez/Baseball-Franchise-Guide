@@ -2,11 +2,11 @@ import { abbrOf } from './moves';
 import { myTeam, teamByAbbr } from './league';
 import { OPENING_DAY } from './schedule';
 import { newId } from './storage';
-import { FREE_AGENT, type Franchise, type LogEntry, type Player } from './types';
+import { FREE_AGENT, RETIRED, type Franchise, type LogEntry, type Player } from './types';
 
 /** Team of a log entry (abbreviation or 'FA') as players store it: undefined = your team. */
 const teamOf = (f: Franchise, key: string) =>
-  key === (myTeam(f)?.abbr ?? '') ? undefined : key === FREE_AGENT ? FREE_AGENT : teamByAbbr(f, key)?.name ?? key;
+  key === (myTeam(f)?.abbr ?? '') ? undefined : key === FREE_AGENT || key === RETIRED ? key : teamByAbbr(f, key)?.name ?? key;
 
 /** Adds to the transaction log the players who are in another team after a change you made by hand. */
 export function logChange(before: Franchise, after: Franchise, kind: LogEntry['kind']): Franchise {

@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 /**
  * Builds the real moves of the 2026 season from the public MLB Stats API:
- *  - public/data/moves-2026.json: trades, free agent signings, waiver claims and releases from
- *    Opening Day to the day it runs (the winter after the season included).
+ *  - public/data/moves-2026.json: trades, free agent signings, waiver claims, releases and retirements
+ *    from Opening Day to the day it runs (the winter after the season included).
  *  - public/data/draft-2026.json: every pick of the 2026 draft.
  *
  *   node scripts/build-moves.mjs [movesOut] [draftOut]
  *
  * Moves of the winter before the season are left out: every starting roster already has them.
  * It reads public/data/rosters-2026.json to keep the minor league signings of known players only.
+ * The API hardly lists the retirements of big leaguers: those come from Wikipedia's page of the season.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const movesOut = process.argv[2] ?? 'public/data/moves-2026.json';
 const draftOut = process.argv[3] ?? 'public/data/draft-2026.json';
@@ -109,12 +110,63 @@ for (const x of all) {
     ...(minor && kind === 's' ? { minor: 1 } : {}),
   });
 }
+
+// Retirements of players of the rosters. Wikipedia: "*[[Kirby Yates]] &ndash; September 26<ref>…".
+/** Reported (MLB Trade Rumors) and not in Wikipedia's list yet; its entry wins once it has one. */
+const REPORTED = { 'Rob Refsnyder': '2026-12-11' };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+async function retirements() {
+  const res = await fetch('https://en.wikipedia.org/w/index.php?title=2026_Major_League_Baseball_season&action=raw', { headers: { 'User-Agent': 'franchise-guide-build/1.0' } });
+  if (!res.ok) throw new Error(`Wikipedia → ${res.status}`);
+  const section = (await res.text()).split(/^==\s*Retirements\s*==$/m)[1]?.split(/^==[^=]/m)[0] ?? '';
+  const found = new Map(); // normalised name → { name, d, announced?, minor? }
+  for (const line of section.split('\n')) {
+    const who = line.match(/^\*\s*\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/);
+    const text = line.replace(/<ref[\s\S]*$/, '');
+    const day = text.match(new RegExp(`(${MONTHS.join('|')}) (\\d{1,2})(?:, (\\d{4}))?`));
+    if (!who || !day) continue;
+    const name = who[2] ?? who[1];
+    const md = `${String(MONTHS.indexOf(day[1]) + 1).padStart(2, '0')}-${day[2].padStart(2, '0')}`;
+    const said = `${day[3] ?? (md >= FROM.slice(5) ? 2026 : 2027)}-${md}`;
+    // Announced earlier and played the season out: he leaves when his contract ends.
+    const end = /end of the (\d{4} )?season/.test(text) && (moves.find((m) => m.k === 'f' && norm(m.n) === norm(name))?.d ?? '2026-10-29');
+    found.set(norm(name), { name, d: end || said, ...(end ? { announced: said } : {}) });
+  }
+  if (found.size < 10) throw new Error(`Only ${found.size} retirements in Wikipedia`);
+  for (const [name, d] of Object.entries(REPORTED)) if (!found.has(norm(name))) found.set(norm(name), { name, d });
+  for (const x of all) {
+    const k = norm(x.person?.fullName ?? '');
+    if (x.typeCode === 'RET' && !found.has(k)) found.set(k, { name: x.person.fullName, d: x.date, id: x.person.id, minor: 1, club: x.toTeam?.id });
+  }
+  const out = [];
+  for (const [k, r] of found) {
+    if (!known.has(k) || r.d > until) continue;
+    const id = r.id ?? (await getJson(`https://statsapi.mlb.com/api/v1/people/search?names=${encodeURIComponent(r.name)}`)).people
+      ?.filter((p) => norm(p.fullName) === k && p.mlbDebutDate).sort((a, b) => b.mlbDebutDate.localeCompare(a.mlbDebutDate))[0]?.id;
+    if (!id) { console.warn(`Retired, but not found in the API: ${r.name}`); continue; }
+    const p = (await getJson(`https://statsapi.mlb.com/api/v1/people/${id}?hydrate=stats(group=[hitting,pitching],type=[yearByYear],sportId=1),awards`)).people[0];
+    const years = (p.stats ?? []).flatMap((s) => s.splits).filter((s) => ABBR[s.team?.id]).sort((a, b) => a.season.localeCompare(b.season));
+    const won = (...ids) => new Set((p.awards ?? []).filter((a) => ids.includes(a.id)).map((a) => a.season)).size;
+    const club = r.club && (await getJson(`https://statsapi.mlb.com/api/v1/teams/${r.club}`)).teams[0];
+    const from = ABBR[years.at(-1)?.team.id] ?? ABBR[club?.id] ?? ABBR[club?.parentOrgId];
+    out.push({
+      id: `x${id}`, d: r.d, k: 'x', n: r.name, p: p.primaryPosition?.abbreviation ?? '', ...(from ? { from } : {}),
+      ...(r.announced ? { said: r.announced } : {}), ...(r.minor && !years.length ? { minor: 1 } : {}),
+      // [seasons in the majors, first, last, All-Star games, MVPs, Cy Youngs, World Series]
+      ...(years.length ? { career: [new Set(years.map((s) => s.season)).size, +years[0].season, +years.at(-1).season, won('ALAS', 'NLAS'), won('ALMVP', 'NLMVP'), won('ALCY', 'NLCY'), won('WSCHAMP')] } : {}),
+    });
+  }
+  return out;
+}
+const before = existsSync('public/data/moves-2026.json') ? JSON.parse(readFileSync('public/data/moves-2026.json', 'utf8')).moves.filter((m) => m.k === 'x') : [];
+moves.push(...await retirements().catch((e) => { console.warn(`Retirements kept as they were: ${e.message}`); return before; }));
+
 moves.sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id));
 const count = (k) => moves.filter((m) => m.k === k).length;
 if (!count('t') || !count('s')) throw new Error('No trades or no signings: the API answer is not what this script expects');
 const json = (head, key, list) => `{${JSON.stringify(head).slice(1, -1)},"${key}":[\n${list.map((x) => JSON.stringify(x)).join(',\n')}\n]}\n`;
-writeFileSync(movesOut, json({ season: 2026, source: 'MLB Stats API', built: today, from: FROM }, 'moves', moves));
-console.log(`trades ${count('t')}, signings ${count('s')}, waivers ${count('w')}, releases ${count('r')}, free agency ${count('f')} → ${movesOut}`);
+writeFileSync(movesOut, json({ season: 2026, source: 'MLB Stats API; retirements also from Wikipedia and MLB Trade Rumors', built: today, from: FROM }, 'moves', moves));
+console.log(`trades ${count('t')}, signings ${count('s')}, waivers ${count('w')}, releases ${count('r')}, free agency ${count('f')}, retirements ${count('x')} → ${movesOut}`);
 
 const rounds = (await getJson('https://statsapi.mlb.com/api/v1/draft/2026')).drafts?.rounds ?? [];
 const fields = ['pick', 'round', 'team', 'name', 'pos', 'school', 'hs', 'age', 'rank', 'bonus'];

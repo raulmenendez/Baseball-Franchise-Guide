@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { teamDepth, teamSummary } from '../analysis';
 import { byDivision, myTeam, nickname, teamsOf, type LeagueTeam } from '../league';
 import { headline, leagueStars, type StarMove } from '../stars';
-import { isFreeAgent, type Franchise, type Player } from '../types';
+import { isFreeAgent, isRetired, type Franchise, type Player } from '../types';
 import { t } from '../i18n';
 import Roster from './Roster';
 import SectionTabs from './SectionTabs';
@@ -41,7 +41,7 @@ export default function Teams({ franchise, changes, onChange, onOpenMove, onSele
   const byTeam = useMemo(() => {
     const out = new Map<string, Player[]>();
     for (const p of franchise.players) {
-      if (isFreeAgent(p)) continue;
+      if (isFreeAgent(p) || isRetired(p)) continue;
       const key = p.team ?? me?.name ?? '';
       const list = out.get(key);
       if (list) list.push(p); else out.set(key, [p]);

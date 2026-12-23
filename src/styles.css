@@ -869,6 +869,7 @@ table.standings { width: 100%; border-collapse: collapse; }
 
 /* Real moves of the season (trades, signings, draft) */
 .mkswitch { margin-bottom: 0.8rem; }
+.mvnote { margin: 0.25rem 0 0; font-size: 0.82rem; }
 .teampicker { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.6rem; }
 .teampicker button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
 .teampicker select { flex: 1; min-width: 0; height: 44px; font-weight: 700; background: var(--card); text-overflow: ellipsis; }

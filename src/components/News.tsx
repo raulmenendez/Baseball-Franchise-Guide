@@ -1,8 +1,8 @@
-import { ArrowLeftRight, ChevronRight, Flame, PenLine, Trophy, X, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, ChevronRight, Flame, PenLine, Trophy, UserMinus, X, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '../i18n';
 
-interface Counts { trades: number; signings: number; rumors: number; results: number }
+interface Counts { trades: number; signings: number; retirements: number; rumors: number; results: number }
 interface Props extends Counts {
   saveId: string;
   onOpen: (what: keyof Counts) => void;
@@ -11,6 +11,7 @@ interface Props extends Counts {
 const ROWS: { id: keyof Counts; icon: LucideIcon; one: string; many: string; action: string }[] = [
   { id: 'trades', icon: ArrowLeftRight, one: '1 traspaso real ya hecho, pendiente en tu partida', many: '{n} traspasos reales ya hechos, pendientes en tu partida', action: 'Hacerlos' },
   { id: 'signings', icon: PenLine, one: '1 fichaje o despido real, pendiente en tu partida', many: '{n} fichajes o despidos reales, pendientes en tu partida', action: 'Hacerlos' },
+  { id: 'retirements', icon: UserMinus, one: '1 retirada real, pendiente en tu partida', many: '{n} retiradas reales, pendientes en tu partida', action: 'Hacerlas' },
   { id: 'rumors', icon: Flame, one: '1 rumor de mercado nuevo', many: '{n} rumores de mercado nuevos', action: 'Leer' },
   { id: 'results', icon: Trophy, one: '1 resultado real nuevo', many: '{n} resultados reales nuevos', action: 'Ver' },
 ];

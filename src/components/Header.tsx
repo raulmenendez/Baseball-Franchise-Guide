@@ -15,7 +15,7 @@ import Preferences from './Preferences';
 import SaveInfo from './SaveInfo';
 import TeamBadge from './TeamBadge';
 
-export type Tab = 'agenda' | 'trades' | 'signings' | 'roster' | 'freeAgents' | 'draft' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings' | 'log';
+export type Tab = 'agenda' | 'trades' | 'signings' | 'retirements' | 'roster' | 'freeAgents' | 'draft' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings' | 'log';
 
 export interface Section {
   id: Tab;

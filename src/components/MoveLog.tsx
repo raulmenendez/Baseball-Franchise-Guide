@@ -5,7 +5,7 @@ import { undoLog } from '../log';
 import { notify } from '../notices';
 import { loadDraft, loadMoves, teamsIn, undoMove, type DraftFile, type Move, type MovesFile } from '../moves';
 import { KEY_DATES, shortDate } from '../schedule';
-import { FREE_AGENT, type Franchise, type LogEntry } from '../types';
+import { FREE_AGENT, RETIRED, type Franchise, type LogEntry } from '../types';
 import { t } from '../i18n';
 import { Ic } from './Icon';
 import TeamBadge from './TeamBadge';
@@ -24,7 +24,7 @@ export default function MoveLog({ franchise: f, onChange, onOpenMoves }: { franc
   }, []);
 
   const entries = useMemo(() => {
-    const team = (abbr: string) => { const tm = teamByAbbr(f, abbr); return abbr === FREE_AGENT ? t('Agente libre') : tm ? nickname(tm) : abbr; };
+    const team = (abbr: string) => { const tm = teamByAbbr(f, abbr); return abbr === FREE_AGENT ? t('Agente libre') : abbr === RETIRED ? t('Retirado') : tm ? nickname(tm) : abbr; };
     const marks = f.moves ?? {};
     const real = (files?.moves?.moves ?? []).filter((m) => marks[m.id]).map((m): Entry => ({
       id: m.id, d: m.d, ...describe(m, team), teams: teamsIn(m), skipped: marks[m.id].s === 'skipped', manual: false, undo: () => onChange(undoMove(f, m.id, m)),
@@ -35,7 +35,7 @@ export default function MoveLog({ franchise: f, onChange, onOpenMoves }: { franc
     const manual = (f.log ?? []).map((x): Entry => ({
       id: x.id, d: x.d, type: manualType(x), title: x.players.map((p) => p.name).join(', '),
       detail: x.players.map((p) => `${x.players.length > 1 ? `${p.name}: ` : ''}${team(p.from)} → ${team(p.to)}`).join(' · '),
-      teams: [...new Set(x.players.flatMap((p) => [p.from, p.to]))].filter((a) => a !== FREE_AGENT), skipped: false, manual: true, undo: () => onChange(undoLog(f, x.id)),
+      teams: [...new Set(x.players.flatMap((p) => [p.from, p.to]))].filter((a) => a !== FREE_AGENT && a !== RETIRED), skipped: false, manual: true, undo: () => onChange(undoLog(f, x.id)),
     }));
     return [...real, ...picks, ...manual].sort((a, b) => b.d.localeCompare(a.d));
   }, [f, files, onChange]);
@@ -96,6 +96,7 @@ function describe(m: Move, team: (abbr: string) => string) {
       detail: m.legs.map(([a, players]) => `${team(a)}: ${players.map(([n]) => n).join(', ') || t('otras compensaciones')}`).join(' · '),
     };
   }
+  if (m.k === 'x') return { type: t('Retirada'), title: m.n, detail: `${m.from ? `${team(m.from)} → ` : ''}${t('Retirado')}` };
   return {
     type: t(m.k === 'w' ? 'Waivers' : m.k === 'r' ? 'Despido' : 'Fichaje'), title: m.n,
     detail: `${team(m.from ?? FREE_AGENT)} → ${team(m.to ?? FREE_AGENT)}`,
@@ -104,6 +105,7 @@ function describe(m: Move, team: (abbr: string) => string) {
 
 function manualType(x: LogEntry) {
   if (x.kind === 'trade') return t('Traspaso');
+  if (x.players.every((p) => p.to === RETIRED)) return t('Retirada');
   if (x.players.every((p) => p.to === FREE_AGENT)) return t('Despido');
   return x.kind === 'sign' || x.players.every((p) => p.from === FREE_AGENT) ? t('Fichaje') : t('Cambio de equipo');
 }

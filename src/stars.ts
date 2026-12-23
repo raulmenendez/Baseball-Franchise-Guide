@@ -1,5 +1,5 @@
 import type { Franchise, Player, Position, Ratings } from './types';
-import { FREE_AGENT, isPitcher } from './types';
+import { FREE_AGENT, isPitcher, isRetired } from './types';
 import { myTeam, teamsOf, type LeagueTeam } from './league';
 import { movedPlayers, type Move, type MoveIndex } from './moves';
 import { norm } from './realLineups';
@@ -34,7 +34,7 @@ export function leagueStars(f: Franchise): TeamStars[] {
   const me = myTeam(f);
   const byTeam = new Map<string, Player[]>();
   for (const p of f.players) {
-    if (p.overall <= 0 || p.team === FREE_AGENT) continue;
+    if (p.overall <= 0 || p.team === FREE_AGENT || isRetired(p)) continue;
     const name = p.team ?? me?.name ?? '';
     const list = byTeam.get(name);
     if (list) list.push(p); else byTeam.set(name, [p]);

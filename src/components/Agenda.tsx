@@ -15,7 +15,7 @@ import { MovesCard } from './RealMoves';
 import { saveRows } from '../saveStandings';
 import { t } from '../i18n';
 
-interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'trades' | 'signings' | 'setup' | 'standings') => void; onEvaluateTrade: () => void; onOpenGameDay: () => void; calendarSignal?: number }
+interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'trades' | 'signings' | 'retirements' | 'setup' | 'standings') => void; onEvaluateTrade: () => void; onOpenGameDay: () => void; calendarSignal?: number }
 
 export default function Agenda({ franchise, onChange, goTo, onEvaluateTrade, onOpenGameDay, calendarSignal = 0 }: Props) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
