@@ -30,7 +30,7 @@ export function startNextSeason(f: Franchise, renewals: Record<string, Renewal>)
     const aged = { ...p, age: p.age ? p.age + 1 : p.age };
     if (!knowsContract(p) || p.team === FREE_AGENT) return aged;
     const r = renewals[p.id];
-    if (isMine(p) && r === 'out') return { ...aged, team: FREE_AGENT, contract: { ...p.contract, yearsLeft: 0, status: 'Agente libre' } };
+    if (isMine(p) && r === 'out') return { ...aged, team: FREE_AGENT, contract: { salary: 0, yearsLeft: 0, status: 'Agente libre' } };
     if (isMine(p) && typeof r === 'number' && r > 0) return { ...aged, contract: { ...p.contract, yearsLeft: r, status: 'Firmado' } };
     return { ...aged, contract: { ...p.contract, yearsLeft: Math.max(0, p.contract.yearsLeft - 1) } };
   });

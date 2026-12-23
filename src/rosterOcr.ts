@@ -48,6 +48,9 @@ function money(s: string): number | undefined {
   return Number.isFinite(n) && n < 100 ? Math.round(n * 1000) / 1000 : undefined;
 }
 
+/** How OCR leaves a "C" standing alone: (  [  [+  [o  [of */
+const LONE_C = /^[(\[{<][cCoO03+f]{0,2}$/;
+
 const handOf = (c: string): Hand | undefined => (c === 'R' ? 'R' : c === 'L' ? 'L' : c === 'S' || c === 'B' ? 'S' : undefined);
 
 function findHeader(lines: string[]) {
@@ -70,6 +73,10 @@ export function parseRosterText(text: string): OcrRow[] {
   const lines = text.split(/\r?\n/).map((l) => l.replace(/[|_—–]+/g, ' ').trim()).filter(Boolean);
   const header = findHeader(lines);
   const rows: OcrRow[] = [];
+  // Potential is a letter or a number depending on the screen: one row with a letter tells.
+  const letterPot = header.hasPot && lines.some((l, i) => i !== header.index && /\d\s+[ABD][+-]?\s+\d/.test(l));
+  const potAfterOvr = header.numeric.indexOf('pot') === header.numeric.indexOf('ovr') + 1;
+  const numeric = letterPot ? header.numeric.filter((c) => c !== 'pot') : header.numeric;
 
   lines.forEach((line, i) => {
     if (i === header.index) return;
@@ -85,7 +92,10 @@ export function parseRosterText(text: string): OcrRow[] {
     for (const [k, tok] of tokens.entries()) {
       const t = norm(tok);
       // a lone "C" (catcher) is often read as "(", "(o", "O" or "0" at the start of the row
-      if (k === 0 && /^[(\[{<]?[cCoO0]?$/.test(tok) && tok.length <= 2) { pos = 'C'; continue; }
+      if (k === 0 && ((/^[(\[{<]?[cCoO0]?$/.test(tok) && tok.length <= 2) || LONE_C.test(tok))) { pos = 'C'; continue; }
+      // and so is a "C" of potential; a "B" is sometimes an 8
+      if (letterPot && k > 0 && !potential && nameParts.length && LONE_C.test(tok)) { potential = 'C'; nameDone = true; continue; }
+      if (letterPot && potAfterOvr && !potential && ints.length === 1 && tok === '8') { potential = 'B'; continue; }
       // first column misreads: 18 → 1B, 28 → 2B, 38 → 3B, SE/SR → SP
       if (k === 0 && FIRST_COL_FIXES[t]) { pos = FIRST_COL_FIXES[t]; continue; }
       if (!t) continue;
@@ -118,7 +128,7 @@ export function parseRosterText(text: string): OcrRow[] {
     if (!ints.length && salary === undefined && years === undefined) return; // menus and titles have no numbers
 
     const row: OcrRow = { include: true, name, pos, potential, bats, throws, salary, years, raw: line, warnings: [] };
-    assignNumbers(row, ints, header.numeric);
+    assignNumbers(row, ints, numeric);
     if (!row.pos) row.warnings.push(tr('Sin posición'));
     // A contracts screen shows no overall, and that is fine.
     if (row.ovr === undefined && salary === undefined) row.warnings.push(tr('Sin OVR'));
@@ -130,8 +140,8 @@ export function parseRosterText(text: string): OcrRow[] {
 }
 
 function assignNumbers(row: OcrRow, ints: number[], order: NumCol[]) {
-  // Letters and "3 YRS" were already taken as they were read.
-  const intCols = order.filter((c) => c !== 'salary' && !(c === 'pot' && row.potential) && !(c === 'years' && row.years !== undefined));
+  // "3 YRS" was already taken as it was read.
+  const intCols = order.filter((c) => c !== 'salary' && !(c === 'years' && row.years !== undefined));
   if (intCols.length && ints.length) {
     // header tells us the column order; drop leading jersey numbers if there are extras
     const vals = ints.slice(Math.max(0, ints.length - intCols.length));

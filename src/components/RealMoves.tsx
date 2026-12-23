@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { myTeam, nickname, teamByAbbr, teamsOf } from '../league';
 import {
   doMove, indexMoves, isKeyMove, loadDraft, loadMoves, movedPlayers, moveTitle, skipMove, teamsIn, undoMove,
-  type DraftFile, type Extra, type Move, type MovesFile, type MoveIndex, type MoveStatus, type Retirement, type Single,
+  type DraftFile, type Extra, type Move, type MovesFile, type MoveIndex, type MoveStatus, type MovesSection, type Retirement, type Single,
 } from '../moves';
 import { notify } from '../notices';
 import { norm } from '../realLineups';
@@ -19,9 +19,9 @@ import { hasLiveRumors, readRumors } from '../rumors';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void }
 /** What Traspasos or Fichajes opens on: the whole list, only what is still to be done, the rumors or the evaluator. */
-export type MovesView = 'done' | 'rumors' | 'pending' | 'evaluate' | 'gems';
-export type MovesSection = 'trades' | 'signings' | 'retirements';
-type StatusFilter = 'all' | 'pending' | 'done';
+export type MovesView = 'done' | 'rumors' | 'pending' | 'evaluate' | 'advisor' | 'gems';
+/** due = still to be done, up to the day of your save */
+type StatusFilter = 'all' | 'due' | 'pending' | 'done';
 
 const PAGE = 40;
 const EXTRA: Record<Extra, string> = { cash: 'dinero', ptbnl: 'jugador por definir', intl: 'dinero para fichajes internacionales', other: 'otras compensaciones' };
@@ -33,7 +33,7 @@ const CAREER = ['Veterano', 'All-Star', 'Leyenda'];
 export function Trades({ franchise, onChange, onSelect, onAdd, initialView = 'done' }: Props & { onSelect: (p: Player) => void; onAdd: (team: string) => void; initialView?: MovesView }) {
   // Rumors only exist for the season being played now.
   const hasRumors = hasLiveRumors(franchise);
-  const [view, setView] = useState<'done' | 'rumors' | 'evaluate'>(initialView === 'evaluate' || initialView === 'gems' ? 'evaluate' : initialView === 'rumors' && hasRumors ? 'rumors' : 'done');
+  const [view, setView] = useState<'done' | 'rumors' | 'evaluate'>(initialView === 'evaluate' || initialView === 'advisor' || initialView === 'gems' ? 'evaluate' : initialView === 'rumors' && hasRumors ? 'rumors' : 'done');
   const [team, setTeam] = useState('');
   const [search, setSearch] = useState(''); // player of a rumor that came true
   const newRumors = useNewRumors(hasRumors);
@@ -55,7 +55,7 @@ export function Trades({ franchise, onChange, onSelect, onAdd, initialView = 'do
         )}
         <button className={view === 'evaluate' ? 'on' : ''} aria-pressed={view === 'evaluate'} onClick={() => setView('evaluate')}>{t('Evaluar')}</button>
       </div></SectionTabs>
-      {view === 'evaluate' && <TradeAssistant franchise={franchise} onChange={onChange} onSelect={onSelect} onAdd={onAdd} give={give} setGive={setGive} get={get} setGet={setGet} initialView={initialView === 'gems' ? 'gems' : 'trade'} />}
+      {view === 'evaluate' && <TradeAssistant franchise={franchise} onChange={onChange} onSelect={onSelect} onAdd={onAdd} give={give} setGive={setGive} get={get} setGet={setGet} initialView={initialView === 'gems' ? 'gems' : initialView === 'evaluate' ? 'trade' : 'advisor'} />}
       {view === 'rumors' && <RumorsView franchise={franchise} moves={file?.moves ?? NO_MOVES} onOpenTrade={(player) => { setSearch(player); setTeam(''); setView('done'); }} />}
       {view === 'done' && <MoveList view="trades" franchise={franchise} onChange={onChange} team={team} setTeam={setTeam} search={search} pendingOnly={initialView === 'pending'} />}
     </>
@@ -116,7 +116,7 @@ function MoveList({ view, franchise, onChange, team, setTeam, search, pendingOnl
   const list = useMemo(() => (file?.moves ?? []).filter((m) => (view === 'trades' ? m.k === 't' : view === 'retirements' ? m.k === 'x' : m.k !== 't' && m.k !== 'f' && m.k !== 'x')), [file, view]);
   const months = useMemo(() => [...new Set(list.map((m) => m.d.slice(0, 7)))], [list]);
   const [month, setMonth] = useState<string | null>(pendingOnly || view === 'retirements' ? '' : null); // null: the month your save is on (retirements are few: all of them)
-  const [status, setStatus] = useState<StatusFilter>(pendingOnly ? 'pending' : 'all');
+  const [status, setStatus] = useState<StatusFilter>(pendingOnly ? 'due' : 'all');
   const [depth, setDepth] = useState(false);
   const [query, setQuery] = useState(search);
   const [shown, setShown] = useState(PAGE);
@@ -134,7 +134,7 @@ function MoveList({ view, franchise, onChange, team, setTeam, search, pendingOnl
     if (at && m.d.slice(0, 7) !== at) return false;
     if (team && !teamsIn(m).includes(team)) return false;
     const s = index.status(m);
-    return status === 'all' || (status === 'pending' ? s === 'pending' : s === 'done');
+    return status === 'all' || (status === 'done' ? s === 'done' : s === 'pending' && (status === 'pending' || m.d <= day));
   });
   // Depth moves stay hidden unless you ask for them, look for a player, or they are your team's.
   const visible = q || depth ? matches : matches.filter((m) => isKeyMove(m, index, me));
@@ -155,6 +155,7 @@ function MoveList({ view, franchise, onChange, team, setTeam, search, pendingOnl
         </select>
         <select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} disabled={!!q} aria-label={t('Estado')}>
           <option value="all">{t('Todos los estados')}</option>
+          <option value="due">{t('Por hacer hasta hoy')}</option>
           <option value="pending">{t('Por hacer')}</option>
           <option value="done">{t('Hechos')}</option>
         </select>
@@ -337,34 +338,3 @@ function roundName(r: string, short = false) {
   if (/^\dC$/.test(r)) return t('Compensación, ronda {n}', { n: r[0] });
   return t('Suplementaria, ronda {n}', { n: r.replace(/\D/g, '') });
 }
-
-/** Agenda card: the real moves of the last days of your save, and how many are left to copy. */
-export function MovesCard({ franchise, day, onOpen }: { franchise: Franchise; day: string; onOpen: (section: MovesSection) => void }) {
-  const file = useFile<MovesFile>(loadMoves);
-  const index = useMemo(() => indexMoves(franchise, file?.moves ?? []), [franchise, file]);
-  if (!file) return null;
-  const me = myTeam(franchise)?.abbr;
-  const key = file.moves.filter((m) => m.k !== 'f' && m.d <= day && isKeyMove(m, index, me));
-  const weekAgo = new Date(new Date(`${day}T12:00:00Z`).getTime() - 6 * 86400000).toISOString().slice(0, 10);
-  const week = key.filter((m) => m.d >= weekAgo).sort((a, b) => index.level(b) - index.level(a) || b.d.localeCompare(a.d));
-  const pending = key.filter((m) => index.status(m) === 'pending').length;
-  if (!week.length && !pending) return null;
-  const line = (m: Move) => {
-    const [n, , to] = movedPlayers(m).reduce((a, b) => ((index.player(b[0])?.overall ?? 0) > (index.player(a[0])?.overall ?? 0) ? b : a));
-    if (m.k === 'x') return <li key={m.id}><small className="muted">{shortDate(m.d)}</small> {t('{name} se retira', { name: n })}</li>;
-    return <li key={m.id}><small className="muted">{shortDate(m.d)}</small> <b>{n}</b> → {to === 'FA' ? t('Agente libre') : nicknameOf(franchise, to)}</li>;
-  };
-  return (
-    <section className="card">
-      <h3 className="sectiontitle">{t('Movimientos reales de estos días')}</h3>
-      {week.length > 0 && <ul className="mvweek">{week.slice(0, 4).map(line)}</ul>}
-      <p className="muted" style={{ margin: '0.3rem 0 0' }}>
-        {pending === 0 ? t('Tu partida ya refleja los importantes hasta hoy.') : pending === 1 ? t('Te queda 1 importante por copiar hasta hoy.') : t('Te quedan {n} importantes por copiar hasta hoy.', { n: pending })}
-      </p>
-      <button className="st-more" onClick={() => onOpen('trades')}>{t('Ver los traspasos')} ›</button>
-      <button className="st-more" onClick={() => onOpen('signings')}>{t('Ver los fichajes')} ›</button>
-      <button className="st-more" onClick={() => onOpen('retirements')}>{t('Ver las retiradas')} ›</button>
-    </section>
-  );
-}
-const nicknameOf = (f: Franchise, abbr: string) => { const tm = teamByAbbr(f, abbr); return tm ? nickname(tm) : abbr; };

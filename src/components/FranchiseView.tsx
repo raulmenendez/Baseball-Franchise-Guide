@@ -6,10 +6,12 @@ import ImportExport from './ImportExport';
 import PlayerForm from './PlayerForm';
 import PhotoImport from './PhotoImport';
 import { FreeAgents } from './Market';
-import { Draft, Retirements, Signings, Trades, type MovesSection, type MovesView } from './RealMoves';
+import { Draft, Retirements, Signings, Trades, type MovesView } from './RealMoves';
+import { SeasonDraft, SeasonRetirements, SeasonSignings, SeasonTrades } from './LaterSeasons';
+import { isFirstSeason } from '../season';
 import { useNewRumors } from '../hooks/useNewRumors';
 import { hasLiveRumors } from '../rumors';
-import { indexMoves, loadMoves, type MovesFile } from '../moves';
+import { inRealSeason, indexMoves, loadMoves, type MovesFile, type MovesSection } from '../moves';
 import { OPENING_DAY, loadSchedule, type Schedule } from '../schedule';
 import { newResults, useRealSeen } from '../realNews';
 import { navBadges, pendingMoves, type NavBadge } from '../badges';
@@ -44,12 +46,14 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
   const [tab, setTab] = useState<Tab>(() => (window.matchMedia?.(WIDE_QUERY).matches ? 'trades' : 'agenda'));
   useEffect(() => { if (wide && tab === 'agenda') setTab('trades'); }, [wide, tab]);
   const go = (x: Tab) => { setTab(wide && x === 'agenda' ? 'trades' : x); setRequest((r) => (r.view === 'done' ? r : { view: 'done', n: r.n + 1 })); window.scrollTo(0, 0); };
+  const first = isFirstSeason(franchise);
   const [calSignal, setCalSignal] = useState(0);
   const [editing, setEditing] = useState<Player | 'new' | null>(null);
   const [newTeam, setNewTeam] = useState<string | undefined>(undefined);
 
   const addPlayer = (team?: string) => { setNewTeam(team); setEditing('new'); };
-  const savePlayer = (p: Player) => {
+  const savePlayer = (edited: Player) => {
+    const p = { ...edited, seen: franchise.season };
     const exists = franchise.players.some((x) => x.id === p.id);
     onChange(logChange(franchise, { ...franchise, players: exists ? franchise.players.map((x) => (x.id === p.id ? p : x)) : [...franchise.players, p] }, 'edit'));
     setEditing(null);
@@ -68,7 +72,9 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
     Promise.all([loadMoves(), loadSchedule(franchise.season)]).then(([moves, schedule]) => on && setReal({ moves, schedule }));
     return () => { on = false; };
   }, [franchise.season]);
-  const moves = useMemo(() => real?.moves?.moves ?? [], [real]);
+  // From the second season on everything is new: no real moves to copy, so no tasks, badges or notices about them.
+  const follows = inRealSeason(franchise);
+  const moves = useMemo(() => (follows && real?.moves?.moves) || [], [real, follows]);
   const index = useMemo(() => indexMoves(franchise, moves), [franchise, moves]);
   const pending = useMemo(() => pendingMoves(franchise, moves, index, day), [franchise, moves, index, day]);
   const seen = useRealSeen(franchise.id);
@@ -93,7 +99,9 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
     return () => { for (const k of Object.keys(vars)) root.removeProperty(k); };
   }, [tc?.color, tc?.color2]);
 
-  const agendaEl = <Agenda franchise={franchise} onChange={onChange} goTo={go} onEvaluateTrade={() => openMoves('trades', 'evaluate')} onOpenGameDay={() => go('gameday')} calendarSignal={calSignal} />;
+  // The agenda already lists the moves to copy: where it is on screen, the news leave them out.
+  const listed = wide || tab === 'agenda';
+  const agendaEl = <Agenda franchise={franchise} onChange={onChange} goTo={go} pending={follows && real?.moves ? pending : null} moveIndex={index} onOpenMoves={(section, pendingOnly) => openMoves(section, pendingOnly ? 'pending' : 'done')} onEvaluateTrade={() => openMoves('trades', 'evaluate')} onOpenAdvisor={() => openMoves('trades', 'advisor')} onOpenGameDay={() => go('gameday')} calendarSignal={calSignal} />;
 
   const navBtn = ({ id, short, icon }: (typeof BOTTOM)[number]) => (
     <NavBtn key={id} icon={icon!} label={short()} on={tab === id} onClick={() => go(id)} badge={badges[id]} />
@@ -104,7 +112,7 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
       <Header franchise={franchise} onChange={onChange} saves={saves} onOpenSave={onOpenSave} onBack={onBack} onDelete={onDelete} wide={wide} tab={tab} go={go} sections={SECTIONS} badges={badges} />
       <div className="shell">
         <main className={`content ${wide ? '' : 'withnav'}`}>
-          <News saveId={franchise.id} trades={pending.trades} signings={pending.signings} retirements={pending.retirements} rumors={rumors} gems={gems} results={tab === 'standings' ? 0 : results}
+          <News saveId={franchise.id} trades={listed ? 0 : pending.trades} signings={listed ? 0 : pending.signings} retirements={listed ? 0 : pending.retirements} rumors={rumors} gems={gems} results={tab === 'standings' ? 0 : results}
             onOpen={(what) => {
               if (what === 'results') { showStandingsView('results'); go('standings'); }
               else if (what === 'rumors' || what === 'gems') openMoves('trades', what);
@@ -112,11 +120,13 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
             }} />
           {tab === 'agenda' && !wide && <div className="agenda hw">{agendaEl}</div>}
           {tab === 'roster' && <Teams franchise={franchise} changes={starMoves} onChange={onChange} onOpenMove={(c) => openMoves(c.move.k === 't' ? 'trades' : c.move.k === 'x' ? 'retirements' : 'signings', 'pending')} onSelect={setEditing} onAdd={addPlayer} onPhoto={() => go('photo')} />}
-          {tab === 'trades' && <Trades key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />}
-          {tab === 'signings' && <Signings key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} />}
-          {tab === 'retirements' && <Retirements key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} />}
+          {tab === 'trades' && (first ? <Trades key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />
+            : <SeasonTrades key={request.n} initialView={request.view === 'evaluate' ? 'trade' : 'advisor'} franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />)}
+          {tab === 'signings' && (first ? <Signings key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} />
+            : <SeasonSignings franchise={franchise} onOpenFree={() => go('freeAgents')} />)}
+          {tab === 'retirements' && (first ? <Retirements key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} /> : <SeasonRetirements franchise={franchise} />)}
           {tab === 'freeAgents' && <FreeAgents franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />}
-          {tab === 'draft' && <Draft franchise={franchise} onChange={onChange} />}
+          {tab === 'draft' && (first ? <Draft franchise={franchise} onChange={onChange} /> : <SeasonDraft franchise={franchise} onSelect={setEditing} />)}
           {tab === 'photo' && <PhotoImport franchise={franchise} onChange={onChange} onDone={() => go('roster')} />}
           {tab === 'data' && (
             <>

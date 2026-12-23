@@ -1,0 +1,86 @@
+import { useMemo, useState } from 'react';
+import { thinPositions } from '../advisor';
+import { nickname, teamByAbbr } from '../league';
+import { shortDate } from '../schedule';
+import { FREE_AGENT, RETIRED, type Franchise, type LogEntry, type Player } from '../types';
+import { t } from '../i18n';
+import { TradeAssistant, type AssistantView } from './Market';
+import TeamBadge from './TeamBadge';
+
+/**
+ * Traspasos, Fichajes, Retiradas and Draft from the second season on. The real league has nothing
+ * more to copy, so each section is about your own: the advisor and what you have done this season.
+ */
+interface Props { franchise: Franchise; onChange: (f: Franchise) => void }
+
+const Head = ({ title, text }: { title: string; text: string }) => (
+  <section className="card">
+    <h2 style={{ marginTop: 0 }}>{title}</h2>
+    <p className="muted" style={{ margin: 0 }}>{text}</p>
+  </section>
+);
+
+export function SeasonTrades({ franchise, onChange, onSelect, onAdd, initialView }: Props & { onSelect: (p: Player) => void; onAdd: (team: string) => void; initialView: AssistantView }) {
+  const [give, setGive] = useState<string[]>([]);
+  const [get, setGet] = useState<Player[]>([]);
+  return (
+    <>
+      <Head title={t('Traspasos de {n}', { n: franchise.season })} text={t('Qué necesita tu equipo, a quién proponer un traspaso y qué ofrecer a cambio.')} />
+      <TradeAssistant franchise={franchise} onChange={onChange} onSelect={onSelect} onAdd={onAdd} give={give} setGive={setGive} get={get} setGet={setGet} initialView={initialView} />
+      <Moves franchise={franchise} only={(x) => x.kind === 'trade'} title={t('Tus traspasos de esta temporada')} />
+    </>
+  );
+}
+
+export function SeasonSignings({ franchise, onOpenFree }: { franchise: Franchise; onOpenFree: () => void }) {
+  return (
+    <>
+      <Head title={t('Fichajes de {n}', { n: franchise.season })} text={t('Los jugadores que has fichado o dejado libres esta temporada en tu partida.')} />
+      <button className="primary" onClick={onOpenFree}>{t('Ver los agentes libres que te convienen')}</button>
+      <Moves franchise={franchise} title={t('Tus fichajes de esta temporada')} empty={t('Todavía no has fichado a nadie esta temporada.')}
+        only={(x) => x.kind !== 'trade' && x.players.some((p) => p.from === FREE_AGENT || p.to === FREE_AGENT)} />
+    </>
+  );
+}
+
+export function SeasonRetirements({ franchise }: { franchise: Franchise }) {
+  return (
+    <>
+      <Head title={t('Retiradas de {n}', { n: franchise.season })} text={t('Los jugadores que se retiran en tu partida. Para retirar a uno, ábrelo en Plantillas y elige «Retirado» en su equipo.')} />
+      <Moves franchise={franchise} only={(x) => x.players.some((p) => p.to === RETIRED)} title={t('Retirados esta temporada')} empty={t('Todavía no has apuntado ninguna retirada esta temporada.')} />
+    </>
+  );
+}
+
+export function SeasonDraft({ franchise, onSelect }: { franchise: Franchise; onSelect: (p: Player) => void }) {
+  const thin = useMemo(() => thinPositions(franchise).slice(0, 5), [franchise]);
+  return (
+    <>
+      <Head title={t('Draft de {n}', { n: franchise.season })} text={t('Desde la segunda temporada los jugadores del draft los crea el juego. Esto es lo que más le falta a tu cantera: a igualdad de nivel, elige estas posiciones.')} />
+      <ol className="card adv-draft">
+        {thin.map(({ position, best }) => (
+          <li key={position}>
+            <span className="pos">{position}</span>
+            {best ? <button className="linkish" onClick={() => onSelect(best)}>{t('Tu mejor joven: {name} ({ovr}, {age} años)', { name: best.name, ovr: best.overall, age: best.age })}</button> : <span>{t('No tienes a nadie de 25 años o menos')}</span>}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+function Moves({ franchise: f, only, title, empty }: { franchise: Franchise; only: (x: LogEntry) => boolean; title: string; empty?: string }) {
+  const list = (f.log ?? []).filter((x) => x.d.startsWith(String(f.season)) && only(x)).reverse();
+  const name = (abbr: string) => { const tm = teamByAbbr(f, abbr); return abbr === FREE_AGENT ? t('Agente libre') : abbr === RETIRED ? t('Retirado') : tm ? nickname(tm) : abbr; };
+  if (!list.length) return empty ? <p className="muted">{empty}</p> : null;
+  return (
+    <section className="card adv-moves">
+      <h3 className="sectiontitle">{title}</h3>
+      <ul>
+        {list.flatMap((x) => x.players.map((p) => (
+          <li key={x.id + p.id}><small className="muted">{shortDate(x.d)}</small><span><b>{p.name}</b> <small className="muted">{p.pos}</small></span><span className="adv-to">{p.to !== FREE_AGENT && p.to !== RETIRED && <TeamBadge team={teamByAbbr(f, p.to)} size="sm" />}{name(p.to)}</span></li>
+        )))}
+      </ul>
+    </section>
+  );
+}

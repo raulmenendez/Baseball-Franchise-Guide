@@ -58,13 +58,13 @@ function NextSeasonSheet({ franchise, onChange, onClose }: Props & { onClose: ()
         </ul>
         {ending.length > 0 && (
           <>
-            <h3 className="sectiontitle">{t('Contratos tuyos que acaban')}</h3>
+            <h3 className="sectiontitle" style={{ marginTop: '1rem' }}>{t('Contratos tuyos que acaban')}</h3>
             <p className="muted" style={{ margin: 0 }}>{t('Di a quién has renovado en el juego y por cuántos años. Los demás quedan como agentes libres.')}</p>
             <ul className="chiplist">
               {ending.map((p) => (
                 <li key={p.id}>
-                  <span className="ovr">{p.overall}</span> {p.name}
-                  <span className="muted">{p.primaryPosition} · {p.age}{t('a')} · {t('vale unos {n} M$', { n: fairSalary(p.overall).toFixed(0) })}</span>
+                  <span className="ovr">{p.overall}</span>
+                  <span className="muted"><b className="ns-name">{p.name}</b>{p.primaryPosition} · {p.age}{t('a')} · {t('vale unos {n} M$', { n: fairSalary(p.overall).toFixed(0) })}</span>
                   <select style={{ width: 'auto' }} aria-label={p.name} value={String(renewals[p.id])} onChange={(e) => setRenewals({ ...renewals, [p.id]: e.target.value === 'out' ? 'out' : Number(e.target.value) })}>
                     <option value="out">{t('Se va')}</option>
                     {YEARS.map((n) => <option key={n} value={n}>{n === 1 ? t('Renueva 1 año') : t('Renueva {n} años', { n })}</option>)}
