@@ -55,6 +55,12 @@ export default defineConfig({
             options: { cacheName: 'fonts', expiration: { maxEntries: 30 }, cacheableResponse: { statuses: [0, 200] } },
           },
           {
+            // Hidden gems: the scout keeps working offline once they have been loaded
+            urlPattern: ({ url }) => /\/data\/gems-\d+\.json$/.test(url.pathname),
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'gems', expiration: { maxEntries: 2 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          {
             urlPattern: ({ url }) => url.pathname.includes('/ocr/'),
             handler: 'CacheFirst',
             options: { cacheName: 'ocr-engine', expiration: { maxEntries: 20 }, cacheableResponse: { statuses: [0, 200] } },

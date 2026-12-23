@@ -17,6 +17,7 @@ import { notify } from '../notices';
 import Badge from './Badge';
 import News from './News';
 import Notices from './Notices';
+import { findGems, newGems, useGems, useGemsSeen } from '../gems';
 import { leagueStars, pendingStarMoves } from '../stars';
 import { rivalTeams, teamColors } from '../league';
 import Disclaimer from './Disclaimer';
@@ -73,11 +74,14 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
   const seen = useRealSeen(franchise.id);
   const results = useMemo(() => (real ? newResults(real.schedule, day, seen) : 0), [real, day, seen]);
   const rumors = useNewRumors(hasLiveRumors(franchise));
+  const gemFile = useGems();
+  const gemsSeen = useGemsSeen(franchise.id);
+  const gems = useMemo(() => newGems(franchise, franchise.scout ? findGems(franchise, gemFile, day) : [], gemsSeen).length, [franchise, gemFile, day, gemsSeen]);
   // Opens Traspasos or Fichajes on what a notice is about (n remounts it there); any other way in starts it as usual.
   const [request, setRequest] = useState<{ view: MovesView; n: number }>({ view: 'done', n: 0 });
   const openMoves = (section: MovesSection, view: MovesView) => { go(section); setRequest((r) => ({ view, n: r.n + 1 })); };
   const starMoves = useMemo(() => pendingStarMoves(franchise, leagueStars(franchise), moves, index, day), [franchise, moves, index, day]);
-  const badges = useMemo(() => navBadges(franchise, pending, starMoves.some((c) => c.due), { rumors, results }), [franchise, pending, starMoves, rumors, results]);
+  const badges = useMemo(() => navBadges(franchise, pending, starMoves.some((c) => c.due), { rumors, gems, results }), [franchise, pending, starMoves, rumors, gems, results]);
 
   // Agenda and Game Day take your team's colours (on :root, so the sheets opened over the page get them too).
   const tc = teamColors(franchise);
@@ -100,10 +104,11 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
       <Header franchise={franchise} onChange={onChange} saves={saves} onOpenSave={onOpenSave} onBack={onBack} onDelete={onDelete} wide={wide} tab={tab} go={go} sections={SECTIONS} badges={badges} />
       <div className="shell">
         <main className={`content ${wide ? '' : 'withnav'}`}>
-          <News saveId={franchise.id} trades={pending.trades} signings={pending.signings} retirements={pending.retirements} rumors={rumors} results={tab === 'standings' ? 0 : results}
+          <News saveId={franchise.id} trades={pending.trades} signings={pending.signings} retirements={pending.retirements} rumors={rumors} gems={gems} results={tab === 'standings' ? 0 : results}
             onOpen={(what) => {
               if (what === 'results') { showStandingsView('results'); go('standings'); }
-              else openMoves(what === 'rumors' ? 'trades' : what, what === 'rumors' ? 'rumors' : 'pending');
+              else if (what === 'rumors' || what === 'gems') openMoves('trades', what);
+              else openMoves(what, 'pending');
             }} />
           {tab === 'agenda' && !wide && <div className="agenda hw">{agendaEl}</div>}
           {tab === 'roster' && <Teams franchise={franchise} changes={starMoves} onChange={onChange} onOpenMove={(c) => openMoves(c.move.k === 't' ? 'trades' : c.move.k === 'x' ? 'retirements' : 'signings', 'pending')} onSelect={setEditing} onAdd={addPlayer} onPhoto={() => go('photo')} />}
