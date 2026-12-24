@@ -16,17 +16,20 @@ import type { PendingMoves } from '../badges';
 import { moveTitle, undoMove, type MoveIndex, type MovesFile, type MovesSection } from '../moves';
 import { Pills } from './FilterBar';
 import PageHead from './PageHead';
-import SeasonTimeline from './SeasonTimeline';
+import Seasons from './Seasons';
+import FranchiseTotals from './FranchiseTotals';
 import { saveRows } from '../saveStandings';
 import { AdvisorCard } from './Advisor';
 import { PlayoffsCard } from './Playoffs';
 import { showBracket } from './Standings';
 import { playoffsStart } from '../playoffs';
-import { NextSeasonCard } from './NextSeason';
+import { CloseSeasonCard } from './CloseSeason';
 import { isFirstSeason, seasonIsOver } from '../season';
 import { t } from '../i18n';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'setup' | 'standings') => void; pending: PendingMoves | null; /** Real moves of the season, when your save follows them */ file: MovesFile | null; moveIndex: MoveIndex; onOpenMoves: (section: MovesSection, pendingOnly: boolean) => void; onEvaluateTrade: () => void; onOpenGameDay: () => void; onOpenAdvisor: () => void; calendarSignal?: number }
+
+const NO_MOVES: MovesFile['moves'] = [];
 
 export default function Agenda({ franchise, onChange, goTo, pending, file, moveIndex, onOpenMoves, onEvaluateTrade, onOpenGameDay, onOpenAdvisor, calendarSignal = 0 }: Props) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
@@ -42,7 +45,7 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
 
   const games = useMemo(() => (schedule && me ? schedule[me.abbr] ?? [] : []), [schedule, me]);
   const next = games.find((g) => g.date >= day);
-  const [mode, setMode] = useState<'date' | 'seasons'>('date');
+  const [mode, setMode] = useState<'date' | 'seasons' | 'franchise'>('date');
   const [showDone, setShowDone] = useState(false);
 
   if (!me) return <p className="muted">{t('Elige tu equipo en el menú para ver tu agenda.')}</p>;
@@ -70,8 +73,9 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
   // What you have already decided, latest first, to take it back if needed
   const decided = (file?.moves ?? []).filter((m) => franchise.moves?.[m.id]).reverse();
 
-  const tabs = <Pills className="big ag-tabs" label={t('Agenda de la temporada')} value={mode} onChange={setMode} options={[['date', t('Por fecha')], ['seasons', t('Por temporadas')]]} />;
-  if (mode === 'seasons') return <>{tabs}<SeasonTimeline franchise={franchise} moves={file?.moves ?? []} index={moveIndex} onOpenMoves={(s) => onOpenMoves(s, false)} /></>;
+  const tabs = <Pills className="big ag-tabs" label={t('Agenda de la temporada')} value={mode} onChange={setMode} options={[['date', t('Por fecha')], ['seasons', t('Temporadas')], ['franchise', t('Franquicia')]]} />;
+  if (mode === 'seasons') return <>{tabs}<Seasons franchise={franchise} onChange={onChange} moves={file?.moves ?? NO_MOVES} index={moveIndex} onOpenTrades={() => onOpenMoves('trades', false)} /></>;
+  if (mode === 'franchise') return <>{tabs}<FranchiseTotals franchise={franchise} moves={file?.moves ?? NO_MOVES} index={moveIndex} onOpenSeasons={() => setMode('seasons')} /></>;
 
   return (
     <>
@@ -117,7 +121,7 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
       {pending && <PendingTasks franchise={franchise} onChange={onChange} day={day} pending={pending} index={moveIndex} hasGame={!!next} onOpen={onOpenMoves} />}
 
       {inPlayoffs && <PlayoffsCard franchise={franchise} rows={saveRows(franchise, games)} onOpen={() => { showBracket(); goTo('standings'); }} />}
-      {seasonIsOver(franchise) && <NextSeasonCard franchise={franchise} onChange={onChange} />}
+      {seasonIsOver(franchise) && <CloseSeasonCard franchise={franchise} onChange={onChange} />}
 
       {nextKey && (
         <div className="nexthint">
@@ -156,7 +160,7 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
         </section>
       )}
 
-      {/* The first season has all this in Game Day and in Clasificación */}
+      {/* The first season has all this in Game Day and in Liga */}
       {!first && hasSave && <section className="card">
         <h3 className="sectiontitle">{t(me.league)} {t(me.division)} · {t('clasificación de tu partida')}</h3>
         <table className="standings">

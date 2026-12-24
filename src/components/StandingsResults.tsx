@@ -58,13 +58,22 @@ function Side({ franchise, abbr, home, won, children }: { franchise: Franchise; 
   );
 }
 
-/** A game with no result: both teams with their W-L. */
-function FixtureCard({ franchise, g, mine, records }: { franchise: Franchise; g: Fixture; mine?: boolean; records?: Rows }) {
-  const wl = (abbr: string) => <small>{records?.[abbr] ? records[abbr].join('-') : ''}</small>;
+/**
+ * A game with both teams side by side and their W-L. Your save's own game adds the score around the
+ * «@» (away and home) and a line below.
+ */
+function FixtureCard({ franchise, g, mine, records, score, children }: { franchise: Franchise; g: Fixture; mine?: boolean; records?: Rows; score?: [away: number, home: number]; children?: React.ReactNode }) {
+  const side = (abbr: string, i: 0 | 1) => (
+    <span className={`fx-side ${i ? 'right' : ''} ${score ? (score[i] > score[1 - i] ? 'won' : 'lost') : ''}`}>
+      <TeamBadge team={teamByAbbr(franchise, abbr)} size="sm" />
+      <span><b>{nameOf(franchise, abbr)}</b><small>{records?.[abbr] ? records[abbr].join('-') : ''}</small></span>
+    </span>
+  );
+  const runs = (i: 0 | 1) => score && <b className={score[i] > score[1 - i] ? 'won' : ''}>{score[i]}</b>;
   return (
     <div className={`rc ${mine ? 'mine' : ''}`}>
-      <Side franchise={franchise} abbr={g.away} home={false}>{wl(g.away)}</Side>
-      <Side franchise={franchise} abbr={g.home} home>{wl(g.home)}</Side>
+      <div className="fx">{side(g.away, 0)}<span className="fx-at">{runs(0)}@{runs(1)}</span>{side(g.home, 1)}</div>
+      {children}
     </div>
   );
 }
@@ -144,18 +153,13 @@ export function MyResults({ franchise, schedule, today, records, onChange }: {
   return (
     <>
       <DayStrip days={days} day={day} onPick={setDay} isPlayed={played} />
-      <DayHeading day={day} note={`${own.length === 1 ? t('Tu partido') : t('Tus {n} partidos', { n: own.length })}${played(day) ? '' : ` · ${t('por jugar')}`}`}
+      <DayHeading day={day} note={others.length > 0 ? t('{n} partidos', { n: own.length + others.length }) : `${own.length === 1 ? t('Tu partido') : t('Tus {n} partidos', { n: own.length })}${played(day) ? '' : ` · ${t('por jugar')}`}`}
         back={day !== home ? { label: t('Volver a tu día'), go: () => setDay(home) } : undefined} />
-      <div className="st-own">
+      <div className="st-results">
         {own.map((g) => <MyGame key={g.n} franchise={franchise} g={g} me={me} past={day < today} records={records} onScore={() => setScoring(g)} />)}
+        {others.map((g) => <FixtureCard key={g.home + g.n} franchise={franchise} g={g} records={records} />)}
       </div>
-      {others.length > 0 && (
-        <>
-          <h3 className="st-div">{t('Otros partidos ese día')}</h3>
-          <div className="st-results">{others.map((g) => <FixtureCard key={g.home + g.n} franchise={franchise} g={g} records={records} />)}</div>
-          <p className="st-note">{t('De los demás equipos solo se guarda el balance, así que sus partidos no llevan marcador.')}</p>
-        </>
-      )}
+      {others.length > 0 && <p className="st-note">{t('De los demás equipos solo se guarda el balance, así que sus partidos no llevan marcador.')}</p>}
       {scoring && <ScoreSheet franchise={franchise} games={games} game={scoring} onChange={onChange} onClose={() => setScoring(null)} />}
     </>
   );
@@ -165,22 +169,13 @@ function MyGame({ franchise, g, me, past, records, onScore }: { franchise: Franc
   const saved = savedResult(franchise, g);
   // The real score shows once the game is behind you, or you have noted yours.
   const real = past || saved ? realResult(g) : null;
-  const side = (abbr: string, home: boolean) => {
-    const [a, b] = saved ? (abbr === me ? saved : [saved[1], saved[0]]) : [0, 0];
-    return (
-      <Side franchise={franchise} abbr={abbr} home={home} won={!!saved && a > b}>
-        {saved ? <b>{a}</b> : <small>{records?.[abbr] ? records[abbr].join('-') : ''}</small>}
-      </Side>
-    );
-  };
   return (
-    <div className="rc mine">
-      {side(g.away ? me : g.rival, false)}
-      {side(g.away ? g.rival : me, true)}
+    <FixtureCard franchise={franchise} g={{ away: g.away ? me : g.rival, home: g.away ? g.rival : me, n: g.n, date: g.date }} mine records={records}
+      score={saved ? (g.away ? saved : [saved[1], saved[0]]) : undefined}>
       <div className="rc-foot">
         <span>{real && <>{t('En la realidad')}: {real[0] > real[1] ? t('Victoria') : t('Derrota')} {real[0]}-{real[1]}</>}</span>
-        <button className="tool" onClick={onScore}><Ic as={Pencil} />{saved ? t('Editar') : t('Apuntar resultado')}</button>
+        <button onClick={onScore}><Ic as={Pencil} />{saved ? t('Editar') : t('Apuntar resultado')}</button>
       </div>
-    </div>
+    </FixtureCard>
   );
 }

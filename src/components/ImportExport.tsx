@@ -4,7 +4,7 @@ import { parseRosterCsv, CSV_TEMPLATE, type CsvResult } from '../csv';
 import { mergeByName } from '../players';
 import LeagueEditor from './LeagueEditor';
 import { t } from '../i18n';
-import { NextSeasonButton } from './NextSeason';
+import { CloseSeasonButton } from './CloseSeason';
 import { notify } from '../notices';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void }
@@ -68,7 +68,7 @@ export default function ImportExport({ franchise, onChange }: Props) {
           <label>{t('Presupuesto')} (M$)<input type="number" step="0.1" value={franchise.budget ?? ''} onChange={(e) => onChange({ ...franchise, budget: e.target.value ? Number(e.target.value) : undefined })} /></label>
         </div>
         <p className="muted">{t('Temporada')}: <b>{franchise.season}</b></p>
-        <NextSeasonButton franchise={franchise} onChange={onChange} />
+        <CloseSeasonButton franchise={franchise} onChange={onChange} />
       </section>
     </>
   );

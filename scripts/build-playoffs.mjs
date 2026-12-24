@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * Builds the real postseason bracket (Clasificación → Playoffs → Liga real), with every game.
+ * Builds the real postseason bracket (Liga → Playoffs → Liga real), with every game, and the awards of the season.
  *
  * Source: the public MLB Stats API. Run it again when the playoffs of the season move on.
  *
  *   node scripts/build-playoffs.mjs [season] [out]      (behind a proxy: NODE_USE_ENV_PROXY=1)
  *
- * Output: { season, source, built, seeds: { A, N } (1 to 6), series: { [key]: [[date, a runs, b runs, 1 if a is the home team], ...] } }
+ * Output: { season, source, built, seeds: { A, N } (1 to 6), series: { [key]: [[date, a runs, b runs, 1 if a is the home team], ...] },
+ *   awards: { mvpA, mvpN, cyA, cyN, ws: [day announced, name, team] } }
  * Keys and which team is `a`: as in src/playoffs.ts.
  */
 import { writeFileSync } from 'node:fs';
@@ -79,5 +80,12 @@ for (const lg of ['A', 'N']) {
 add('F', 'W', winner.A30, winner.N30);
 if (Object.keys(series).length !== list.length) throw new Error(`${list.length} series, ${Object.keys(series).length} placed in the bracket`);
 
-writeFileSync(out, JSON.stringify({ season, source: 'MLB Stats API', built: new Date().toISOString().slice(0, 10), seeds, series }) + '\n');
+/** MVP and Cy Young of each league, and World Series MVP; those not announced yet are left out. */
+const awards = {};
+for (const [key, id] of Object.entries({ mvpA: 'ALMVP', mvpN: 'NLMVP', cyA: 'ALCY', cyN: 'NLCY', ws: 'WSMVP' })) {
+  const [x] = (await json(`awards/${id}/recipients?season=${season}`)).awards;
+  if (x) awards[key] = [x.date, x.player.nameFirstLast, ABBR[x.team.id]];
+}
+
+writeFileSync(out, JSON.stringify({ season, source: 'MLB Stats API', built: new Date().toISOString().slice(0, 10), seeds, series, awards }) + '\n');
 console.log(seeds, Object.fromEntries(Object.entries(series).map(([k, g]) => [k, `${g.filter((x) => x[1] > x[2]).length}-${g.filter((x) => x[1] < x[2]).length}`])), 'champion:', winner.F ?? '—');

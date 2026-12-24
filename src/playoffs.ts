@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { Franchise, LeagueKey, PlayoffGame, SavePlayoffs } from './types';
+import type { Award, Franchise, LeagueKey, PlayoffGame, SavePlayoffs } from './types';
 import type { LeagueTeam } from './league';
 import { byPct, playoffPlaces } from './realLeague';
 import { SEASON, SEASON_END, addDays, keyDates } from './schedule';
 
 /**
- * Playoff bracket (Clasificación → Playoffs), as in the basketball app with the MLB format since 2022:
+ * Playoff bracket (Liga → Playoffs), as in the basketball app with the MLB format since 2022:
  * six teams per league, the best two rest in the first round and nobody is reseeded. Your save's comes
  * from its standings and the results you note; the real one is built by scripts/build-playoffs.mjs.
  *
@@ -170,8 +170,9 @@ export function homeField(s: Series, b: Bracket, rows: Record<string, [number, n
 
 /** [day, runs of a, runs of b, 1 if a is the home team] */
 export type RealPlayoffGame = [string, number, number, number];
-interface RealFile { season: number; seeds: Record<LeagueKey, string[]>; series: Record<string, RealPlayoffGame[]> }
-export interface RealBracket { bracket: Bracket; games: Record<string, RealPlayoffGame[]> }
+interface RealFile { season: number; seeds: Record<LeagueKey, string[]>; series: Record<string, RealPlayoffGame[]>; awards: Record<'mvpA' | 'mvpN' | 'cyA' | 'cyN' | 'ws', [day: string, name: string, team: string]> }
+type LeagueAwards = { mvp?: Award; cy?: Award };
+export interface RealBracket { bracket: Bracket; games: Record<string, RealPlayoffGame[]>; /** Awards already announced */ awards: Record<LeagueKey, LeagueAwards> & { ws?: Award } }
 
 let realFile: RealFile | null = null;
 
@@ -191,5 +192,6 @@ export function useRealPlayoffs(season: number, day: string): RealBracket | null
   if (!file || !wanted) return null;
   const games = Object.fromEntries(Object.entries(file.series).map(([k, list]) => [k, list.filter((g) => g[0] < day)]));
   const bracket = buildBracket(file.seeds, (key, _a, _b, round) => playedScore((games[key] ?? []).map((g) => ({ runs: g[1], rivalRuns: g[2] })), winsNeeded(round)));
-  return { bracket, games };
+  const award = (k: keyof RealFile['awards']): Award | undefined => { const x = file.awards[k]; return x && x[0] < day ? { name: x[1], team: x[2] } : undefined; };
+  return { bracket, games, awards: { A: { mvp: award('mvpA'), cy: award('cyA') }, N: { mvp: award('mvpN'), cy: award('cyN') }, ws: award('ws') } };
 }

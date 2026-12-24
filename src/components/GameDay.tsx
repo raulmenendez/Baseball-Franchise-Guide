@@ -3,9 +3,11 @@ import { Ic, Baseball } from './Icon';
 import { ArrowLeftRight, CalendarDays, Camera, Images, ListOrdered, PenLine, Star } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { FREE_AGENT, RETIRED, type Franchise, type Player } from '../types';
-import { myTeam, nickname, teamByAbbr, type LeagueTeam } from '../league';
+import { myTeam, nickname, teamByAbbr, teamsOf, type LeagueTeam } from '../league';
+import { MIN_GAMES, gameHeadline, type Standing } from '../headline';
+import { byPct } from '../realLeague';
 import { OPENING_DAY, gameKey, loadSchedule, realResult, record, shortDate, weekday, type Game, type Schedule } from '../schedule';
-import { battingOrder, divisionRank, gameKeys, lineupDuels, namedOnly, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type DuelSource, type Key } from '../gameday';
+import { battingOrder, gameKeys, lineupDuels, namedOnly, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type DuelSource, type Key } from '../gameday';
 import { isGuestId, playerOf } from '../players';
 import PlayerPicker, { type PickerOption } from './PlayerPicker';
 import TeamBadge from './TeamBadge';
@@ -58,12 +60,10 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
     const series = games.filter((g) => g.rival === game.rival);
     const before = games.filter((g) => gameKey(g) !== gameKey(game) && (g.date < game.date || (g.date === game.date && g.n < game.n)));
     return {
-      me, day, games, game, rival, duels, sp, auto: rot.auto, picked: rot.picked, real, source, myOrder, myOrderFrom,
+      me, day, games, game, before, rival, duels, sp, auto: rot.auto, picked: rot.picked, real, source, myOrder, myOrderFrom,
       keys: gameKeys(franchise, schedule, game, duels, sp),
       myRecord: record(before, (g) => savedResult(franchise, g)),
       rivalForm: realForm(schedule, game.rival, game.date),
-      myRank: divisionRank(franchise, schedule, me.abbr, game.date),
-      rivalRank: divisionRank(franchise, schedule, game.rival, game.date),
       series: { i: series.findIndex((g) => gameKey(g) === gameKey(game)) + 1, n: series.length, real: record(series, realResult), mine: record(series, (g) => savedResult(franchise, g)) },
       upcoming: games.filter((g) => g.date > game.date || (g.date === game.date && g.n > game.n)).slice(0, 6),
     } as const;
@@ -74,9 +74,21 @@ type Matchup = ReturnType<typeof useMatchup>;
 const gameLabel = (g: Game, day: string) =>
   `${g.date === day ? t('Hoy') : `${weekday(g.date)} ${shortDate(g.date)}`} · ${g.away ? t('fuera') : t('en casa')}${g.n > 1 ? ` · ${t('2º partido')}` : ''}`;
 
-const rankText = (n: number | null, team?: LeagueTeam) => (n && team ? `${n}º` : '');
+/** W-L (when known) and whether the team plays at home or away. */
+function RecordLine({ wl, away }: { wl?: [number, number]; away: boolean }) {
+  return <small>{wl && <><b>{wl[0]}-{wl[1]}</b><i> · </i></>}<span>{away ? t('Fuera') : t('En casa')}</span></small>;
+}
 
-/** The navy band of a game: both teams, averages, records and the result (or VS). */
+/** Place of a team in its division by your standings, once they are whole and have enough games to mean something. */
+function standingOf(f: Franchise, rows: Record<string, [number, number]> | undefined, abbr: string): Standing | undefined {
+  const team = teamByAbbr(f, abbr);
+  if (!team || !rows) return undefined;
+  const list = teamsOf(f).filter((x) => x.league === team.league && x.division === team.division).map((x) => ({ abbr: x.abbr, w: rows[x.abbr]?.[0] ?? 0, l: rows[x.abbr]?.[1] ?? 0 }));
+  if (list.some((x) => x.w + x.l < MIN_GAMES)) return undefined;
+  return { league: team.league === 'Liga Americana' ? 'Americana' : 'Nacional', division: team.division, rank: list.sort(byPct).findIndex((x) => x.abbr === abbr) + 1 };
+}
+
+/** The navy band of a game: its headline, both teams with their record, the result (or VS) and the averages. */
 function MatchHeader({ franchise, m, label, action, onScore }: { franchise: Franchise; m: Matchup; label: string; action?: ReactNode; onScore: () => void }) {
   if (!m.game || !m.me) return null;
   const g = m.game;
@@ -86,18 +98,27 @@ function MatchHeader({ franchise, m, label, action, onScore }: { franchise: Fran
   const theirAvg = sideOvr(m.duels!, 'theirs', m.sp!.theirs);
   const rf = m.rivalForm!;
   const save = saveRows(franchise, m.games);
+  const mine = m.myRecord!.w + m.myRecord!.l ? [m.myRecord!.w, m.myRecord!.l] as [number, number] : undefined;
+  const next = m.games[m.games.indexOf(g) + 1];
+  const headline = gameHeadline({
+    me: nickname(m.me), them: m.rival ? nickname(m.rival) : g.rival, game: g, result: r,
+    before: m.before!.map((x) => ({ game: x, result: savedResult(franchise, x) })),
+    last: next?.rival !== g.rival || next.away !== g.away,
+    mySp: m.sp!.mine, theirSp: m.sp!.theirs,
+    mine: standingOf(franchise, save, m.me.abbr), theirs: standingOf(franchise, save, g.rival),
+  });
   return (
     <div className="mh">
       <div className="mh-top">
         <span className="mh-label"><Ic as={Baseball} />{label}</span>
         {action && <span className="mh-action">{action}</span>}
       </div>
-      <div className="mh-teams">
+      <h3 className="mh-head">{headline}</h3>
+      <div className={`mh-teams ${r ? 'scored' : ''}`}>
         <TeamBadge team={m.me} size="lg" />
         <div className="mh-side">
           <b>{nickname(m.me)}</b>
-          <small>{myAvg !== null ? <>{t('Media')} <b>{myAvg}</b></> : t('Añade tu plantilla')}</small>
-          <small>{save?.[m.me.abbr] ? `${save[m.me.abbr][0]}-${save[m.me.abbr][1]}` : `${m.myRecord!.w}-${m.myRecord!.l}`}</small>
+          <RecordLine wl={save?.[m.me.abbr] ?? mine} away={g.away} />
         </div>
         {r ? (
           <button className="mh-score" onClick={onScore} aria-label={t('Cambiar resultado')}>
@@ -107,14 +128,15 @@ function MatchHeader({ franchise, m, label, action, onScore }: { franchise: Fran
         ) : <button className="mh-vs" onClick={onScore} aria-label={t('Apuntar resultado')}>{g.away ? '@' : 'VS'}</button>}
         <div className="mh-side right">
           <b>{m.rival ? nickname(m.rival) : g.rival}</b>
-          <small>{theirAvg !== null ? <>{t('Media')} <b>{theirAvg}</b></> : rivalPlayers(franchise, m.rival).length ? t('Pocos datos') : t('Sin datos')}</small>
-          <small>{save?.[g.rival] ? `${save[g.rival][0]}-${save[g.rival][1]}` : `${rf.w}-${rf.l}`}{!save?.[g.rival] && rankText(m.rivalRank!, m.rival) ? ` · ${rankText(m.rivalRank!, m.rival)}` : ''}</small>
+          <RecordLine wl={save?.[g.rival] ?? (rf.w + rf.l ? [rf.w, rf.l] : undefined)} away={!g.away} />
         </div>
         <TeamBadge team={m.rival} size="lg" />
       </div>
       <div className="mh-foot">
         <div>
           <span>{t('En la vida real')}: {real ? <b className={real[0] > real[1] ? 'w' : 'l'}>{real[0] > real[1] ? t('G') : t('P')} {real[0]}-{real[1]}</b> : '—'}{m.series!.n > 1 && <> ({t('partido {i} de {n}', { i: m.series!.i, n: m.series!.n })})</>}</span>
+          {myAvg !== null && theirAvg !== null && <span title={t('Media de los titulares')}>{t('Medias')}: <b>{myAvg}-{theirAvg}</b></span>}
+          {myAvg === null && <span>{t('Añade tu plantilla')}</span>}
           <span>{t('Serie real')}: <b>{m.series!.real.w}-{m.series!.real.l}</b></span>
           {m.series!.mine.w + m.series!.mine.l > 0 && <span>{t('Tu serie')}: <b>{m.series!.mine.w}-{m.series!.mine.l}</b></span>}
         </div>

@@ -101,6 +101,56 @@ export interface SavePlayoffs {
   games?: PlayoffGame[];
 }
 
+/** How far a team got: World Series won or lost, League Championship, Division Series, Wild Card Series, or no playoffs. */
+export type SeasonResult = 'champion' | 'final' | 'league' | 'division' | 'wild' | 'out';
+/** `team`: abbreviation, when known */
+export interface Award { name: string; team?: string }
+
+/** How a team's season ended, in your save or in real life. */
+export interface SeasonOutcome {
+  w?: number;
+  l?: number;
+  /** Place in its division */
+  place?: number;
+  result?: SeasonResult;
+  /** Team of its last series, and that series' score (the team's wins first) */
+  rival?: string;
+  score?: [number, number];
+  /** Playoff games won and lost */
+  po?: [number, number];
+  champion?: string;
+  /** MVP and Cy Young of the team's league, and World Series MVP */
+  mvp?: Award;
+  cy?: Award;
+  ws?: Award;
+}
+
+/** What you did in a season. */
+export interface SeasonMoves {
+  /** Real moves your save has, out of the important ones */
+  done: number;
+  total: number;
+  /** Real trades you skipped */
+  skipped: number;
+  /** Players who really retired and you kept */
+  kept: string[];
+  /** Your own trades */
+  trades: string[];
+  /** Free agents you signed on your own */
+  signings: number;
+}
+
+/** What is kept when you close a season. */
+export interface ClosedSeason extends SeasonOutcome {
+  team: string;
+  moves: SeasonMoves;
+  /** Your starters when it was closed («C Alejandro Kirk») */
+  starters: string[];
+  /** Every team's players when it was closed, by abbreviation (names) */
+  rosters: Record<string, string[]>;
+  note?: string;
+}
+
 export interface Franchise {
   id: string;
   name: string;
@@ -148,7 +198,7 @@ export interface Franchise {
   /** How the assistant weighs now vs. future */
   strategy?: Strategy;
   /** Seasons already played in this save */
-  past?: { season: number; team?: string; results?: Franchise['results']; saveStandings?: Franchise['saveStandings']; playoffs?: SavePlayoffs }[];
+  past?: { season: number; team?: string; results?: Franchise['results']; saveStandings?: Franchise['saveStandings']; playoffs?: SavePlayoffs; /** Missing in seasons left behind without closing them */ closed?: ClosedSeason }[];
   /** Scout mode: tell me when the real season shows a new hidden gem */
   scout?: boolean;
   players: Player[];
