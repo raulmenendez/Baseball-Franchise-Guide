@@ -1,9 +1,9 @@
 /** Game Day: everything about one game of your team (rival, records, probable starters, duels by position, keys). */
 import { depthChart, SLOTS, teamDepth } from './analysis';
-import { myTeam, teamByAbbr, teamsOf, type LeagueTeam } from './league';
+import { myTeam, teamByAbbr, type LeagueTeam } from './league';
 import { playerOf } from './players';
 import { lineupKey } from './realLineups';
-import { gameKey, realResult, record, standings, type Game, type Schedule } from './schedule';
+import { gameKey, realResult, record, type Game, type Schedule } from './schedule';
 import { isMine, type Franchise, type Player, type Position } from './types';
 import { t } from './i18n';
 
@@ -134,16 +134,6 @@ export function sideOvr(duels: Duel[], side: 'mine' | 'theirs', sp?: Player) {
   // A player without an overall yet (0) doesn't count.
   const list = [...duels.map((d) => d[side]), sp].filter((p): p is Player => !!p && p.overall > 0);
   return list.length >= 5 ? Math.round(list.reduce((a, p) => a + p.overall, 0) / list.length) : null;
-}
-
-/** Rank inside the division by real standings before the day: "2º AL Este". */
-export function divisionRank(f: Franchise, s: Schedule, abbr: string, before: string) {
-  const team = teamByAbbr(f, abbr);
-  if (!team) return null;
-  const div = teamsOf(f).filter((x) => x.league === team.league && x.division === team.division);
-  const table = standings(s, div.map((x) => x.abbr), before);
-  const i = table.findIndex((r) => r.abbr === abbr);
-  return i >= 0 ? i + 1 : null;
 }
 
 export interface Key { tone: 'good' | 'bad' | 'info'; text: string }

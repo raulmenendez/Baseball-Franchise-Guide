@@ -1,6 +1,6 @@
 import { myTeam } from './league';
 import { SEASON, keyDates } from './schedule';
-import { FREE_AGENT, isMine, isRetired, type Franchise, type Player } from './types';
+import { FREE_AGENT, isMine, isRetired, type ClosedSeason, type Franchise, type Player } from './types';
 
 /** The save plays the real season: real schedule, moves, rumors and gems. From the next one on, everything is the game's own. */
 export const isFirstSeason = (f: Franchise) => f.season === SEASON;
@@ -23,7 +23,7 @@ export type Renewal = number | 'out';
  * the results, standings, playoffs and lineups start again (the old ones are kept in `past`). Overalls stay as
  * they were: only the game knows how each player changed, and the photos bring it.
  */
-export function startNextSeason(f: Franchise, renewals: Record<string, Renewal>): Franchise {
+export function startNextSeason(f: Franchise, renewals: Record<string, Renewal>, closed?: ClosedSeason): Franchise {
   const season = f.season + 1;
   const players = f.players.map((p): Player => {
     if (isRetired(p)) return p;
@@ -39,7 +39,7 @@ export function startNextSeason(f: Franchise, renewals: Record<string, Renewal>)
     season,
     currentDate: keyDates(season)[0].date,
     players,
-    past: [...(f.past ?? []), { season: f.season, team: myTeam(f)?.abbr, results: f.results, saveStandings: f.saveStandings, playoffs: f.playoffs }],
+    past: [...(f.past ?? []), { season: f.season, team: myTeam(f)?.abbr, results: f.results, saveStandings: f.saveStandings, playoffs: f.playoffs, closed }],
     results: undefined,
     playoffs: undefined,
     saveStandings: undefined,
