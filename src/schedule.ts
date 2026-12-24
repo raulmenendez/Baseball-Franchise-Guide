@@ -79,6 +79,7 @@ export const shortDate = (iso: string) => {
   const d = Number(iso.slice(8, 10)), m = MONTHS[getLang()][Number(iso.slice(5, 7)) - 1];
   return getLang() === 'en' ? `${m} ${d}` : `${d} ${m}`;
 };
+export const monthShort = (iso: string) => MONTHS[getLang()][Number(iso.slice(5, 7)) - 1];
 export const weekday = (iso: string) => WEEKDAYS[getLang()][new Date(iso + 'T12:00:00').getDay()];
 export const longDate = (iso: string) =>
   new Date(iso + 'T12:00:00').toLocaleDateString(getLang() === 'en' ? 'en-US' : 'es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
