@@ -1,4 +1,4 @@
-import { SLOTS, playsPosition, teamDepth, type PositionDepth } from './analysis';
+import { SLOTS, playsPosition, teamDepth, teamStrength, type PositionDepth } from './analysis';
 import { isTwoWay, leagueStars } from './stars';
 import { effectiveOvr, evaluateTrade, fairSalary, hasUpside, playerValue, type TradeResult } from './market';
 import { myTeam, teamsOf, type LeagueTeam } from './league';
@@ -83,9 +83,8 @@ const suits = (p: Player, pos: Position) => (pos === 'DH' ? DH_LIKE.includes(p.p
 
 interface TeamView { team: LeagueTeam; players: Player[]; depth: Map<Position, PositionDepth>; level: Map<Position, number>; direction: Direction; stale: boolean; untouchable: Set<string> }
 
-/** Every team as it is now. In a team read this season, whoever was not in the photos has left. */
-function teamViews(f: Franchise, read: Set<string>): TeamView[] {
-  const me = myTeam(f);
+/** Rated players by team name ('' for yours), as they are now. In a team read this season, whoever was not in the photos has left. */
+function rosters(f: Franchise, read: Set<string>) {
   const by = new Map<string, Player[]>();
   for (const p of f.players) {
     if (isRetired(p) || isFreeAgent(p) || p.overall <= 0) continue;
@@ -94,6 +93,24 @@ function teamViews(f: Franchise, read: Set<string>): TeamView[] {
     const l = by.get(k);
     if (l) l.push(p); else by.set(k, [p]);
   }
+  return by;
+}
+
+/** Average overall of the regulars of each team (lineup, rotation and bullpen), by abbreviation. Teams with too few players to tell are left out. */
+export function teamOvrs(f: Franchise): Record<string, number> {
+  const me = myTeam(f);
+  const by = rosters(f, teamsRead(f));
+  const out: Record<string, number> = {};
+  for (const team of teamsOf(f)) {
+    const first = (by.get(team.id === me?.id ? '' : team.name) ?? []).filter((p) => p.level === 'MLB');
+    if (first.length >= 20) out[team.abbr] = teamStrength(teamDepth(first));
+  }
+  return out;
+}
+
+function teamViews(f: Franchise, read: Set<string>): TeamView[] {
+  const me = myTeam(f);
+  const by = rosters(f, read);
   const faces = new Map(leagueStars(f).map((s) => [s.team.id, new Set(s.franchise.map((p) => p.id))]));
   const views = teamsOf(f).map((team) => {
     const key = team.id === me?.id ? '' : team.name;

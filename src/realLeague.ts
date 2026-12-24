@@ -1,6 +1,6 @@
 import type { Franchise } from './types';
 import { teamsOf, type LeagueTeam } from './league';
-import { addDays, realResult, type Schedule } from './schedule';
+import { realResult, type Schedule } from './schedule';
 
 /** One team's line in the real league up to a day: like the basketball app's real standings. */
 export interface RealLine {
@@ -75,11 +75,28 @@ export function realPower(lines: RealLine[]) {
     .sort((a, b) => b.score - a.score);
 }
 
-/** Places in your league by win percentage (from a photo of your standings). */
-export function myPlaces(rows: Record<string, [number, number]>) {
-  const list = Object.entries(rows).map(([abbr, [w, l]]) => ({ abbr, w, l })).sort(byPct);
-  return Object.fromEntries(list.map((r, i) => [r.abbr, i + 1])) as Record<string, number>;
+/** A team in the power ranking of your save: its W-L, when read or typed, and the average overall of its regulars. */
+export interface PowerLine { abbr: string; wl?: [number, number]; ovr?: number }
+
+/** How many games its roster counts for next to a team's W-L: about what a baseball record takes to say more than luck. */
+const ROSTER_GAMES = 60;
+/** Win percentage that each point of average overall above the league is worth: what the shipped rosters and the real 2026 records give. */
+const PCT_PER_OVR = 0.02;
+
+/**
+ * Power ranking of your save. Its standings have no runs, so it starts from how each roster compares
+ * with the league's average and moves to the W-L as games are played. Best first; teams with neither are left out.
+ */
+export function savePower(abbrs: string[], rows: Record<string, [number, number]> | undefined, ovrs: Record<string, number>): PowerLine[] {
+  const list = abbrs.map((abbr): PowerLine => ({ abbr, wl: rows?.[abbr], ovr: ovrs[abbr] })).filter((x) => x.wl || x.ovr);
+  const rated = list.filter((x) => x.ovr);
+  const mean = rated.reduce((n, x) => n + x.ovr!, 0) / (rated.length || 1);
+  const score = ({ wl: [w, l] = [0, 0], ovr }: PowerLine) => ((w - l) / 2 + ROSTER_GAMES * PCT_PER_OVR * (ovr ? ovr - mean : 0)) / (w + l + ROSTER_GAMES);
+  return list.sort((a, b) => score(b) - score(a) || a.abbr.localeCompare(b.abbr));
 }
+
+/** Place of each team in a ranking (1 = best). */
+export const placesOf = (ranked: { abbr: string }[]): Record<string, number> => Object.fromEntries(ranked.map((r, i) => [r.abbr, i + 1]));
 
 /** Real games of one day, each once (home team's view). */
 export interface RealGame { date: string; away: string; home: string; awayRuns: number; homeRuns: number; n: number }
@@ -90,14 +107,15 @@ export function gamesOn(s: Schedule, day: string): RealGame[] {
       if (g.date === day && !g.away && realResult(g)) out.push({ date: day, away: g.rival, home: abbr, awayRuns: g.rivalRuns!, homeRuns: g.runs!, n: g.n });
   return out;
 }
-/** Games of the 7 days from `from`, each once, in order. */
-export function weekGames(s: Schedule, from: string) {
-  const end = addDays(from, 6);
-  const out: { date: string; away: string; home: string; n: number }[] = [];
-  for (const [abbr, games] of Object.entries(s))
-    for (const g of games) if (!g.away && g.date >= from && g.date <= end) out.push({ date: g.date, away: g.rival, home: abbr, n: g.n });
-  return out.sort((a, b) => a.date.localeCompare(b.date) || a.home.localeCompare(b.home) || a.n - b.n);
+export interface Fixture { date: string; away: string; home: string; n: number }
+/** Every game of a day, each once; `played`: it has a real result. */
+export function fixturesOn(s: Schedule, day: string): (Fixture & { played: boolean })[] {
+  return Object.entries(s)
+    .flatMap(([abbr, games]) => games.filter((g) => g.date === day && !g.away).map((g) => ({ date: day, away: g.rival, home: abbr, n: g.n, played: !!realResult(g) })))
+    .sort((a, b) => a.home.localeCompare(b.home) || a.n - b.n);
 }
+/** Days with games, played or not, in order. */
+export const gameDays = (s: Schedule) => [...new Set(Object.values(s).flatMap((games) => games.map((g) => g.date)))].sort();
 /** Days with real results, in order. */
 export function resultDays(s: Schedule) {
   const days = new Set<string>();

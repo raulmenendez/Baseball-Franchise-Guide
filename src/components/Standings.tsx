@@ -1,10 +1,11 @@
 import { Ic } from './Icon';
-import { ArrowDown, ArrowUp, BellRing, PenLine, Trophy } from 'lucide-react';
+import { ArrowDown, ArrowUp, BellRing, Gamepad2, Globe, PenLine, Trophy } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { Franchise } from '../types';
 import { myTeam, nickname, teamByAbbr, teamsOf, type LeagueTeam } from '../league';
-import { OPENING_DAY, addDays, gameKey, loadSchedule, longDate, shortDate, type Schedule } from '../schedule';
-import { byPct, gamesBehind, gamesOn, myPlaces, playoffPlaces, realLines, realPower, resultDays, weekGames, type RealGame, type RealLine } from '../realLeague';
+import { OPENING_DAY, loadSchedule, longDate, shortDate, type Schedule } from '../schedule';
+import { byPct, gamesBehind, placesOf, playoffPlaces, realLines, realPower, resultDays, savePower, type PowerLine, type RealLine } from '../realLeague';
+import { teamOvrs } from '../advisor';
 import TeamBadge from './TeamBadge';
 import SectionTabs from './SectionTabs';
 import SyncPhotos from './SyncPhotos';
@@ -15,26 +16,32 @@ import { badgeText } from '../badges';
 import { isFirstSeason } from '../season';
 import { playoffsStart } from '../playoffs';
 import { MyPlayoffs, RealPlayoffs } from './Playoffs';
+import { MyResults, RealResults } from './StandingsResults';
 import { t } from '../i18n';
 
-type View = 'mine' | 'real' | 'power' | 'results' | 'week';
-type Mode = 'Liga Americana' | 'Liga Nacional' | 'div' | 'playoffs';
-const VIEW_KEY = 'bfg-standings-view';
-const VIEW_LABEL: Record<View, string> = { mine: 'Tu liga', real: 'Liga real', power: 'Power', results: 'Resultados', week: 'Próximos' };
-const VIEWS: View[] = ['mine', 'real', 'power', 'results', 'week'];
+type Mode = 'Liga Americana' | 'Liga Nacional' | 'div';
+/** Your save or the real league: both have the same tabs, and switching keeps the one you are on. */
+type World = 'mine' | 'real';
+type Tab = 'table' | 'playoffs' | 'power' | 'results';
+const TABS: Tab[] = ['table', 'playoffs', 'power', 'results'];
+const TAB_LABEL: Record<Tab, string> = { table: 'Tabla', playoffs: 'Playoffs', power: 'Power', results: 'Resultados' };
+const WORLD_KEY = 'bfg-standings-world';
+const TAB_KEY = 'bfg-standings-tab';
+const stored = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
+const store = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* ignore */ } };
 
-/** Chooses the tab that opens next time (from a notice, for example). */
-export const showStandingsView = (v: View) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* ignore */ } };
+/** Chooses what opens next time (from a notice, for example). */
+export const showStandings = (world: World, tab: Tab) => { store(WORLD_KEY, world); store(TAB_KEY, tab); };
 
 const OPEN_BRACKET = 'bfg-open-bracket';
 /** Your bracket is what the standings show next, also when they are already on screen (beside the agenda on a PC). */
 export function showBracket() {
-  showStandingsView('mine');
+  showStandings('mine', 'playoffs');
   window.dispatchEvent(new Event(OPEN_BRACKET));
 }
 
-/** Standings like the basketball app: your league (the simulated one), the real league up to your day,
- * a power ranking, the real results and the games of the coming week. */
+/** Standings like the basketball app: your save or the real league up to your day, each with its table,
+ * its bracket, a power ranking and its games by day, played or to play. */
 export default function Standings({ franchise, onChange }: { franchise: Franchise; onChange: (f: Franchise) => void }) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   useEffect(() => { loadSchedule(franchise.season).then(setSchedule); }, [franchise.season]);
@@ -42,25 +49,27 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
   const teams = teamsOf(franchise);
   const day = franchise.currentDate ?? OPENING_DAY;
   const save = useMemo(() => (schedule && me ? saveRows(franchise, schedule[me.abbr] ?? []) : franchise.saveStandings?.rows), [franchise, schedule, me]);
-  const [picked, setView] = useState<View>(() => {
-    const v = localStorage.getItem(VIEW_KEY) as View | null;
-    return v && VIEWS.includes(v) ? v : 'mine';
-  });
-  // From the second season on there is no real league to look at: only yours.
+  // From the second season on there is no real league to look at: only yours, and the app has no schedule for it.
   const first = isFirstSeason(franchise);
-  const view = first ? picked : 'mine';
+  const [world, setWorld] = useState<World>(() => (stored(WORLD_KEY) === 'real' ? 'real' : 'mine'));
+  const inReal = first && world === 'real';
+  const [picked, setTab] = useState<Tab>(() => {
+    // Your save opens on the bracket once it is in the playoffs.
+    if (!inReal && day >= playoffsStart(franchise.season)) return 'playoffs';
+    return TABS.find((x) => x === stored(TAB_KEY)) ?? 'table';
+  });
+  const tabs = first ? TABS : TABS.filter((x) => x !== 'results');
+  const tab = tabs.includes(picked) ? picked : 'table';
   /** Editor open: every team, or just one. */
   const [editing, setEditing] = useState<{ only?: string } | null>(null);
-  const pickView = (v: View) => { setView(v); showStandingsView(v); };
-  // Opens on the bracket once your save is in the playoffs, else on your team's league.
-  const [mode, setMode] = useState<Mode>(() => (day >= playoffsStart(franchise.season) ? 'playoffs' : (me?.league as Mode) ?? 'Liga Americana'));
+  const pickWorld = (w: World) => { setWorld(w); store(WORLD_KEY, w); };
+  const pickTab = (x: Tab) => { setTab(x); store(TAB_KEY, x); };
+  const [mode, setMode] = useState<Mode>((me?.league as Mode) ?? 'Liga Americana');
   useEffect(() => {
-    const open = () => { setView('mine'); setMode('playoffs'); };
+    const open = () => { setWorld('mine'); setTab('playoffs'); };
     window.addEventListener(OPEN_BRACKET, open);
     return () => window.removeEventListener(OPEN_BRACKET, open);
   }, []);
-  /** The bracket is on screen */
-  const bracket = mode === 'playoffs' && (view === 'mine' || view === 'real');
   const lines = useMemo(() => (schedule ? realLines(schedule, day) : []), [schedule, day]);
   const lastDay = useMemo(() => {
     if (!schedule) return null;
@@ -76,13 +85,18 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
   const fresh = useMemo(() => (schedule ? newResults(schedule, day, seenBefore) : 0), [schedule, day, seenBefore]);
   const changes = useMemo(() => placeChanges(places, seenBefore), [places, seenBefore]);
 
+  // Both power rankings, each showing the place in the other one.
+  const ranked = useMemo(() => savePower(teams.map((x) => x.abbr), save, teamOvrs(franchise)), [franchise, save]);
+  const realRanked = useMemo(() => (lastDay ? realPower(lines) : []), [lines, lastDay]);
+
   const head = (
     <header className="pagehead hwhead st-head">
       <div>
         <small><Ic as={Trophy} />{t('Temporada')} {franchise.season}</small>
         <h1>{t('Clasificación')}</h1>
       </div>
-      {schedule && (
+      {/* Both change your save only. */}
+      {schedule && !inReal && (
         <div className="st-tools">
           {save && <button className="tool" onClick={() => setEditing({})}><Ic as={PenLine} />{t('Editar')}</button>}
           <SyncPhotos franchise={franchise} schedule={schedule} onChange={onChange} compact />
@@ -94,9 +108,9 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
 
   const modeTabs = (
     <div className="st-modes" role="tablist">
-      {(['Liga Americana', 'Liga Nacional', 'div', 'playoffs'] as Mode[]).map((m) => (
+      {(['Liga Americana', 'Liga Nacional', 'div'] as Mode[]).map((m) => (
         <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
-          {m === 'div' ? t('Divisiones') : m === 'playoffs' ? t('Playoffs') : t(m === 'Liga Americana' ? 'Americana' : 'Nacional')}
+          {m === 'div' ? t('Divisiones') : t(m === 'Liga Americana' ? 'Americana' : 'Nacional')}
         </button>
       ))}
     </div>
@@ -109,51 +123,76 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
   const leagues = ['Liga Americana', 'Liga Nacional'];
   const divisions = leagues.flatMap((lg) => [...new Set(teams.filter((x) => x.league === lg).map((x) => x.division))].map((d) => ({ lg, d })));
 
+  const newBadge = fresh > 0 && (
+    <span className="nbadge"><span aria-hidden>{badgeText(fresh)}</span><span className="sr-only"> {fresh === 1 ? t('1 resultado nuevo') : t('{n} resultados nuevos', { n: fresh })}</span></span>
+  );
+  // Your save (your team's colour) or the real league (always blue): everything below belongs to the one picked.
+  const worldSwitch = (
+    <div className="st-worlds" role="group" aria-label={t('Tu partida o la liga real')}>
+      <button className={inReal ? '' : 'on'} aria-pressed={!inReal} onClick={() => pickWorld('mine')}>
+        <Gamepad2 size={20} aria-hidden /><span><b>{t('Tu partida')}</b><small>{t('Simulada')}</small></span>
+      </button>
+      <button className={`real ${inReal ? 'on' : ''}`} aria-pressed={inReal} onClick={() => pickWorld('real')}>
+        <Globe size={20} aria-hidden /><span><b>{t('Liga real')}</b><small>{lastDay ? t('Hasta el {date}', { date: shortDate(lastDay) }) : t('Sin empezar')}</small></span>
+        {!inReal && newBadge}
+      </button>
+    </div>
+  );
+  const tabBar = (
+    <SectionTabs active={`${world}-${tab}`}><div className="st-views" role="tablist">
+      {tabs.map((v) => (
+        <button key={v} role="tab" aria-selected={tab === v} className={tab === v ? 'on' : ''} onClick={() => pickTab(v)}>
+          {t(TAB_LABEL[v])}{inReal && v === 'results' && tab !== 'results' && newBadge}
+        </button>
+      ))}
+    </div></SectionTabs>
+  );
+  const source = first && tab !== 'playoffs' && (
+    <p className="st-note">
+      {lastDay ? t('Liga real hasta el {date}', { date: longDate(lastDay) }) : t('La temporada real aún no ha empezado en tu día.')}
+      {' · '}{t('Fuente: MLB Stats API')}
+    </p>
+  );
+
   return (
-    <div className={`hw standings-page ${bracket ? 'po-wide' : ''}`}>
+    <div className={`hw standings-page ${tab === 'playoffs' ? 'po-wide' : ''}`}>
       {head}
-      <NewsStrip franchise={franchise} fresh={fresh} changes={changes} onResults={() => pickView('results')}
-        onStandings={() => { if (mode === 'div' || mode === 'playoffs') setMode((me?.league as Mode) ?? 'Liga Americana'); pickView('real'); }} />
-      {first && <SectionTabs active={view}><div className="st-views" role="tablist">
-        {VIEWS.map((v) => (
-          <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => pickView(v)}>
-            {t(VIEW_LABEL[v])}{v === 'results' && fresh > 0 && view !== 'results' && <span className="nbadge">{badgeText(fresh)}</span>}
-          </button>
-        ))}
-      </div></SectionTabs>}
-
-      {view === 'mine' && modeTabs}
-      {view === 'mine' && mode === 'playoffs' && <MyPlayoffs franchise={franchise} rows={save} onChange={onChange} />}
-      {view === 'mine' && mode !== 'playoffs' && (
-        <MyLeague franchise={franchise} schedule={schedule} save={save} mode={mode} divisions={divisions} onEdit={(only) => setEditing({ only })} />
-      )}
-      {view === 'real' && (
-        <>
-          {modeTabs}
-          {mode === 'playoffs' ? (
-            <RealPlayoffs franchise={franchise} lines={lines} />
-          ) : mode !== 'div' ? (
+      {first && worldSwitch}
+      <div className={inReal ? 'st-real' : ''}>
+        {tabBar}
+        {tab === 'table' && inReal && <NewsStrip franchise={franchise} changes={changes} />}
+        {tab === 'table' && modeTabs}
+        {tab === 'table' && !inReal && (
+          <MyLeague franchise={franchise} schedule={schedule} save={save} mode={mode} divisions={divisions} onEdit={(only) => setEditing({ only })} />
+        )}
+        {tab === 'table' && inReal && (mode !== 'div' ? (
+          <>
             <section className="st-card">{table(teams.filter((x) => x.league === mode).map((x) => x.abbr), mode)}</section>
-          ) : (
-            divisions.map(({ lg, d }) => (
-              <section key={lg + d} className="st-card">
-                <h2 className="st-div">{t(lg)} · {t(d)}</h2>
-                {table(teams.filter((x) => x.league === lg && x.division === d).map((x) => x.abbr))}
-              </section>
-            ))
-          )}
-          {mode !== 'div' && mode !== 'playoffs' && <p className="st-note">{t('Div: líder de división · WC: comodín. Entran 6 por liga.')}</p>}
-        </>
-      )}
-
-      {view === 'power' && <section className="st-card"><PowerTable franchise={franchise} lines={lines} save={save} /></section>}
-      {view === 'results' && <section className="st-card"><Results franchise={franchise} schedule={schedule} initialDay={lastDay} /></section>}
-      {view === 'week' && <section className="st-card"><Week franchise={franchise} schedule={schedule} from={day} lines={lines} save={save} /></section>}
-
-      {first && !bracket && <p className="st-note">
-        {lastDay ? t('Liga real hasta el {date}', { date: longDate(lastDay) }) : t('La temporada real aún no ha empezado en tu día.')}
-        {' · '}{t('Fuente: MLB Stats API')}
-      </p>}
+            <p className="st-note">{t('Div: líder de división · WC: comodín. Entran 6 por liga.')}</p>
+          </>
+        ) : (
+          divisions.map(({ lg, d }) => (
+            <section key={lg + d} className="st-card">
+              <h2 className="st-div">{t(lg)} · {t(d)}</h2>
+              {table(teams.filter((x) => x.league === lg && x.division === d).map((x) => x.abbr))}
+            </section>
+          ))
+        ))}
+        {tab === 'playoffs' && (inReal ? <RealPlayoffs franchise={franchise} lines={lines} /> : <MyPlayoffs franchise={franchise} rows={save} onChange={onChange} />)}
+        {tab === 'power' && (
+          <section className="st-card">
+            {inReal ? <RealPower franchise={franchise} ranked={realRanked} places={save ? placesOf(ranked) : {}} /> : <MyPower franchise={franchise} ranked={ranked} places={placesOf(realRanked)} />}
+          </section>
+        )}
+        {tab === 'results' && (
+          <section className="st-card">
+            {inReal
+              ? <RealResults franchise={franchise} schedule={schedule} today={day} lastDay={lastDay} records={Object.fromEntries(lines.map((r) => [r.abbr, [r.w, r.l]]))} />
+              : <MyResults franchise={franchise} schedule={schedule} today={day} records={save} onChange={onChange} />}
+          </section>
+        )}
+        {source}
+      </div>
       {editing && <StandingsEditor franchise={franchise} rows={save ?? {}} only={editing.only} onChange={onChange} onClose={() => setEditing(null)} />}
     </div>
   );
@@ -279,42 +318,6 @@ function MyTable({ franchise, rows, places, onEdit }: {
   );
 }
 
-/** Games of the 7 days from your save's day, your team's first, with each team's W-L in your league (or the real one). */
-function Week({ franchise, schedule, from, lines, save }: { franchise: Franchise; schedule: Schedule; from: string; lines: RealLine[]; save?: Record<string, [number, number]> }) {
-  const me = myTeam(franchise);
-  const games = useMemo(() => weekGames(schedule, from), [schedule, from]);
-  const isMine = (g: { away: string; home: string }) => g.away === me?.abbr || g.home === me?.abbr;
-  const mine = games.filter(isMine).length;
-  const wl = (abbr: string) => {
-    if (save) return save[abbr] ? `${save[abbr][0]}-${save[abbr][1]}` : '–';
-    const r = lines.find((x) => x.abbr === abbr);
-    return r ? `${r.w}-${r.l}` : '';
-  };
-  const side = (abbr: string, home: boolean) => {
-    const tm = teamByAbbr(franchise, abbr);
-    return <div className="rc-side"><TeamBadge team={tm} size="sm" /><span>{home && <i>@</i>}{tm ? nickname(tm) : abbr}</span><small>{wl(abbr)}</small></div>;
-  };
-  return (
-    <>
-      <div className="st-week">
-        <b>{t('Próximos 7 días')} · {shortDate(from)} – {shortDate(addDays(from, 6))}</b>
-        <small>{t('{n} partidos', { n: games.length })}{me && ` · ${t('{n} de tu equipo', { n: mine })}`} · {save ? t('balances de tu liga') : t('balances de la liga real')}</small>
-      </div>
-      {!games.length && <p className="muted">{t('No hay partidos en los próximos 7 días.')}</p>}
-      {[...new Set(games.map((g) => g.date))].map((d) => (
-        <div key={d}>
-          <h3 className="st-div">{longDate(d)}</h3>
-          <div className="st-results">
-            {games.filter((g) => g.date === d).sort((a, b) => Number(isMine(b)) - Number(isMine(a))).map((g) => (
-              <div key={g.home + g.n} className={`rc ${isMine(g) ? 'mine' : ''}`}>{side(g.away, false)}{side(g.home, true)}</div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </>
-  );
-}
-
 const streakText = (s: string) => (s ? `${s[0] === 'W' ? t('G') : t('P')}${s.slice(1)}` : '–');
 
 /** «↑2» green / «↓1» red: places moved in the league since your last look. */
@@ -325,35 +328,24 @@ function PlaceTag({ move }: { move: number }) {
   return <span className={`placetag ${move > 0 ? 'up' : 'down'}`} title={label}><Icon size={12} strokeWidth={3} aria-hidden />{n}<span className="sr-only"> {label}</span></span>;
 }
 
-/** What changed in the real league since your last look at this screen: new results and teams that moved in their league. */
-function NewsStrip({ franchise, fresh, changes, onResults, onStandings }: {
-  franchise: Franchise; fresh: number; changes: Record<string, number>; onResults: () => void; onStandings: () => void;
-}) {
+/** Teams that moved in their real league since your last look; the new results are counted on the «Liga real» button and tab. */
+function NewsStrip({ franchise, changes }: { franchise: Franchise; changes: Record<string, number> }) {
   const me = myTeam(franchise)?.abbr;
   const moved = Object.entries(changes).sort(([a, x], [b, y]) => Number(b === me) - Number(a === me) || Math.abs(y) - Math.abs(x) || y - x);
-  if (!fresh && !moved.length) return null;
+  if (!moved.length) return null;
   return (
     <section className="st-news">
       <BellRing size={16} aria-hidden />
       <div>
         <b>{t('La liga real desde tu última visita')}</b>
-        <p>{[
-          fresh && (fresh === 1 ? t('1 resultado nuevo') : t('{n} resultados nuevos', { n: fresh })),
-          moved.length && (moved.length === 1 ? t('1 equipo cambia de puesto') : t('{n} equipos cambian de puesto', { n: moved.length })),
-        ].filter(Boolean).join(' · ')}</p>
-        {moved.length > 0 && (
-          <ul>
-            {moved.slice(0, 6).map(([abbr, move]) => {
-              const tm = teamByAbbr(franchise, abbr);
-              return <li key={abbr} className={abbr === me ? 'me' : ''}><TeamBadge team={tm} size="sm" />{tm ? nickname(tm) : abbr}<PlaceTag move={move} /></li>;
-            })}
-            {moved.length > 6 && <li className="more">+{moved.length - 6}</li>}
-          </ul>
-        )}
-        <div className="st-newslinks">
-          {fresh > 0 && <button onClick={onResults}>{t('Ver resultados')}</button>}
-          {moved.length > 0 && <button onClick={onStandings}>{t('Ver clasificación')}</button>}
-        </div>
+        <p>{moved.length === 1 ? t('1 equipo cambia de puesto') : t('{n} equipos cambian de puesto', { n: moved.length })}</p>
+        <ul>
+          {moved.slice(0, 6).map(([abbr, move]) => {
+            const tm = teamByAbbr(franchise, abbr);
+            return <li key={abbr} className={abbr === me ? 'me' : ''}><TeamBadge team={tm} size="sm" />{tm ? nickname(tm) : abbr}<PlaceTag move={move} /></li>;
+          })}
+          {moved.length > 6 && <li className="more">+{moved.length - 6}</li>}
+        </ul>
       </div>
     </section>
   );
@@ -376,7 +368,7 @@ function StandingsTable({ franchise, rows, places, changes, mine }: {
       <thead>
         <tr>
           <th className="c">#</th><th className="l">{t('Equipo')}</th><th>{t('G-P')}</th><th className="wide">{t('Dif')}</th>
-          <th title={t('Últimos 10')}>{t('Últ. 10')}</th><th className="wide">{t('Racha')}</th>
+          <th className={showMine ? 'xsoff' : ''} title={t('Últimos 10')}>{t('Últ. 10')}</th><th className="wide">{t('Racha')}</th>
           {showMine && <th>{t('Tu liga')}</th>}
         </tr>
       </thead>
@@ -390,7 +382,7 @@ function StandingsTable({ franchise, rows, places, changes, mine }: {
               <TeamCell franchise={franchise} abbr={r.abbr} move={changes[r.abbr]} />
               <td className="b">{r.w}-{r.l}{p && <i className={`tag ${p}`}>{p === 'div' ? 'Div' : 'WC'}</i>}</td>
               <td className="wide">{gb ? gb.toFixed(1) : '–'}</td>
-              <td>{r.last10.w}-{r.last10.l}</td>
+              <td className={showMine ? 'xsoff' : ''}>{r.last10.w}-{r.last10.l}</td>
               <td className="wide">{streakText(r.streak)}</td>
               {showMine && <td className="m">{mine![r.abbr] ? `${mine![r.abbr][0]}-${mine![r.abbr][1]}` : '–'}</td>}
             </tr>
@@ -401,101 +393,89 @@ function StandingsTable({ franchise, rows, places, changes, mine }: {
   );
 }
 
-function PowerTable({ franchise, lines, save }: { franchise: Franchise; lines: RealLine[]; save?: Record<string, [number, number]> }) {
-  const me = myTeam(franchise);
-  const ranked = realPower(lines);
-  const places = save ? myPlaces(save) : {};
-  const showMine = Object.keys(places).length > 0;
+/** Place in the other ranking and how many places better (+) or worse (−) your league has the team. */
+function OtherPlace({ place, d }: { place?: number; d: number }) {
   return (
     <>
-      <table className="st-table">
+      <td className="m">{place ? `${place}º` : '–'}</td>
+      <td className={!place ? '' : d > 0 ? 'up' : d < 0 ? 'down' : 'm'} title={t('Puestos mejor (+) o peor (−) en tu liga que en el power ranking real')}>{!place ? '' : d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '='}</td>
+    </>
+  );
+}
+
+/** Power ranking of the real league, with each team's place in the one of your save. */
+function RealPower({ franchise, ranked, places }: { franchise: Franchise; ranked: ReturnType<typeof realPower>; places: Record<string, number> }) {
+  const me = myTeam(franchise);
+  const showMine = Object.keys(places).length > 0;
+  if (!ranked.length) return <p className="muted">{t('Aún no hay partidos reales jugados antes de tu día.')}</p>;
+  return (
+    <>
+      <table className="st-table st-power">
         <thead>
           <tr>
-            <th className="c">#</th><th className="l">{t('Real')}</th><th>{t('G-P')}</th>
+            <th className="c">#</th><th className="l">{t('Equipo')}</th><th className={showMine ? 'xsoff' : ''}>{t('G-P')}</th>
             <th title={t('Carreras de diferencia por partido')}>{t('Dif. carr.')}</th><th className="wide">{t('Últ. 10')}</th>
             {showMine && <><th>{t('Tu liga')}</th><th>±</th></>}
           </tr>
         </thead>
         <tbody>
-          {ranked.map((r, i) => {
-            const my = places[r.abbr];
-            const d = my ? i + 1 - my : 0;
-            return (
-              <tr key={r.abbr} className={r.abbr === me?.abbr ? 'me' : ''}>
-                <td className="c pl">{i + 1}</td>
-                <TeamCell franchise={franchise} abbr={r.abbr} />
-                <td>{r.w}-{r.l}</td>
-                <td className="b">{r.diff > 0 ? '+' : r.diff < 0 ? '−' : ''}{Math.abs(r.diff).toFixed(2)}</td>
-                <td className="wide">{r.last10.w}-{r.last10.l}</td>
-                {showMine && <><td className="m">{my ? `${my}º` : '–'}</td><td className={d > 0 ? 'up' : d < 0 ? 'down' : 'm'}>{!my ? '' : d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '='}</td></>}
-              </tr>
-            );
-          })}
+          {ranked.map((r, i) => (
+            <tr key={r.abbr} className={r.abbr === me?.abbr ? 'me' : ''}>
+              <td className="c pl">{i + 1}</td>
+              <TeamCell franchise={franchise} abbr={r.abbr} />
+              <td className={showMine ? 'xsoff' : ''}>{r.w}-{r.l}</td>
+              <td className="b">{r.diff > 0 ? '+' : r.diff < 0 ? '−' : ''}{Math.abs(r.diff).toFixed(2)}</td>
+              <td className="wide">{r.last10.w}-{r.last10.l}</td>
+              {showMine && <OtherPlace place={places[r.abbr]} d={places[r.abbr] ? i + 1 - places[r.abbr] : 0} />}
+            </tr>
+          ))}
         </tbody>
       </table>
       <p className="st-note">
         {t('Ranking propio de la app: carreras de diferencia por partido más la forma de los últimos 10.')}{' '}
-        {showMine ? t('«Tu liga»: puesto por porcentaje de victorias en tu clasificación.') : t('Lee una foto de la clasificación de tu partida para ver tu puesto junto a cada equipo.')}
+        {showMine ? t('«Tu liga»: puesto en el power ranking de tu partida.') : t('Lee una foto de la clasificación de tu partida para ver tu puesto junto a cada equipo.')}
       </p>
     </>
   );
 }
 
-function Results({ franchise, schedule, initialDay }: { franchise: Franchise; schedule: Schedule; initialDay: string | null }) {
+/** Power ranking of your save, with each team's place in the real one. */
+function MyPower({ franchise, ranked, places }: { franchise: Franchise; ranked: PowerLine[]; places: Record<string, number> }) {
   const me = myTeam(franchise);
-  const days = useMemo(() => resultDays(schedule), [schedule]);
-  const [day, setDay] = useState(initialDay);
-  useEffect(() => setDay(initialDay), [initialDay]);
-  const shown = day ?? null;
-  if (!shown) return <p className="muted">{t('Aún no hay partidos reales jugados antes de tu día.')}</p>;
-  const at = days.indexOf(shown);
-  const isMine = (g: RealGame) => g.away === me?.abbr || g.home === me?.abbr;
-  const games = gamesOn(schedule, shown).sort((a, b) => Number(isMine(b)) - Number(isMine(a)));
+  const hasOvr = ranked.some((r) => r.ovr);
+  const hasWl = ranked.some((r) => r.wl);
+  const showReal = Object.keys(places).length > 0;
+  // On the narrowest phones the W-L gives way (the table has it).
+  const wlClass = hasOvr && showReal ? 'xsoff' : '';
+  if (!ranked.length) return <p className="muted">{t('Lee una foto de tu clasificación para ver el power ranking de tu partida.')}</p>;
   return (
     <>
-      <div className="st-daynav">
-        <button disabled={at <= 0} onClick={() => setDay(days[at - 1])} aria-label={t('Día anterior')}>‹</button>
-        <div><b>{longDate(shown)}</b><small>{t('{n} partidos', { n: games.length })}</small></div>
-        <button disabled={at < 0 || at >= days.length - 1} onClick={() => setDay(days[at + 1])} aria-label={t('Día siguiente')}>›</button>
-      </div>
-      <div className="st-results">
-        {games.map((g) => <ResultCard key={g.home + g.n} franchise={franchise} g={g} mine={isMine(g)} />)}
-      </div>
+      <table className="st-table st-power">
+        <thead>
+          <tr>
+            <th className="c">#</th><th className="l">{t('Equipo')}</th>{hasWl && <th className={wlClass}>{t('G-P')}</th>}
+            {hasOvr && <th title={t('Media (OVR) de los titulares, la rotación y el bullpen')}>{t('Media')}</th>}
+            {showReal && <><th>{t('Real')}</th><th>±</th></>}
+          </tr>
+        </thead>
+        <tbody>
+          {ranked.map((r, i) => (
+            <tr key={r.abbr} className={r.abbr === me?.abbr ? 'me' : ''}>
+              <td className="c pl">{i + 1}</td>
+              <TeamCell franchise={franchise} abbr={r.abbr} />
+              {hasWl && <td className={wlClass}>{r.wl ? r.wl.join('-') : '–'}</td>}
+              {hasOvr && <td className="b">{r.ovr ? r.ovr.toFixed(1) : '–'}</td>}
+              {showReal && <OtherPlace place={places[r.abbr]} d={places[r.abbr] ? places[r.abbr] - (i + 1) : 0} />}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="st-note">
+        {hasOvr && hasWl ? t('Ranking propio de la app: la media de titulares, rotación y bullpen, y el balance de tu clasificación, que pesa más cuantos más partidos llevas.')
+          : hasWl ? t('Ranking propio de la app: el balance de tu clasificación.')
+            : t('Ranking propio de la app: la media de titulares, rotación y bullpen, hasta que leas tu clasificación.')}
+        {showReal && ` ${t('«Real»: puesto en el power ranking real.')}`}
+      </p>
     </>
   );
 }
-
-function ResultCard({ franchise, g, mine }: { franchise: Franchise; g: RealGame; mine: boolean }) {
-  const me = myTeam(franchise);
-  const name = (a: string) => { const tm = teamByAbbr(franchise, a); return tm ? nickname(tm) : a; };
-  const side = (abbr: string, runs: number, won: boolean, home: boolean) => (
-    <div className={`rc-side ${won ? 'won' : ''}`}>
-      <TeamBadge team={teamByAbbr(franchise, abbr)} size="sm" />
-      <span>{home && <i>@</i>}{name(abbr)}</span>
-      <b>{runs}</b>
-    </div>
-  );
-  // Your result of the same game, when you noted it.
-  let noted: [number, number] | null = null;
-  let realWon = false;
-  if (mine && me) {
-    const key = gameKey({ date: g.date, rival: g.away === me.abbr ? g.home : g.away, away: g.away === me.abbr, runs: null, rivalRuns: null, n: g.n });
-    noted = franchise.results?.[key] ?? null;
-    realWon = g.away === me.abbr ? g.awayRuns > g.homeRuns : g.homeRuns > g.awayRuns;
-  }
-  const q = encodeURIComponent(`${name(g.away)} vs ${name(g.home)} highlights ${g.date}`);
-  return (
-    <div className={`rc ${mine ? 'mine' : ''}`}>
-      {side(g.away, g.awayRuns, g.awayRuns > g.homeRuns, false)}
-      {side(g.home, g.homeRuns, g.homeRuns > g.awayRuns, true)}
-      <a className="rc-hl" href={`https://www.youtube.com/results?search_query=${q}`} target="_blank" rel="noopener noreferrer">▶ {t('Resumen')}</a>
-      {noted && (
-        <p className={`rc-mine ${(noted[0] > noted[1]) === realWon ? 'same' : ''}`}>
-          {t('En tu partida: {r}', { r: `${noted[0] > noted[1] ? t('Victoria') : t('Derrota')} ${noted[0]}-${noted[1]}` })}
-          {' · '}{(noted[0] > noted[1]) === realWon ? t('igual que en la realidad') : t('distinto a la realidad')}
-        </p>
-      )}
-    </div>
-  );
-}
-

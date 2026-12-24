@@ -29,7 +29,7 @@ import GameSetup from './GameSetup';
 import { GameDayPage } from './GameDay';
 import RealRosters from './RealRosters';
 import LogoImporter from './LogoImporter';
-import Standings, { showStandingsView } from './Standings';
+import Standings, { showStandings } from './Standings';
 import Header, { type Section, type Tab } from './Header';
 import MoveLog from './MoveLog';
 import { logChange } from '../log';
@@ -125,7 +125,7 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
         <main className={`content ${wide ? '' : 'withnav'}`}>
           <News saveId={franchise.id} trades={listed ? 0 : pending.trades} signings={listed ? 0 : pending.signings} retirements={listed ? 0 : pending.retirements} rumors={rumors} gems={gems} results={tab === 'standings' ? 0 : results}
             onOpen={(what) => {
-              if (what === 'results') { showStandingsView('results'); go('standings'); }
+              if (what === 'results') { showStandings('real', 'results'); go('standings'); }
               else if (what === 'rumors' || what === 'gems') openMoves('trades', what);
               else openMoves(what, 'pending');
             }} />
