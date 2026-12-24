@@ -2,10 +2,12 @@ import { findByName, lineupKey, loadLineups, norm, readLineupPhoto, realLineup, 
 import { Ic, Baseball } from './Icon';
 import { ArrowLeftRight, CalendarDays, Camera, Images, ListOrdered, PenLine, Star } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import type { Franchise, Player } from '../types';
+import { FREE_AGENT, RETIRED, type Franchise, type Player } from '../types';
 import { myTeam, nickname, teamByAbbr, type LeagueTeam } from '../league';
 import { OPENING_DAY, gameKey, loadSchedule, realResult, record, shortDate, weekday, type Game, type Schedule } from '../schedule';
 import { battingOrder, divisionRank, gameKeys, lineupDuels, namedOnly, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type DuelSource, type Key } from '../gameday';
+import { isGuestId, playerOf } from '../players';
+import PlayerPicker, { type PickerOption } from './PlayerPicker';
 import TeamBadge from './TeamBadge';
 import { FranchiseBadge } from './Stars';
 import { leagueStars } from '../stars';
@@ -40,14 +42,14 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
     const myOrderFrom = saved?.mine?.length ? 'game' : set?.[hand]?.length ? hand : set?.[hand === 'RHP' ? 'LHP' : 'RHP']?.length ? (hand === 'RHP' ? 'LHP' : 'RHP') : null;
     const myOrder = myOrderFrom === 'game' ? saved!.mine! : myOrderFrom ? set![myOrderFrom]! : [];
     const photoOf = (ids: string[], pos?: string[]) => {
-      const found = ids.map((id, i) => ({ p: franchise.players.find((x) => x.id === id), pos: pos?.[i] })).filter((x): x is { p: Player; pos: string | undefined } => !!x.p);
+      const found = ids.map((id, i) => ({ p: playerOf(franchise.players, id, pos?.[i], saved?.guests?.[id]), pos: pos?.[i] })).filter((x): x is { p: Player; pos: string | undefined } => !!x.p);
       return { photo: found.map((x) => x.p), photoPos: found.map((x) => x.pos) };
     };
     const sideOf = (side: 'mine' | 'theirs') => {
       const players = side === 'mine' ? franchise.players.filter((p) => !p.team) : rivalPlayers(franchise, rival);
       return {
         real: (real?.[side].order ?? []).map((x) => ({ player: findByName(players, x.name), name: x.name, pos: x.pos })),
-        ...photoOf(side === 'mine' ? myOrder : saved?.theirs ?? [], side === 'mine' && myOrderFrom && myOrderFrom !== 'game' ? set?.pos?.[myOrderFrom] : undefined),
+        ...photoOf(side === 'mine' ? myOrder : saved?.theirs ?? [], side === 'mine' && myOrderFrom && myOrderFrom !== 'game' ? set?.pos?.[myOrderFrom] : saved?.pos?.[side]),
       };
     };
     const { duels, source } = lineupDuels(positionDuels(franchise, rival), { mine: sideOf('mine'), theirs: sideOf('theirs') });
@@ -56,7 +58,7 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
     const series = games.filter((g) => g.rival === game.rival);
     const before = games.filter((g) => gameKey(g) !== gameKey(game) && (g.date < game.date || (g.date === game.date && g.n < game.n)));
     return {
-      me, day, games, game, rival, duels, sp, real, source, myOrder, myOrderFrom,
+      me, day, games, game, rival, duels, sp, auto: rot.auto, picked: rot.picked, real, source, myOrder, myOrderFrom,
       keys: gameKeys(franchise, schedule, game, duels, sp),
       myRecord: record(before, (g) => savedResult(franchise, g)),
       rivalForm: realForm(schedule, game.rival, game.date),
@@ -227,7 +229,7 @@ function DuelRow({ label, a, b, wasA, wasB, ca, cb, stars }: { stars: Set<string
 }
 
 type LineupView = 'suggested' | 'real' | 'save';
-interface LineRow { key: string; name: string; pos: string; elsewhere?: string; player?: Player; contact?: number; power?: number; platoon?: boolean }
+interface LineRow { /** Place in the saved order */ at?: number; key: string; name: string; pos: string; elsewhere?: string; player?: Player; /** Not in your save: what the photo showed */ guest?: { bats?: string; ovr?: number }; contact?: number; power?: number; platoon?: boolean }
 
 /**
  * Batting order of either side: the one the app suggests (against the other side's probable
@@ -261,8 +263,31 @@ function Lineup({ franchise, m, ca, cb, onChange }: { franchise: Franchise; m: M
     const elsewhere = here ? undefined : findByName(franchise.players, x.name);
     return { ...rowOf(here, x.name, x.pos), elsewhere: elsewhere ? elsewhere.team ?? (m.me?.name ?? '') : undefined };
   });
-  const savedPos = side === 'mine' && m.myOrderFrom && m.myOrderFrom !== 'game' ? franchise.myLineups?.pos?.[m.myOrderFrom] : undefined;
-  const saveRows: LineRow[] = (savedIds ?? []).map((id, i) => ({ p: franchise.players.find((p) => p.id === id), pos: savedPos?.[i] })).filter((x): x is { p: Player; pos: string | undefined } => !!x.p).map(({ p, pos }) => rowOf(p, p.name, pos || p.primaryPosition));
+  const fromGame = side === 'theirs' || m.myOrderFrom === 'game';
+  const savedPos = fromGame ? saved?.pos?.[side] : m.myOrderFrom ? franchise.myLineups?.pos?.[m.myOrderFrom] : undefined;
+  const sideTeam = side === 'mine' ? undefined : m.rival?.name;
+  // Everyone the photo showed, also those your save has on another team or does not have.
+  const saveRows: LineRow[] = (savedIds ?? []).flatMap((id, i): LineRow[] => {
+    const guest = saved?.guests?.[id];
+    const p = playerOf(franchise.players, id, savedPos?.[i], guest);
+    if (!p) return [];
+    const pos = savedPos?.[i] || p.primaryPosition;
+    if (isGuestId(p.id)) return [{ ...rowOf(undefined, p.name, pos), at: i, guest: guest ?? {} }];
+    return [{ ...rowOf(p, p.name, pos), at: i, elsewhere: p.team === sideTeam ? undefined : p.team ?? m.me?.name ?? '' }];
+  });
+  const [fixing, setFixing] = useState<number | null>(null);
+  const fix = (id: string) => {
+    const key = lineupKey(m.game!);
+    const cur = franchise.lineups?.[key];
+    if (fixing === null || !cur?.[side]) return;
+    const ids = [...cur[side]!];
+    // Already in the order: they swap places.
+    const other = ids.indexOf(id);
+    if (other >= 0) ids[other] = ids[fixing];
+    ids[fixing] = id;
+    onChange({ ...franchise, lineups: { ...franchise.lineups, [key]: { ...cur, [side]: ids } } });
+    setFixing(null);
+  };
 
   const views: { id: LineupView; label: string; on: boolean }[] = [
     { id: 'suggested', label: t('Sugerida'), on: true },
@@ -291,7 +316,7 @@ function Lineup({ franchise, m, ca, cb, onChange }: { franchise: Franchise; m: M
         {views.filter((v) => v.on).map((v) => (
           <button key={v.id} className={shown === v.id ? 'on' : ''} onClick={() => setView(v.id)} role="tab" aria-selected={shown === v.id}>{v.label}</button>
         ))}
-        <LineupPhotoButton franchise={franchise} m={m} onChange={(f) => { onChange(f); setView('save'); }} />
+        <LineupPhotoButton franchise={franchise} m={m} side={side} onChange={(f, read) => { onChange(f); setSide(read); setView('save'); }} />
       </div>
       {shown === 'suggested' && pitcher && <p className="lu-vs">{t('Contra {name}, {hand}', { name: pitcher.name, hand: handName(pitcher.throws) })}</p>}
       {shown === 'real' && (
@@ -313,9 +338,9 @@ function Lineup({ franchise, m, ca, cb, onChange }: { franchise: Franchise; m: M
             return (
               <li key={r.key + i} className={r.player ? '' : 'missing'}>
                 <span className="lu-n" style={{ background: color }}>{i + 1}</span>
-                <span className="lu-name" title={r.name}>{short(r.name)} <small>{r.player ? r.player.overall || '—' : r.elsewhere ? t('en {team} en tu partida', { team: r.elsewhere }) : t('no está en tu partida')}</small></span>
+                <LineName row={r} onFix={shown === 'save' && fromGame && r.at !== undefined ? () => setFixing(r.at!) : undefined} />
                 <span className="lu-pos">{r.pos}</span>
-                <span className={`lu-hand ${r.platoon ? 'edge' : ''}`} title={r.platoon ? t('Ventaja de mano contra el abridor') : undefined}>{r.player?.bats ?? '—'}</span>
+                <span className={`lu-hand ${r.platoon ? 'edge' : ''}`} title={r.platoon ? t('Ventaja de mano contra el abridor') : undefined}>{r.player?.bats ?? r.guest?.bats ?? '—'}</span>
                 <span className="lu-num">{r.contact ?? '—'}</span>
                 <span className="lu-num">{r.power ?? '—'}</span>
                 {showRef && <span className={`lu-ref ${ref === null ? 'out' : ref === i + 1 ? 'same' : ''}`} title={ref === null ? t('No está en la otra alineación') : undefined}>{ref ?? '✕'}</span>}
@@ -328,8 +353,71 @@ function Lineup({ franchise, m, ca, cb, onChange }: { franchise: Franchise; m: M
         {shown === 'suggested'
           ? t('Orden sugerido con contacto y potencia contra la mano del abridor: los que más se embasan arriba, la mejor potencia 4º. En verde, quien batea desde el lado contrario al lanzador. En el juego puedes ajustarla antes del partido.')
           : t('La última columna es el puesto de cada bateador en la otra alineación: ✕ si no está. Fuente de la real: MLB Stats API.')}
+        {shown === 'save' && fromGame && ` ${t('Toca un nombre para corregirlo.')}`}
       </p>
+      {fixing !== null && savedIds?.[fixing] && (
+        <PlayerPicker title={t('Bateador {n}', { n: fixing + 1 })} players={franchise.players} selected={savedIds[fixing]} myTeam={m.me?.name ?? ''}
+          options={players.filter((p) => !isPitcher(p)).sort((a, b) => b.overall - a.overall).map((player) => ({ player }))} onPick={fix} onClose={() => setFixing(null)} />
+      )}
     </section>
+  );
+}
+
+/** A batter's name; in the order of your photo, a button to correct who he is. */
+function LineName({ row: r, onFix }: { row: LineRow; onFix?: () => void }) {
+  const away = !r.elsewhere ? '' : r.elsewhere === FREE_AGENT ? t('agente libre en tu partida') : r.elsewhere === RETIRED ? t('retirado en tu partida') : t('en {team} en tu partida', { team: r.elsewhere });
+  const note = away || (r.player ? '' : t('no está en tu partida'));
+  const ovr = r.player ? r.player.overall || '—' : r.guest?.ovr;
+  const body = <><span>{short(r.name)}</span> {ovr && <small>{ovr}</small>}{note && <small className="lu-away">{note}</small>}</>;
+  return onFix
+    ? <button className="lu-name lu-fix" title={r.name} aria-label={t('Corregir {name}', { name: r.name })} onClick={onFix}>{body}</button>
+    : <span className="lu-name" title={r.name}>{body}</span>;
+}
+
+const isPitcher = (p: Player) => ['SP', 'RP', 'CP'].includes(p.primaryPosition);
+
+/** Probable starters of the game, with a button to say who really pitches for either team. */
+function Starters({ franchise, m, ca, cb, stars, onChange, children }: { franchise: Franchise; m: Matchup; ca: string; cb: string; stars: Set<string>; onChange: (f: Franchise) => void; children?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [side, setSide] = useState<'mine' | 'theirs'>('mine');
+  const { picked, auto, sp, real, me, rival } = m;
+  const key = lineupKey(m.game!);
+  const cur = franchise.starters?.[key];
+  const names = { mine: me ? nickname(me) : t('Tu equipo'), theirs: rival ? nickname(rival) : m.game!.rival };
+  const team = side === 'mine' ? franchise.players.filter((p) => !p.team) : rivalPlayers(franchise, rival);
+  const realSp = real?.[side].sp;
+  const realHere = realSp ? findByName(team, realSp) : undefined;
+  const tagOf = (p: Player) => [p.id === auto![side]?.id ? t('Probable') : '', p.id === realHere?.id ? t('En la real') : ''].filter(Boolean).join(' · ');
+  // Whose turn it is and the real one first, then the starters and the bullpen.
+  const options: PickerOption[] = team
+    .filter((p) => isPitcher(p) || p.secondaryPositions.some((x) => x === 'SP' || x === 'RP'))
+    .map((player) => ({ player, tag: tagOf(player) }))
+    .sort((a, b) => Number(!!b.tag) - Number(!!a.tag) || Number(b.player.primaryPosition === 'SP') - Number(a.player.primaryPosition === 'SP') || b.player.overall - a.player.overall);
+  const write = (id?: string) => {
+    const { [key]: _, ...rest } = franchise.starters ?? {};
+    const next = { ...cur, [side]: id };
+    onChange({ ...franchise, starters: next.mine || next.theirs ? { ...rest, [key]: next } : rest });
+    setOpen(false);
+  };
+  const chosen = (['mine', 'theirs'] as const).filter((x) => picked![x]).map((x) => names[x]);
+  return (
+    <>
+      <div className="sectionhead">
+        {children}
+        <button className="tool" onClick={() => setOpen(true)} aria-label={t('Cambiar abridores')}><Ic as={PenLine} />{t('Cambiar')}</button>
+      </div>
+      <ul className="duels"><DuelRow label="SP" a={sp!.mine} b={sp!.theirs} ca={ca} cb={cb} stars={stars} /></ul>
+      {chosen.length > 0 && <p className="small-print muted sp-picked">{t('Elegido por ti para este partido: {teams}.', { teams: chosen.join(', ') })}</p>}
+      {open && (
+        <PlayerPicker key={side} title={t('Abridor del partido')} players={franchise.players} options={options} selected={sp![side]?.id} myTeam={me?.name ?? ''}
+          onPick={write} onReset={picked![side] ? () => write() : undefined} resetLabel={t('Volver al probable')} onClose={() => setOpen(false)}>
+          <div className="segmented small" role="tablist">
+            {(['mine', 'theirs'] as const).map((x) => <button key={x} className={side === x ? 'on' : ''} onClick={() => setSide(x)} role="tab" aria-selected={side === x}>{names[x]}</button>)}
+          </div>
+          <p className="small-print muted">{t('Solo cambia este partido. Los siguientes siguen el orden de la rotación.')}</p>
+        </PlayerPicker>
+      )}
+    </>
   );
 }
 
@@ -366,7 +454,7 @@ function DuelSourceNote({ franchise, m, onChange }: { franchise: Franchise; m: M
 }
 
 /** «Foto de la alineación»: reads the game's lineup screen and keeps it for this game, to compare. */
-function LineupPhotoButton({ franchise, m, onChange }: { franchise: Franchise; m: Matchup; onChange: (f: Franchise) => void }) {
+function LineupPhotoButton({ franchise, m, side = 'mine', onChange }: { franchise: Franchise; m: Matchup; /** Whose order it is when the names don't tell */ side?: 'mine' | 'theirs'; onChange: (f: Franchise, read: 'mine' | 'theirs') => void }) {
   const input = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<number | null>(null);
@@ -379,13 +467,19 @@ function LineupPhotoButton({ franchise, m, onChange }: { franchise: Franchise; m
     setBusy(0);
     setMsg('');
     try {
-      const read = await readLineupPhoto(file, franchise, m.rival?.name, (p) => setBusy(p));
-      const n = read.mine.length + read.theirs.length;
-      if (n < 3) setMsg(t('No he reconocido la alineación. Haz la foto más recta y cerca de la pantalla de alineaciones.'));
+      const read = await readLineupPhoto(file, franchise, m.rival?.name, side, (p) => setBusy(p));
+      const got = (['mine', 'theirs'] as const).filter((x) => read[x].ids.length >= 3);
+      if (!got.length) setMsg(t('No he reconocido la alineación. Haz la foto más recta y cerca de la pantalla de alineaciones.'));
       else {
         const key = lineupKey(m.game);
         const prev = franchise.lineups?.[key] ?? {};
-        onChange({ ...franchise, lineups: { ...(franchise.lineups ?? {}), [key]: { mine: read.mine.length >= 3 ? read.mine : prev.mine, theirs: read.theirs.length >= 3 ? read.theirs : prev.theirs } } });
+        const next = { ...prev, pos: { ...prev.pos }, guests: { ...prev.guests } };
+        for (const x of got) {
+          next[x] = read[x].ids;
+          next.pos[x] = read[x].pos;
+          Object.assign(next.guests, read[x].guests);
+        }
+        onChange({ ...franchise, lineups: { ...(franchise.lineups ?? {}), [key]: next } }, got.includes(side) ? side : got[0]);
       }
     } catch {
       setMsg(t('No se pudo leer'));
@@ -460,8 +554,9 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen, onOpenCalen
         action={<button className="mh-link" onClick={onOpenCalendar}><Ic as={CalendarDays} />{t('Calendario')}</button>} />
       {(m.sp!.mine || m.sp!.theirs) && (
         <div className="gd-sp">
-          <span className="gd-sec"><Ic as={Star} />{t('Abridores probables')}</span>
-          <ul className="duels"><DuelRow label="SP" a={m.sp!.mine} b={m.sp!.theirs} ca={ca} cb={cb} stars={stars} /></ul>
+          <Starters franchise={franchise} m={m} ca={ca} cb={cb} stars={stars} onChange={onChange}>
+            <span className="gd-sec"><Ic as={Star} />{t('Abridores probables')}</span>
+          </Starters>
         </div>
       )}
       {shown.length >= 3 && <MatchupStrip duels={m.duels!} ca={ca} cb={cb} onOpen={onOpen} />}
@@ -555,9 +650,10 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
       </section>
 
       <section className="card">
-        <h3 className="sectiontitle">{t('Abridores probables')}</h3>
-        <ul className="duels"><DuelRow label="SP" a={m.sp!.mine} b={m.sp!.theirs} ca={ca} cb={cb} stars={stars} /></ul>
-        <p className="small-print muted">{franchise.myLineups?.rotation?.length ? t('Según la rotación de tu partida (foto de Starting Rotation) y el orden de los partidos. Puede variar por descansos o lesiones.') : t('Según tu rotación de 5 abridores (por OVR) y el orden de los partidos. Puede variar por descansos o lesiones.')}</p>
+        <Starters franchise={franchise} m={m} ca={ca} cb={cb} stars={stars} onChange={onChange}>
+          <h3 className="sectiontitle">{t('Abridores probables')}</h3>
+        </Starters>
+        {!(m.picked!.mine && m.picked!.theirs) && <p className="small-print muted">{franchise.myLineups?.rotation?.length ? t('Según la rotación de tu partida (foto de Starting Rotation) y el orden de los partidos. Puede variar por descansos o lesiones.') : t('Según tu rotación de 5 abridores (por OVR) y el orden de los partidos. Puede variar por descansos o lesiones.')}</p>}
       </section>
 
       <GameStars m={m} ids={stars} ca={ca} cb={cb} />

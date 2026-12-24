@@ -44,6 +44,7 @@ export function startNextSeason(f: Franchise, renewals: Record<string, Renewal>)
     playoffs: undefined,
     saveStandings: undefined,
     lineups: undefined,
+    starters: undefined,
   };
 }
 

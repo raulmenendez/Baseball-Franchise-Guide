@@ -69,6 +69,9 @@ export interface Player {
   team?: string;
 }
 
+/** What a photo showed of a player who is not in your save (his name is in his id, see guestId()). */
+export interface Guest { bats?: Hand; ovr?: number }
+
 /** A change of team you made by hand (signing, trade or edit), for the transaction log. */
 export interface LogEntry {
   id: string;
@@ -123,7 +126,15 @@ export interface Franchise {
   /** Playoffs of the season being played */
   playoffs?: SavePlayoffs;
   /** Batting orders read from a photo of the game's lineup screen, by game key: player ids of each side, in order. */
-  lineups?: Record<string, { mine?: string[]; theirs?: string[] }>;
+  lineups?: Record<string, {
+    mine?: string[]; theirs?: string[];
+    /** Positions of each order, as in the photo ('' = not read) */
+    pos?: { mine?: string[]; theirs?: string[] };
+    /** Batters of the photo who are not in your save, by id */
+    guests?: Record<string, Guest>;
+  }>;
+  /** Starting pitchers you chose for a game instead of the probable ones, by game key (player ids). */
+  starters?: Record<string, { mine?: string; theirs?: string }>;
   /** Your team as set in the game's Lineups screens: batting orders vs right/left-handers and the rotation (player ids, in order). */
   myLineups?: { RHP?: string[]; LHP?: string[]; rotation?: string[]; /** Positions of each order, as in the photo */ pos?: { RHP?: string[]; LHP?: string[] } };
   /** Real moves of the season you decided on, by move id. `prev`: where each player it took was before (null = your team). `to`: team he signed with in your save, when it was another. */

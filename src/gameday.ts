@@ -1,6 +1,8 @@
 /** Game Day: everything about one game of your team (rival, records, probable starters, duels by position, keys). */
 import { depthChart, SLOTS, teamDepth } from './analysis';
 import { myTeam, teamByAbbr, teamsOf, type LeagueTeam } from './league';
+import { playerOf } from './players';
+import { lineupKey } from './realLineups';
 import { gameKey, realResult, record, standings, type Game, type Schedule } from './schedule';
 import { isMine, type Franchise, type Player, type Position } from './types';
 import { t } from './i18n';
@@ -106,6 +108,7 @@ function rotation(players: Player[]) {
   return (sp?.starters ?? []).slice(0, SLOTS.SP);
 }
 
+/** Each side's starter: the one you chose for this game, else the one whose turn it is (`auto`). */
 export function probableStarters(f: Franchise, s: Schedule, game: Game, rival?: LeagueTeam) {
   const me = myTeam(f);
   const idx = me ? (s[me.abbr] ?? []).findIndex((g) => gameKey(g) === gameKey(game)) : 0;
@@ -114,10 +117,16 @@ export function probableStarters(f: Franchise, s: Schedule, game: Game, rival?: 
   const mineRot = set.length >= 3 ? set : rotation(f.players.filter(isMine));
   const theirRot = rotation(rivalPlayers(f, rival));
   const rivalIdx = (s[game.rival] ?? []).findIndex((g) => g.date === game.date && g.n === game.n);
-  return {
+  const auto = {
     mine: mineRot.length ? mineRot[Math.max(0, idx) % mineRot.length] : undefined,
     theirs: theirRot.length ? theirRot[Math.max(0, rivalIdx) % theirRot.length] : undefined,
   };
+  const chosen = f.starters?.[lineupKey(game)];
+  const picked = {
+    mine: chosen?.mine ? playerOf(f.players, chosen.mine, 'SP') : undefined,
+    theirs: chosen?.theirs ? playerOf(f.players, chosen.theirs, 'SP') : undefined,
+  };
+  return { mine: picked.mine ?? auto.mine, theirs: picked.theirs ?? auto.theirs, auto, picked: { mine: !!picked.mine, theirs: !!picked.theirs } };
 }
 
 /** Average OVR of a side's starters (the nine positions plus the starting pitcher). */

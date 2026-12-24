@@ -1524,3 +1524,20 @@ table.standings { width: 100%; border-collapse: collapse; }
 }
 @media (max-width: 639px) { .mvactions .mv-done { padding: 0.3rem 0.6rem; white-space: nowrap; } }
 .topnav button { display: inline-flex; align-items: center; }
+
+/* Choose a player: the starter of a game, or who a batter of the photo is */
+.pk-search { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); }
+.pk-search input { flex: 1; min-width: 0; height: 44px; padding: 0; border: none; outline: none; background: none; color: var(--text); font-size: 1rem; }
+.pk-search:focus-within { border-color: var(--text); }
+.pk-list { list-style: none; padding: 0; margin: 0 0 0.6rem; }
+.pk-list button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 0.6rem; padding: 0.3rem 0.2rem; border: none; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); text-align: left; }
+.pk-list button.on span { font-weight: 700; }
+.pk-list b { width: 1.8rem; text-align: center; font-variant-numeric: tabular-nums; }
+.pk-list span { flex: 1; min-width: 0; }
+.pk-list small { display: block; color: var(--muted); font-weight: 500; font-size: 0.76rem; }
+.pk-list i { font-style: normal; font-family: var(--f-mono, monospace); font-size: 0.75rem; color: var(--muted); }
+.pk-reset, .pk-new { width: 100%; min-height: 44px; margin-bottom: 0.5rem; }
+.sp-picked { margin: 0.2rem 0 0.4rem; }
+button.lu-fix { padding: 0; min-height: 32px; border: none; border-radius: 0; background: none; color: inherit; font-size: inherit; text-align: left; }
+button.lu-fix span { text-decoration: underline dotted; text-underline-offset: 3px; }
+.lu-name .lu-away { display: block; margin: 0; white-space: normal; font-size: 0.72rem; line-height: 1.2; }
