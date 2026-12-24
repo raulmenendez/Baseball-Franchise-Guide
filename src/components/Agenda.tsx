@@ -19,6 +19,9 @@ import PageHead from './PageHead';
 import SeasonTimeline from './SeasonTimeline';
 import { saveRows } from '../saveStandings';
 import { AdvisorCard } from './Advisor';
+import { PlayoffsCard } from './Playoffs';
+import { showBracket } from './Standings';
+import { playoffsStart } from '../playoffs';
 import { NextSeasonCard } from './NextSeason';
 import { isFirstSeason, seasonIsOver } from '../season';
 import { t } from '../i18n';
@@ -53,6 +56,7 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
     .map((r, i, arr) => ({ ...r, gb: i === 0 ? 0 : ((arr[0].w - r.w) + (r.l - arr[0].l)) / 2 }));
   const first = isFirstSeason(franchise);
   const dates = keyDates(franchise.season);
+  const inPlayoffs = day >= playoffsStart(franchise.season);
   const nextKey = dates.find((k) => k.date >= day);
   // Stops are evenly spaced; the bar fills between them in proportion to the days passed.
   const progress = (() => {
@@ -112,6 +116,7 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
 
       {pending && <PendingTasks franchise={franchise} onChange={onChange} day={day} pending={pending} index={moveIndex} hasGame={!!next} onOpen={onOpenMoves} />}
 
+      {inPlayoffs && <PlayoffsCard franchise={franchise} rows={saveRows(franchise, games)} onOpen={() => { showBracket(); goTo('standings'); }} />}
       {seasonIsOver(franchise) && <NextSeasonCard franchise={franchise} onChange={onChange} />}
 
       {nextKey && (
@@ -133,7 +138,7 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
         </section>
       )}
 
-      {first && <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />}
+      {first && !inPlayoffs && <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />}
       <SyncPhotos franchise={franchise} schedule={schedule} onChange={onChange} />
       <AdvisorCard franchise={franchise} onOpen={onOpenAdvisor} />
 
