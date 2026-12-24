@@ -39,7 +39,7 @@ export function ScoutCard({ franchise, onChange, next }: { franchise: Franchise;
 
 type Where = 'others' | 'free' | 'mine';
 
-/** Traspasos → Evaluar → Gemas: who is worth more than he looks, by the day of the save, and what to do about it. */
+/** Traspasos → Asesor → Gemas y modo scout: who is worth more than he looks, by the day of the save, and what to do about it. */
 export default function Gems({ franchise, onChange, onSelect, onTrade, onSign }: {
   franchise: Franchise; onChange: (f: Franchise) => void; onSelect: (p: Player) => void; onTrade: (p: Player) => void; onSign: (p: Player) => void;
 }) {
@@ -79,7 +79,7 @@ export default function Gems({ franchise, onChange, onSelect, onTrade, onSign }:
       <ul className="fits">
         {shown.map((g) => (
           <GemRow key={g.player.id} gem={g} fresh={!ahead && !!franchise.scout && g.found > since.current && isShining(g)} onSelect={onSelect}
-            action={where === 'others' ? <button className="primary" onClick={() => onTrade(g.player)}>{t('Evaluar traspaso')}</button>
+            action={where === 'others' ? <button className="primary" onClick={() => onTrade(g.player)}>{t('Preparar este traspaso')}</button>
               : where === 'free' ? <button className="primary" onClick={() => onSign(g.player)}>{t('Fichar')}</button> : null} />
         ))}
       </ul>

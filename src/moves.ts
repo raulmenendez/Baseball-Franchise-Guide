@@ -163,6 +163,12 @@ export function doMove(f: Franchise, m: Move, index: MoveIndex): Franchise {
   };
 }
 
+/** He signed with another team in your save: the move counts as done, with him there. */
+export function signElsewhere(f: Franchise, m: Single, abbr: string, index: MoveIndex): Franchise {
+  const next = doMove(f, { ...m, to: abbr }, index);
+  return { ...next, moves: { ...next.moves, [m.id]: { ...next.moves![m.id], to: abbr } } };
+}
+
 export const skipMove = (f: Franchise, id: string): Franchise => ({ ...f, moves: { ...f.moves, [id]: { s: 'skipped' } } });
 
 /** Back to pending: the players the move took return to where they were, unless they moved again since. */
@@ -170,7 +176,7 @@ export function undoMove(f: Franchise, id: string, m?: Move): Franchise {
   const { [id]: mark, ...rest } = f.moves ?? {};
   const prev = mark?.prev ?? {};
   const at = abbrOf(f);
-  const dest = new Map(m ? movedPlayers(m).map(([n, , to]) => [norm(n), to]) : []);
+  const dest = new Map(m ? movedPlayers(m).map(([n, , to]) => [norm(n), mark?.to ?? to]) : []);
   return {
     ...f,
     moves: rest,

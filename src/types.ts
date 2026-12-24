@@ -126,8 +126,8 @@ export interface Franchise {
   lineups?: Record<string, { mine?: string[]; theirs?: string[] }>;
   /** Your team as set in the game's Lineups screens: batting orders vs right/left-handers and the rotation (player ids, in order). */
   myLineups?: { RHP?: string[]; LHP?: string[]; rotation?: string[]; /** Positions of each order, as in the photo */ pos?: { RHP?: string[]; LHP?: string[] } };
-  /** Real moves of the season you decided on, by move id. `prev`: where each player it took was before (null = your team). */
-  moves?: Record<string, { s: 'done' | 'skipped'; prev?: Record<string, string | null> }>;
+  /** Real moves of the season you decided on, by move id. `prev`: where each player it took was before (null = your team). `to`: team he signed with in your save, when it was another. */
+  moves?: Record<string, { s: 'done' | 'skipped'; prev?: Record<string, string | null>; to?: string }>;
   /** Changes of team you made by hand */
   log?: LogEntry[];
   /** `myLineups` of the teams you had before changing team, by team id */

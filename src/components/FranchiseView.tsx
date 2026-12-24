@@ -36,6 +36,9 @@ import { logChange } from '../log';
 import { t, tx } from '../i18n';
 import { teamTheme } from '../teamTheme';
 import NextUp from './NextUp';
+import { compareWithReal, realRosters } from '../reality';
+import { loadRosters, type RosterFile } from '../rosters';
+import { RealityGapsButton, RealityGapsSheet, RealityStripMeter } from './RealityMeter';
 import { WIDE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; saves: Franchise[]; onOpenSave: (id: string) => void; onBack: () => void; onDelete: () => void }
@@ -45,7 +48,7 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
   const wide = useMediaQuery(WIDE_QUERY);
   const [tab, setTab] = useState<Tab>(() => (window.matchMedia?.(WIDE_QUERY).matches ? 'trades' : 'agenda'));
   useEffect(() => { if (wide && tab === 'agenda') setTab('trades'); }, [wide, tab]);
-  const go = (x: Tab) => { setTab(wide && x === 'agenda' ? 'trades' : x); setRequest((r) => (r.view === 'done' ? r : { view: 'done', n: r.n + 1 })); window.scrollTo(0, 0); };
+  const go = (x: Tab) => { setTab(wide && x === 'agenda' ? 'trades' : x); setRequest((r) => (r.view === 'done' && !r.search ? r : { view: 'done', n: r.n + 1 })); window.scrollTo(0, 0); };
   const first = isFirstSeason(franchise);
   const [calSignal, setCalSignal] = useState(0);
   const [editing, setEditing] = useState<Player | 'new' | null>(null);
@@ -84,8 +87,14 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
   const gemsSeen = useGemsSeen(franchise.id);
   const gems = useMemo(() => newGems(franchise, franchise.scout ? findGems(franchise, gemFile, day) : [], gemsSeen).length, [franchise, gemFile, day, gemsSeen]);
   // Opens Traspasos or Fichajes on what a notice is about (n remounts it there); any other way in starts it as usual.
-  const [request, setRequest] = useState<{ view: MovesView; n: number }>({ view: 'done', n: 0 });
-  const openMoves = (section: MovesSection, view: MovesView) => { go(section); setRequest((r) => ({ view, n: r.n + 1 })); };
+  const [request, setRequest] = useState<{ view: MovesView; n: number; search?: string }>({ view: 'done', n: 0 });
+  const openMoves = (section: MovesSection, view: MovesView, search?: string) => { go(section); setRequest((r) => ({ view, n: r.n + 1, search })); };
+  // How close your league is to the real one: only while there is a real one to follow.
+  const [rosters, setRosters] = useState<RosterFile | null>(null);
+  useEffect(() => { let on = true; if (follows) loadRosters().then((x) => on && setRosters(x)); else setRosters(null); return () => { on = false; }; }, [follows]);
+  const realTeams = useMemo(() => (rosters && moves.length ? realRosters(rosters, moves, day) : null), [rosters, moves, day]);
+  const reality = useMemo(() => (realTeams ? compareWithReal(franchise, realTeams, moves, index, day) : null), [franchise, realTeams, moves, index, day]);
+  const [gapsOpen, setGapsOpen] = useState(false);
   const starMoves = useMemo(() => pendingStarMoves(franchise, leagueStars(franchise), moves, index, day), [franchise, moves, index, day]);
   const badges = useMemo(() => navBadges(franchise, pending, starMoves.some((c) => c.due), { rumors, gems, results }), [franchise, pending, starMoves, rumors, gems, results]);
 
@@ -101,15 +110,17 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
 
   // The agenda already lists the moves to copy: where it is on screen, the news leave them out.
   const listed = wide || tab === 'agenda';
-  const agendaEl = <Agenda franchise={franchise} onChange={onChange} goTo={go} pending={follows && real?.moves ? pending : null} moveIndex={index} onOpenMoves={(section, pendingOnly) => openMoves(section, pendingOnly ? 'pending' : 'done')} onEvaluateTrade={() => openMoves('trades', 'evaluate')} onOpenAdvisor={() => openMoves('trades', 'advisor')} onOpenGameDay={() => go('gameday')} calendarSignal={calSignal} />;
+  const agendaEl = <Agenda franchise={franchise} onChange={onChange} goTo={go} pending={follows && real?.moves ? pending : null} file={follows ? real?.moves ?? null : null} moveIndex={index} onOpenMoves={(section, pendingOnly) => openMoves(section, pendingOnly ? 'pending' : 'done')} onEvaluateTrade={() => openMoves('trades', 'trade')} onOpenAdvisor={() => openMoves('trades', 'advisor')} onOpenGameDay={() => go('gameday')} calendarSignal={calSignal} />;
 
   const navBtn = ({ id, short, icon }: (typeof BOTTOM)[number]) => (
     <NavBtn key={id} icon={icon!} label={short()} on={tab === id} onClick={() => go(id)} badge={badges[id]} />
   );
 
   return (
-    <div className={`page ${wide ? 'layout-wide' : 'layout-narrow'} ${tab === 'agenda' || tab === 'gameday' || tab === 'standings' || tab === 'log' ? 'hwbg' : ''}`} style={(() => { const c = teamColors(franchise); return c ? ({ '--navy': c.color, '--red': c.color2 } as React.CSSProperties) : undefined; })()}>
-      <Header franchise={franchise} onChange={onChange} saves={saves} onOpenSave={onOpenSave} onBack={onBack} onDelete={onDelete} wide={wide} tab={tab} go={go} sections={SECTIONS} badges={badges} />
+    <div className={`page hw hwbg ${wide ? 'layout-wide' : 'layout-narrow'}`}>
+      <Header franchise={franchise} onChange={onChange} saves={saves} onOpenSave={onOpenSave} onBack={onBack} onDelete={onDelete} wide={wide} tab={tab} go={go} sections={SECTIONS} badges={badges}
+        strip={reality ? <RealityStripMeter r={reality} /> : !follows && <span className="muted">{t('Desde la segunda temporada, tu liga sigue su propio camino.')}</span>}
+        stripSide={reality && <RealityGapsButton r={reality} onOpen={() => setGapsOpen(true)} />} />
       <div className="shell">
         <main className={`content ${wide ? '' : 'withnav'}`}>
           <News saveId={franchise.id} trades={listed ? 0 : pending.trades} signings={listed ? 0 : pending.signings} retirements={listed ? 0 : pending.retirements} rumors={rumors} gems={gems} results={tab === 'standings' ? 0 : results}
@@ -119,12 +130,13 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
               else openMoves(what, 'pending');
             }} />
           {tab === 'agenda' && !wide && <div className="agenda hw">{agendaEl}</div>}
-          {tab === 'roster' && <Teams franchise={franchise} changes={starMoves} onChange={onChange} onOpenMove={(c) => openMoves(c.move.k === 't' ? 'trades' : c.move.k === 'x' ? 'retirements' : 'signings', 'pending')} onSelect={setEditing} onAdd={addPlayer} onPhoto={() => go('photo')} />}
-          {tab === 'trades' && (first ? <Trades key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />
-            : <SeasonTrades key={request.n} initialView={request.view === 'evaluate' ? 'trade' : 'advisor'} franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />)}
-          {tab === 'signings' && (first ? <Signings key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} />
+          {tab === 'roster' && <Teams franchise={franchise} changes={starMoves} onChange={onChange} onOpenMove={(c) => openMoves(c.move.k === 't' ? 'trades' : c.move.k === 'x' ? 'retirements' : 'signings', 'pending')} onSelect={setEditing} onAdd={addPlayer} onPhoto={() => go('photo')}
+            file={follows ? rosters : null} real={realTeams} reality={reality} onOpenGaps={() => setGapsOpen(true)} wide={wide} />}
+          {tab === 'trades' && (first ? <Trades key={request.n} initialView={request.view} initialSearch={request.search} franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />
+            : <SeasonTrades key={request.n} open={request.view === 'trade' ? 'trade' : undefined} franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />)}
+          {tab === 'signings' && (first ? <Signings key={request.n} initialView={request.view} initialSearch={request.search} franchise={franchise} onChange={onChange} />
             : <SeasonSignings franchise={franchise} onOpenFree={() => go('freeAgents')} />)}
-          {tab === 'retirements' && (first ? <Retirements key={request.n} initialView={request.view} franchise={franchise} onChange={onChange} /> : <SeasonRetirements franchise={franchise} />)}
+          {tab === 'retirements' && (first ? <Retirements key={request.n} initialView={request.view} initialSearch={request.search} franchise={franchise} onChange={onChange} /> : <SeasonRetirements franchise={franchise} />)}
           {tab === 'freeAgents' && <FreeAgents franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />}
           {tab === 'draft' && (first ? <Draft franchise={franchise} onChange={onChange} /> : <SeasonDraft franchise={franchise} onSelect={setEditing} />)}
           {tab === 'photo' && <PhotoImport franchise={franchise} onChange={onChange} onDone={() => go('roster')} />}
@@ -162,6 +174,7 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
           </nav>
         </>
       )}
+      {gapsOpen && reality && <RealityGapsSheet r={reality} franchise={franchise} onChange={onChange} onOpenMoves={(s, player) => openMoves(s, 'pending', player)} onClose={() => setGapsOpen(false)} />}
       <Notices franchise={franchise} onChange={onChange} />
       {editing && (
         <PlayerForm

@@ -1,12 +1,18 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { findGems, gemsFor, useGems } from '../gems';
 import { OPENING_DAY } from '../schedule';
 import { teamDepth, teamSummary } from '../analysis';
 import { byDivision, myTeam, nickname, teamsOf, type LeagueTeam } from '../league';
 import { headline, leagueStars, type StarMove } from '../stars';
-import { isFreeAgent, isRetired, type Franchise, type Player } from '../types';
+import { norm } from '../realLineups';
+import { isFreeAgent, isRetired, levelLabel, teamLabel, type Franchise, type Player } from '../types';
 import { t } from '../i18n';
+import type { Reality, RealPlayer } from '../reality';
+import { rosterPlayers, type RosterFile } from '../rosters';
+import { Pills } from './FilterBar';
+import PageHead from './PageHead';
+import { RealityCard } from './RealityMeter';
 import Roster from './Roster';
 import SectionTabs from './SectionTabs';
 import TeamBadge from './TeamBadge';
@@ -23,7 +29,17 @@ interface Props {
   /** `team`: undefined for yours */
   onAdd: (team?: string) => void;
   onPhoto: () => void;
+  /** First season only: the rosters you start with, the real ones on the day of your save and how close yours are to them */
+  file: RosterFile | null;
+  real: Map<string, RealPlayer[]> | null;
+  reality: Reality | null;
+  onOpenGaps: () => void;
+  /** The meter is already in the strip under the header */
+  wide: boolean;
 }
+
+/** Which rosters: the ones of the start, your league or the real ones */
+type Mode = 'start' | 'live' | 'real';
 
 const changesText = (n: number) => (n === 1 ? t('1 cambio') : t('{n} cambios', { n }));
 
@@ -31,7 +47,9 @@ const changesText = (n: number) => (n === 1 ? t('1 cambio') : t('{n} cambios', {
  * Plantillas, as in the basketball app: one team in detail or the 30 of them. It opens on yours, and
  * any other shows the same: its stars, its players and what it lacks by position.
  */
-export default function Teams({ franchise, changes, onChange, onOpenMove, onSelect, onAdd, onPhoto }: Props) {
+export default function Teams({ franchise, changes, onChange, onOpenMove, onSelect, onAdd, onPhoto, file, real, reality, onOpenGaps, wide }: Props) {
+  const [picked, setMode] = useState<Mode>('live');
+  const mode = file && real ? picked : 'live';
   const me = myTeam(franchise);
   const teams = teamsOf(franchise);
   const [layout, setLayout] = useState<'team' | 'all'>('team');
@@ -40,16 +58,26 @@ export default function Teams({ franchise, changes, onChange, onOpenMove, onSele
   const team = teams.find((x) => x.id === teamId) ?? me ?? teams[0];
   const mine = !me || team.id === me.id;
 
+  const start = useMemo(() => (mode === 'live' || !file ? NONE : rosterPlayers(franchise, file)), [mode, file, franchise.teams, franchise.myTeamId]);
   const byTeam = useMemo(() => {
     const out = new Map<string, Player[]>();
-    for (const p of franchise.players) {
+    if (mode === 'real' && real) {
+      // The full card of each real player comes from the starting rosters.
+      const cards = new Map(start.map((p) => [`${p.name}|${p.overall}`, p]));
+      for (const [abbr, list] of real) {
+        const x = teams.find((y) => y.abbr === abbr);
+        if (x) out.set(x.name, list.flatMap((r) => cards.get(`${r.name}|${r.ovr}`) ?? []));
+      }
+      return out;
+    }
+    for (const p of mode === 'start' ? start : franchise.players) {
       if (isFreeAgent(p) || isRetired(p)) continue;
       const key = p.team ?? me?.name ?? '';
       const list = out.get(key);
       if (list) list.push(p); else out.set(key, [p]);
     }
     return out;
-  }, [franchise.players, me?.name]);
+  }, [franchise.players, me?.name, mode, start, real]);
   const players = byTeam.get(me ? team.name : '') ?? NONE;
   const stars = useMemo(() => leagueStars(franchise), [franchise]);
   const depth = useMemo(() => teamDepth(players), [players]);
@@ -58,7 +86,7 @@ export default function Teams({ franchise, changes, onChange, onOpenMove, onSele
   const gems = useMemo(() => (mine && view === 'positions' ? findGems(franchise, gemFile, franchise.currentDate ?? OPENING_DAY) : []), [franchise, gemFile, mine, view]);
   const needs = depth.filter((d) => d.flags.length).length;
   // Teams whose stars have already changed in the real league, so the red dot of the section leads somewhere.
-  const dueIn = (x: LeagueTeam) => changes.filter((c) => c.due && c.teams.includes(x.abbr)).length;
+  const dueIn = (x: LeagueTeam) => (mode === 'live' ? changes.filter((c) => c.due && c.teams.includes(x.abbr)).length : 0);
 
   // Same order as the list: league, division, name.
   const groups = byDivision(teams).flatMap((l) => l.divisions.map((d) => ({ ...d, league: l.league })));
@@ -68,15 +96,21 @@ export default function Teams({ franchise, changes, onChange, onOpenMove, onSele
 
   return (
     <>
+      <PageHead icon={Users} eyebrow={`${t('Temporada')} ${franchise.season} · ${mode === 'live' ? t('Tu liga') : mode === 'real' ? t('Liga real') : t('Inicio')}`}
+        title={mode === 'live' ? t('Plantillas de tu liga') : mode === 'real' ? t('Plantillas reales') : t('Plantillas del inicio')} brief
+        text={mode === 'live' ? t('Las plantillas actuales de tu liga, con todos los traspasos, fichajes y retiradas que has hecho.')
+          : mode === 'real' ? t('Los 26 mejores jugadores de cada equipo en la liga real, en el día de tu partida. Solo para consultar.')
+            : t('Las plantillas con las que empieza la partida (roster Live). Solo para consultar.')} />
+      {!wide && reality && mode === 'live' && <RealityCard r={reality} onOpen={onOpenGaps} />}
       <SectionTabs active={layout}>
-        <div className="segmented mkswitch">
-          <button className={layout === 'team' ? 'on' : ''} aria-pressed={layout === 'team'} onClick={() => setLayout('team')}>{t('Por equipo')}</button>
-          <button className={layout === 'all' ? 'on' : ''} aria-pressed={layout === 'all'} onClick={() => setLayout('all')}>{t('Los 30 equipos')}</button>
+        <div className="pillrow">
+          {file && real && <Pills label={t('Plantillas')} value={mode} onChange={setMode} options={[['start', t('Inicio')], ['live', t('Tu liga')], ['real', t('Real')]]} />}
+          <Pills label={t('Vista')} value={layout} onChange={setLayout} options={[['all', t('Todos los equipos')], ['team', t('Detalle de equipo')]]} />
         </div>
       </SectionTabs>
 
       {layout === 'all' ? (
-        <AllTeams groups={groups} mine={me?.id} dueIn={dueIn} stars={stars} playersOf={(x) => byTeam.get(x.name) ?? NONE} onOpen={(id) => { setTeamId(id); setLayout('team'); window.scrollTo(0, 0); }} />
+        <AllTeams groups={groups} mine={me?.id} dueIn={dueIn} stars={mode === 'live' ? stars : []} playersOf={(x) => byTeam.get(x.name) ?? NONE} onOpen={(id) => { setTeamId(id); setLayout('team'); window.scrollTo(0, 0); }} />
       ) : (
         <>
           <div className="teampicker">
@@ -93,6 +127,7 @@ export default function Teams({ franchise, changes, onChange, onOpenMove, onSele
           </div>
           {!mine && <button className="linkish backtomine" onClick={() => setTeamId(me!.id)}>‹ {t('Volver a mi equipo')}</button>}
 
+          {mode !== 'live' ? <ReadOnly franchise={franchise} players={players} real={mode === 'real'} /> : <>
           {players.length > 0 && <TeamStats players={players} budget={mine ? franchise.budget : undefined} />}
 
           <nav className="subtabs" aria-label={team.name}>
@@ -106,12 +141,40 @@ export default function Teams({ franchise, changes, onChange, onOpenMove, onSele
               </>
             : players.length ? <TeamPositions depth={depth} gemsAt={(d) => gemsFor(gems, d).slice(0, 2)} onSelect={onSelect} />
               : <p className="muted">{t('Añade jugadores o impórtalos desde el menú, en Datos y liga, para ver el análisis del equipo.')}</p>}
+          </>}
         </>
       )}
     </>
   );
 }
 const NONE: Player[] = [];
+
+/** Starting or real roster of a team, to look at; in the real one, who is somewhere else in your league. */
+function ReadOnly({ franchise, players, real }: { franchise: Franchise; players: Player[]; real: boolean }) {
+  const now = useMemo(() => {
+    const out = new Map<string, Player>();
+    for (const p of franchise.players) { const k = norm(p.name); const old = out.get(k); if (!old || p.overall > old.overall) out.set(k, p); }
+    return out;
+  }, [franchise.players]);
+  const me = myTeam(franchise);
+  const list = real ? players : [...players].sort((a, b) => Number(b.level === 'MLB') - Number(a.level === 'MLB') || b.overall - a.overall);
+  if (!list.length) return <p className="muted">{t('Sin jugadores')}</p>;
+  return (
+    <ul className="card ro">
+      {list.map((p) => {
+        const mine = now.get(norm(p.name));
+        const away = real && mine && (mine.team ?? me?.name) !== (p.team ?? me?.name) ? teamLabel(mine) : null;
+        return (
+          <li key={p.id} className={real ? (away ? 'away' : mine ? 'same' : '') : ''}>
+            <span className="ovr">{p.overall || '—'}</span>
+            <span><b>{p.name}</b><small>{[p.primaryPosition, ...p.secondaryPositions.slice(0, 2)].join('/')}{p.age ? ` · ${t('{n} años', { n: p.age })}` : ''}{p.level !== 'MLB' ? ` · ${levelLabel(p.level)}` : ''}</small></span>
+            {away && <em>{t('en tu liga: {team}', { team: away })}</em>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 /** The 30 teams by division: average, best player and weak spots; tapping one opens it. */
 function AllTeams({ groups, mine, dueIn, stars, playersOf, onOpen }: {
