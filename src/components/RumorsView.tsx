@@ -1,10 +1,11 @@
-import { ArrowRight, ExternalLink, RefreshCw } from 'lucide-react';
+import { ArrowRight, ChevronDown, ExternalLink, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { myTeam, nickname, teamByAbbr } from '../league';
 import type { Move } from '../moves';
 import { markRumorsSeen, readRumors, refreshRumors, tradeForRumor, unseenRumorIds, type Rumor, type RumorKind, type RumorList } from '../rumors';
 import type { Franchise } from '../types';
 import { getLang, t, tx } from '../i18n';
+import { RegionOptions, inTeamFilter, isRegion, teamFilterName } from './FilterBar';
 
 const SCOPE_KEY = 'bfg-rumors-scope';
 const kindLabel = (k: RumorKind) => (k === 'trade' ? tx('Traspaso', 'Trade talk') : k === 'signing' ? t('Contrato') : tx('Rumor', 'Rumor'));
@@ -17,8 +18,12 @@ function ago(iso: string) {
   return hours < 24 ? rtf.format(-hours, 'hour') : rtf.format(-Math.round(hours / 24), 'day');
 }
 
-function readScope(): 'all' | 'mine' {
-  try { return localStorage.getItem(SCOPE_KEY) === 'mine' ? 'mine' : 'all'; } catch { return 'all'; }
+/** The whole league ('all'), your team ('mine') or a league or division, as in the team filter of the lists. */
+function readScope(): string {
+  try {
+    const s = localStorage.getItem(SCOPE_KEY) ?? '';
+    return s === 'mine' || isRegion(s) ? s : 'all';
+  } catch { return 'all'; }
 }
 
 interface Props {
@@ -35,13 +40,14 @@ export default function RumorsView({ franchise, moves, onOpenTrade }: Props) {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [scopePick, setScopePick] = useState(readScope);
-  const scope = me ? scopePick : 'all';
+  const scope = scopePick === 'mine' && !me ? 'all' : scopePick;
+  const region = isRegion(scope) ? scope : '';
   const [tradesOnly, setTradesOnly] = useState(false);
   // Headlines that were new when this tab opened keep their mark while you are here, and are
   // remembered as seen right away (so the counters go back to zero).
   const [fresh, setFresh] = useState<Set<string>>(() => unseenRumorIds(list));
 
-  const setScope = (s: 'all' | 'mine') => {
+  const setScope = (s: string) => {
     setScopePick(s);
     try { localStorage.setItem(SCOPE_KEY, s); } catch { /* ignore */ }
   };
@@ -62,7 +68,7 @@ export default function RumorsView({ franchise, moves, onOpenTrade }: Props) {
     load();
   }, []);
 
-  const items = (list?.items ?? []).filter((r) => (scope === 'all' || r.teams.includes(me!.abbr)) && (!tradesOnly || r.kind === 'trade'));
+  const items = (list?.items ?? []).filter((r) => (scope === 'mine' ? r.teams.includes(me!.abbr) : inTeamFilter(franchise, region, r.teams)) && (!tradesOnly || r.kind === 'trade'));
 
   return (
     <div className="rumors">
@@ -73,6 +79,14 @@ export default function RumorsView({ franchise, moves, onOpenTrade }: Props) {
             <i className="rmdot" style={{ background: me.color }} aria-hidden /> {t('Mi equipo · {team}', { team: me.abbr })}
           </button>
         )}
+        {/* A native select on top gives phones their own picker */}
+        <span className={`rm-region ${region ? 'active' : ''}`}>
+          {region ? teamFilterName(franchise, region) : t('Liga / División')}<ChevronDown size={14} aria-hidden />
+          <select value={region || 'all'} onChange={(e) => setScope(e.target.value)} aria-label={t('Filtrar por liga o división')}>
+            <option value="all">{t('Toda la liga')}</option>
+            <RegionOptions franchise={franchise} />
+          </select>
+        </span>
         <button className={tradesOnly ? 'active' : ''} aria-pressed={tradesOnly} onClick={() => setTradesOnly(!tradesOnly)}>{t('Solo traspasos')}</button>
       </div>
 

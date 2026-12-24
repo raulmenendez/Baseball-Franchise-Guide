@@ -65,7 +65,7 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
     return () => document.removeEventListener('pointerdown', onDown);
   }, [settings]);
 
-  const cupLabel = badges.standings ? `${t('Clasificación')}, ${badgeLabel(badges.standings)}` : t('Clasificación');
+  const cupLabel = badges.standings ? `${t('Liga')}, ${badgeLabel(badges.standings)}` : t('Liga');
   const close = () => { setDrawer(false); setSettings(false); };
   const item = (id: Tab, icon: typeof Trophy, label: string) => (
     <button key={id} className={`mn-item ${tab === id ? 'on' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => { close(); go(id); }}>
@@ -153,7 +153,7 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
       {drawer && (
         <Overlay className="drawer" label={t('Menú')} onClose={() => setDrawer(false)}>
           <div className="mn-head"><h2>{t('Menú')}</h2><CloseButton onClick={() => setDrawer(false)} /></div>
-          <nav aria-label={t('Menú')}>{item('standings', Trophy, t('Clasificación'))}{pages}</nav>
+          <nav aria-label={t('Menú')}>{item('standings', Trophy, t('Liga'))}{pages}</nav>
           {/* Phones only: from 640px these are behind the settings icon of the header */}
           <div className="mn-prefs phoneonly">{prefs}</div>
         </Overlay>
