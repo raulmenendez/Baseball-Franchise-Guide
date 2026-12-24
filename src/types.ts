@@ -79,6 +79,25 @@ export interface LogEntry {
   players: { id: string; name: string; pos: Position; from: string; to: string; level: Level; contract: Contract }[];
 }
 
+/** American or National League. */
+export type LeagueKey = 'A' | 'N';
+
+/** A playoff game of your save, seen from the team you had. */
+export interface PlayoffGame { date: string; team: string; rival: string; away: boolean; runs: number; rivalRuns: number }
+
+/** Playoffs of your save. */
+export interface SavePlayoffs {
+  /**
+   * Teams by seed (6 per league, '' = unknown). Until there are, the bracket follows the standings;
+   * they are fixed when you note the first result or correct them.
+   */
+  seeds?: Partial<Record<LeagueKey, string[]>>;
+  /** Games won by each team, by series key (see src/playoffs.ts). */
+  series?: Record<string, { a: string; b: string; x: number; y: number }>;
+  /** Games of your own series. */
+  games?: PlayoffGame[];
+}
+
 export interface Franchise {
   id: string;
   name: string;
@@ -101,6 +120,8 @@ export interface Franchise {
     /** Your team's results that `rows` already count (set when typed by hand); later ones are added on top. */
     counted?: { team: string; results: Record<string, [number, number]> };
   };
+  /** Playoffs of the season being played */
+  playoffs?: SavePlayoffs;
   /** Batting orders read from a photo of the game's lineup screen, by game key: player ids of each side, in order. */
   lineups?: Record<string, { mine?: string[]; theirs?: string[] }>;
   /** Your team as set in the game's Lineups screens: batting orders vs right/left-handers and the rotation (player ids, in order). */
@@ -116,7 +137,7 @@ export interface Franchise {
   /** How the assistant weighs now vs. future */
   strategy?: Strategy;
   /** Seasons already played in this save */
-  past?: { season: number; team?: string; results?: Franchise['results']; saveStandings?: Franchise['saveStandings'] }[];
+  past?: { season: number; team?: string; results?: Franchise['results']; saveStandings?: Franchise['saveStandings']; playoffs?: SavePlayoffs }[];
   /** Scout mode: tell me when the real season shows a new hidden gem */
   scout?: boolean;
   players: Player[];

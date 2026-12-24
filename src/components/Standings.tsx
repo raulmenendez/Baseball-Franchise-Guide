@@ -1,6 +1,6 @@
 import { Ic } from './Icon';
 import { ArrowDown, ArrowUp, BellRing, PenLine, Trophy } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Franchise } from '../types';
 import { myTeam, nickname, teamByAbbr, teamsOf, type LeagueTeam } from '../league';
 import { OPENING_DAY, addDays, gameKey, loadSchedule, longDate, shortDate, type Schedule } from '../schedule';
@@ -13,16 +13,25 @@ import { compareWithReal, saveRows, type RealCompare } from '../saveStandings';
 import { leaguePlaces, markRealSeen, newResults, placeChanges, readRealSeen } from '../realNews';
 import { badgeText } from '../badges';
 import { isFirstSeason } from '../season';
+import { playoffsStart } from '../playoffs';
+import { MyPlayoffs, RealPlayoffs } from './Playoffs';
 import { t } from '../i18n';
 
 type View = 'mine' | 'real' | 'power' | 'results' | 'week';
-type Mode = 'Liga Americana' | 'Liga Nacional' | 'div';
+type Mode = 'Liga Americana' | 'Liga Nacional' | 'div' | 'playoffs';
 const VIEW_KEY = 'bfg-standings-view';
 const VIEW_LABEL: Record<View, string> = { mine: 'Tu liga', real: 'Liga real', power: 'Power', results: 'Resultados', week: 'Próximos' };
 const VIEWS: View[] = ['mine', 'real', 'power', 'results', 'week'];
 
 /** Chooses the tab that opens next time (from a notice, for example). */
 export const showStandingsView = (v: View) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* ignore */ } };
+
+const OPEN_BRACKET = 'bfg-open-bracket';
+/** Your bracket is what the standings show next, also when they are already on screen (beside the agenda on a PC). */
+export function showBracket() {
+  showStandingsView('mine');
+  window.dispatchEvent(new Event(OPEN_BRACKET));
+}
 
 /** Standings like the basketball app: your league (the simulated one), the real league up to your day,
  * a power ranking, the real results and the games of the coming week. */
@@ -43,7 +52,15 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
   /** Editor open: every team, or just one. */
   const [editing, setEditing] = useState<{ only?: string } | null>(null);
   const pickView = (v: View) => { setView(v); showStandingsView(v); };
-  const [mode, setMode] = useState<Mode>(() => (me?.league as Mode) ?? 'Liga Americana');
+  // Opens on the bracket once your save is in the playoffs, else on your team's league.
+  const [mode, setMode] = useState<Mode>(() => (day >= playoffsStart(franchise.season) ? 'playoffs' : (me?.league as Mode) ?? 'Liga Americana'));
+  useEffect(() => {
+    const open = () => { setView('mine'); setMode('playoffs'); };
+    window.addEventListener(OPEN_BRACKET, open);
+    return () => window.removeEventListener(OPEN_BRACKET, open);
+  }, []);
+  /** The bracket is on screen */
+  const bracket = mode === 'playoffs' && (view === 'mine' || view === 'real');
   const lines = useMemo(() => (schedule ? realLines(schedule, day) : []), [schedule, day]);
   const lastDay = useMemo(() => {
     if (!schedule) return null;
@@ -77,9 +94,9 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
 
   const modeTabs = (
     <div className="st-modes" role="tablist">
-      {(['Liga Americana', 'Liga Nacional', 'div'] as Mode[]).map((m) => (
+      {(['Liga Americana', 'Liga Nacional', 'div', 'playoffs'] as Mode[]).map((m) => (
         <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
-          {m === 'div' ? t('Divisiones') : t(m)}
+          {m === 'div' ? t('Divisiones') : m === 'playoffs' ? t('Playoffs') : t(m === 'Liga Americana' ? 'Americana' : 'Nacional')}
         </button>
       ))}
     </div>
@@ -93,10 +110,10 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
   const divisions = leagues.flatMap((lg) => [...new Set(teams.filter((x) => x.league === lg).map((x) => x.division))].map((d) => ({ lg, d })));
 
   return (
-    <div className="hw standings-page">
+    <div className={`hw standings-page ${bracket ? 'po-wide' : ''}`}>
       {head}
       <NewsStrip franchise={franchise} fresh={fresh} changes={changes} onResults={() => pickView('results')}
-        onStandings={() => { if (mode === 'div') setMode((me?.league as Mode) ?? 'Liga Americana'); pickView('real'); }} />
+        onStandings={() => { if (mode === 'div' || mode === 'playoffs') setMode((me?.league as Mode) ?? 'Liga Americana'); pickView('real'); }} />
       {first && <SectionTabs active={view}><div className="st-views" role="tablist">
         {VIEWS.map((v) => (
           <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => pickView(v)}>
@@ -105,13 +122,17 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
         ))}
       </div></SectionTabs>}
 
-      {view === 'mine' && (
-        <MyLeague franchise={franchise} schedule={schedule} save={save} mode={mode} modeTabs={modeTabs} divisions={divisions} onEdit={(only) => setEditing({ only })} />
+      {view === 'mine' && modeTabs}
+      {view === 'mine' && mode === 'playoffs' && <MyPlayoffs franchise={franchise} rows={save} onChange={onChange} />}
+      {view === 'mine' && mode !== 'playoffs' && (
+        <MyLeague franchise={franchise} schedule={schedule} save={save} mode={mode} divisions={divisions} onEdit={(only) => setEditing({ only })} />
       )}
       {view === 'real' && (
         <>
           {modeTabs}
-          {mode !== 'div' ? (
+          {mode === 'playoffs' ? (
+            <RealPlayoffs franchise={franchise} lines={lines} />
+          ) : mode !== 'div' ? (
             <section className="st-card">{table(teams.filter((x) => x.league === mode).map((x) => x.abbr), mode)}</section>
           ) : (
             divisions.map(({ lg, d }) => (
@@ -121,7 +142,7 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
               </section>
             ))
           )}
-          {mode !== 'div' && <p className="st-note">{t('Div: líder de división · WC: comodín. Entran 6 por liga.')}</p>}
+          {mode !== 'div' && mode !== 'playoffs' && <p className="st-note">{t('Div: líder de división · WC: comodín. Entran 6 por liga.')}</p>}
         </>
       )}
 
@@ -129,7 +150,7 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
       {view === 'results' && <section className="st-card"><Results franchise={franchise} schedule={schedule} initialDay={lastDay} /></section>}
       {view === 'week' && <section className="st-card"><Week franchise={franchise} schedule={schedule} from={day} lines={lines} save={save} /></section>}
 
-      {first && <p className="st-note">
+      {first && !bracket && <p className="st-note">
         {lastDay ? t('Liga real hasta el {date}', { date: longDate(lastDay) }) : t('La temporada real aún no ha empezado en tu día.')}
         {' · '}{t('Fuente: MLB Stats API')}
       </p>}
@@ -141,8 +162,8 @@ export default function Standings({ franchise, onChange }: { franchise: Franchis
 const pct3 = (w: number, l: number) => (l === 0 && w > 0 ? '1.000' : (w + l ? w / (w + l) : 0).toFixed(3).slice(1));
 
 /** Your league, as the basketball app shows it: the W-L of your save next to the real team after the same games. */
-function MyLeague({ franchise, schedule, save, mode, modeTabs, divisions, onEdit }: {
-  franchise: Franchise; schedule: Schedule; save?: Record<string, [number, number]>; mode: Mode; modeTabs: ReactNode;
+function MyLeague({ franchise, schedule, save, mode, divisions, onEdit }: {
+  franchise: Franchise; schedule: Schedule; save?: Record<string, [number, number]>; mode: Mode;
   divisions: { lg: string; d: string }[]; onEdit: (only?: string) => void;
 }) {
   if (!save) {
@@ -183,7 +204,6 @@ function MyLeague({ franchise, schedule, save, mode, modeTabs, divisions, onEdit
   const date = franchise.saveStandings?.date;
   return (
     <>
-      {modeTabs}
       {mode !== 'div' ? (
         <section className="st-card">{card(teams.filter((x) => x.league === mode), mode)}</section>
       ) : (
