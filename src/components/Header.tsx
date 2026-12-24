@@ -1,4 +1,4 @@
-import { Camera, Check, ChevronDown, ClipboardList, Database, Download, FolderOpen, Menu as MenuIcon, Plus, Settings, SlidersHorizontal, Trash2, Trophy, Upload, X } from 'lucide-react';
+import { Camera, Check, ChevronDown, ClipboardList, Database, Download, FolderOpen, Menu as MenuIcon, Plus, Settings, SlidersHorizontal, Trash2, Trophy, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Franchise } from '../types';
 import { byDivision, myTeam, nickname, switchTeam, teamsOf } from '../league';
@@ -9,6 +9,7 @@ import { Ic } from './Icon';
 import { badgeLabel, type NavBadges } from '../badges';
 import { notify } from '../notices';
 import Badge from './Badge';
+import Overlay, { CloseButton, useEscape } from './Overlay';
 import { CloudSyncPanel } from './CloudSync';
 import { useCloudSync } from '../cloud/sync';
 import Preferences from './Preferences';
@@ -38,15 +39,19 @@ interface Props {
   go: (x: Tab) => void;
   sections: Section[];
   badges: NavBadges;
+  /** PC: how close your league is to the real one, beside the season pill, and what is missing, over the agenda */
+  strip: ReactNode;
+  stripSide: ReactNode;
 }
 
 const nameOf = (f: Franchise) => { const tm = myTeam(f); return tm ? nickname(tm) : f.team; };
 
 /**
  * Header like the basketball app's. Phone: menu, season pill and the cup (standings).
- * Tablet: the same plus the brand and the settings icon. PC: brand, sections and settings.
+ * Tablet: the same plus the brand and the settings icon. PC: brand, sections and settings, and a strip
+ * under it with the season pill and how close your league is to the real one.
  */
-export default function Header({ franchise, onChange, saves, onOpenSave, onBack, onDelete, wide, tab, go, sections, badges }: Props) {
+export default function Header({ franchise, onChange, saves, onOpenSave, onBack, onDelete, wide, tab, go, sections, badges, strip, stripSide }: Props) {
   const [drawer, setDrawer] = useState(false);
   const [settings, setSettings] = useState(false);
   const [sheet, setSheet] = useState<'saves' | 'team' | null>(null);
@@ -88,6 +93,12 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
     </>
   );
 
+  const pill = (
+    <button className="tb-pill" onClick={() => setSheet('saves')} aria-haspopup="dialog" aria-label={t('Cambiar de partida ({team} · {season})', { team: nameOf(franchise), season: franchise.season })}>
+      <span>{nameOf(franchise)}</span><b>{franchise.season}</b><ChevronDown size={16} aria-hidden />
+    </button>
+  );
+
   return (
     <>
       <header className="topbar">
@@ -97,15 +108,9 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
           )}
           <button className="tb-brand" onClick={() => go(wide ? 'trades' : 'agenda')}>
             <small>Franchise Guide</small>
-            <b>{wide ? <>{nameOf(franchise)} <span>{franchise.season}</span></> : 'Baseball'}</b>
+            <b>Baseball</b>
           </button>
-          {!wide && (
-            <div className="tb-center">
-              <button className="tb-pill" onClick={() => setSheet('saves')} aria-haspopup="dialog" aria-label={t('Cambiar de partida ({team} · {season})', { team: nameOf(franchise), season: franchise.season })}>
-                <span>{nameOf(franchise)}</span><b>{franchise.season}</b><ChevronDown size={16} aria-hidden />
-              </button>
-            </div>
-          )}
+          {!wide && <div className="tb-center">{pill}</div>}
           {wide && (
             <nav className="topnav" aria-label={t('Secciones')}>
               {sections.map((x) => {
@@ -136,6 +141,14 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
         </div>
         <div className="tb-stripes" aria-hidden />
       </header>
+      {wide && (
+        <div className="strip">
+          <div className="strip-in">
+            <div className="strip-main">{pill}{strip}</div>
+            <div className="strip-side">{stripSide}</div>
+          </div>
+        </div>
+      )}
 
       {drawer && (
         <Overlay className="drawer" label={t('Menú')} onClose={() => setDrawer(false)}>
@@ -185,37 +198,6 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
         </Overlay>
       )}
     </>
-  );
-}
-
-function useEscape(on: boolean, close: () => void) {
-  const last = useRef(close);
-  last.current = close;
-  useEffect(() => {
-    if (!on) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') last.current(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [on]);
-}
-
-const CloseButton = ({ onClick }: { onClick: () => void }) => <button className="mn-close" onClick={onClick} aria-label={t('Cerrar')}><X size={20} aria-hidden /></button>;
-
-/** Panel over the page: the menu from the left, or a sheet. Closes with Escape or a tap outside. */
-function Overlay({ className, label, onClose, children }: { className: string; label: string; onClose: () => void; children: ReactNode }) {
-  const panel = useRef<HTMLDivElement>(null);
-  useEscape(true, onClose);
-  useEffect(() => {
-    const back = document.activeElement as HTMLElement | null;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    panel.current?.focus();
-    return () => { document.body.style.overflow = overflow; back?.focus?.(); };
-  }, []);
-  return (
-    <div className={`modal hw ${className === 'drawer' ? 'left' : ''}`} onClick={onClose}>
-      <div ref={panel} className={className} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} onClick={(e) => e.stopPropagation()}>{children}</div>
-    </div>
   );
 }
 
