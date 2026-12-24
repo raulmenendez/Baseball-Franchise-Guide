@@ -10,32 +10,27 @@ import { Ic } from './Icon';
 import ScoreSheet from './ScoreSheet';
 import TeamBadge from './TeamBadge';
 
-/** Clasificación → Resultados: one day at a time, the games played and, further on, those still to play. */
+/** Liga → Resultados: one day at a time, the games played and, further on, those still to play. */
 
 type Rows = Record<string, [number, number]>;
 
 /**
  * Moves between days with games: five days around the one shown and an arrow at each side. Days
- * still to play are dashed; a dot marks your team's games.
+ * still to play are dashed.
  */
-function DayStrip({ days, day, onPick, isMine, isPlayed }: {
-  days: string[]; day: string; onPick: (day: string) => void; isMine?: (day: string) => boolean; isPlayed: (day: string) => boolean;
+function DayStrip({ days, day, onPick, isPlayed }: {
+  days: string[]; day: string; onPick: (day: string) => void; isPlayed: (day: string) => boolean;
 }) {
   const at = days.indexOf(day);
   const start = Math.max(0, Math.min(at - 2, days.length - 5));
   return (
     <div className="st-days">
       <button className="arrow" disabled={at <= 0} onClick={() => onPick(days[at - 1])} aria-label={t('Día anterior')}><ChevronLeft size={16} aria-hidden /></button>
-      {days.slice(start, start + 5).map((d) => {
-        const mine = !!isMine?.(d);
-        return (
-          <button key={d} className={`${d === day ? 'on' : ''} ${isPlayed(d) ? '' : 'todo'}`} aria-pressed={d === day}
-            aria-label={`${longDate(d)}${mine ? ` · ${t('Tu equipo')}` : ''}`} onClick={() => onPick(d)}>
-            <small>{weekday(d)}</small><b>{Number(d.slice(8))}</b><small>{monthShort(d)}</small>
-            {mine && <i aria-hidden />}
-          </button>
-        );
-      })}
+      {days.slice(start, start + 5).map((d) => (
+        <button key={d} className={`${d === day ? 'on' : ''} ${isPlayed(d) ? '' : 'todo'}`} aria-pressed={d === day} aria-label={longDate(d)} onClick={() => onPick(d)}>
+          <small>{weekday(d)}</small><b>{Number(d.slice(8))}</b><small>{monthShort(d)}</small>
+        </button>
+      ))}
       <button className="arrow" disabled={at < 0 || at >= days.length - 1} onClick={() => onPick(days[at + 1])} aria-label={t('Día siguiente')}><ChevronRight size={16} aria-hidden /></button>
     </div>
   );
@@ -80,7 +75,6 @@ export function RealResults({ franchise, schedule, today, lastDay, records }: {
 }) {
   const me = myTeam(franchise)?.abbr;
   const days = useMemo(() => gameDays(schedule), [schedule]);
-  const myDays = useMemo(() => new Set((me ? schedule[me] ?? [] : []).map((g) => g.date)), [schedule, me]);
   const home = lastDay ?? days[0];
   const [day, setDay] = useState(home);
   useEffect(() => setDay(home), [home]);
@@ -93,7 +87,7 @@ export function RealResults({ franchise, schedule, today, lastDay, records }: {
   const n = results.length + pending.length;
   return (
     <>
-      <DayStrip days={days} day={day} onPick={setDay} isMine={(d) => myDays.has(d)} isPlayed={(d) => d < today} />
+      <DayStrip days={days} day={day} onPick={setDay} isPlayed={(d) => d < today} />
       <DayHeading day={day} note={`${n === 1 ? t('1 partido') : t('{n} partidos', { n })}${past ? '' : ` · ${t('por jugar')}`}`}
         back={day !== home ? { label: lastDay ? t('Últimos resultados') : t('Volver a tu día'), go: () => setDay(home) } : undefined} />
       <div className="st-results">

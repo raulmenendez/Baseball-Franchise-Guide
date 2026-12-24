@@ -5,10 +5,13 @@ import { byDivision, myTeam, teamsOf } from '../league';
 import type { Franchise } from '../types';
 import { t } from '../i18n';
 
+/** A league or a division, not a team. */
+export const isRegion = (value: string) => /^(lg|div):/.test(value);
+
 /** Filter by team: '' for all, an abbreviation, «lg:league» or «div:league|division». */
 export function inTeamFilter(f: Franchise, value: string, abbrs: string[]) {
   if (!value) return true;
-  if (!/^(lg|div):/.test(value)) return abbrs.includes(value);
+  if (!isRegion(value)) return abbrs.includes(value);
   const [league, division] = value.slice(value.indexOf(':') + 1).split('|');
   return teamsOf(f).some((x) => x.league === league && (!division || x.division === division) && abbrs.includes(x.abbr));
 }
@@ -16,8 +19,22 @@ export function inTeamFilter(f: Franchise, value: string, abbrs: string[]) {
 /** Name of the filter to show in a heading: the team in full, or the league and division. */
 export function teamFilterName(f: Franchise, value: string) {
   if (!value) return undefined;
-  if (/^(lg|div):/.test(value)) return value.slice(value.indexOf(':') + 1).split('|').map((x) => t(x)).join(' ');
+  if (isRegion(value)) return value.slice(value.indexOf(':') + 1).split('|').map((x) => t(x)).join(' ');
   return teamsOf(f).find((x) => x.abbr === value)?.name ?? value;
+}
+
+/** The leagues and their divisions, as options of a select. */
+export function RegionOptions({ franchise }: { franchise: Franchise }) {
+  return (
+    <>
+      {byDivision(teamsOf(franchise)).map((l) => (
+        <optgroup key={l.league} label={t(l.league)}>
+          <option value={`lg:${l.league}`}>{t(l.league)}</option>
+          {l.divisions.map((d) => <option key={d.division} value={`div:${l.league}|${d.division}`}>{t(l.league)} {t(d.division)}</option>)}
+        </optgroup>
+      ))}
+    </>
+  );
 }
 
 /** Pill with the team, league or division; a native select on top gives phones their own picker. */
@@ -27,17 +44,12 @@ export function TeamFilter({ franchise, value, onChange }: { franchise: Franchis
   return (
     <div className={`fb-team ${value ? 'on' : ''}`}>
       <Shield size={16} aria-hidden />
-      <span>{value ? <b>{/^(lg|div):/.test(value) ? teamFilterName(franchise, value) : value}</b> : <><i>{t('Equipo')}: </i>{t('Todos')}</>}</span>
+      <span>{value ? <b>{isRegion(value) ? teamFilterName(franchise, value) : value}</b> : <><i>{t('Equipo')}: </i>{t('Todos')}</>}</span>
       <ChevronDown size={14} aria-hidden />
       <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={t('Filtrar por equipo, liga o división')}>
         <option value="">{t('Todos los equipos')}</option>
         {me && <option value={me.abbr}>{me.name} ({t('Mi equipo')})</option>}
-        {byDivision(teamsOf(franchise)).map((l) => (
-          <optgroup key={l.league} label={t(l.league)}>
-            <option value={`lg:${l.league}`}>{t(l.league)}</option>
-            {l.divisions.map((d) => <option key={d.division} value={`div:${l.league}|${d.division}`}>{t(l.league)} {t(d.division)}</option>)}
-          </optgroup>
-        ))}
+        <RegionOptions franchise={franchise} />
         <optgroup label={t('Equipos')}>{teams.filter((x) => x.id !== me?.id).map((x) => <option key={x.id} value={x.abbr}>{x.name}</option>)}</optgroup>
       </select>
       {value && <button onClick={() => onChange('')} aria-label={t('Quitar el filtro de equipo')}><X size={14} aria-hidden /></button>}

@@ -717,17 +717,20 @@ table.standings { width: 100%; border-collapse: collapse; }
 .st-table tr.me td { background: color-mix(in srgb, var(--hw-orange) 10%, transparent); }
 .st-table tr.me .st-team { font-weight: 700; }
 .st-table tr.cut td { border-top: 2px dashed color-mix(in srgb, var(--hw-orange) 70%, transparent); }
-.st-table .tag { font-style: normal; font-size: 0.6rem; font-weight: 800; margin-left: 0.3rem; padding: 0.05rem 0.25rem; border-radius: 4px; vertical-align: 1px; }
-.st-table .tag.div { background: var(--hw-navy); color: #fff; } .st-table .tag.wc { background: color-mix(in srgb, var(--hw-orange) 25%, transparent); color: var(--text); }
+.st-table .spot { display: inline-flex; align-items: center; justify-content: center; width: 1.4rem; height: 1.4rem; border-radius: 6px; }
+.spot.div { background: #047857; color: #fff; font-weight: 700; } .spot.wc { background: #fbbf24; color: #13233f; font-weight: 700; }
+.st-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.8rem; margin: 0 0.2rem 0.6rem; font-size: 0.76rem; color: var(--muted); }
+.st-legend span { display: inline-flex; align-items: center; gap: 0.4rem; } .st-legend i { width: 0.75rem; height: 0.75rem; border-radius: 4px; }
+.st-fold { display: flex; align-items: center; justify-content: center; gap: 0.4rem; width: 100%; min-height: 44px; padding: 0; border: none; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); font-size: 0.82rem; font-weight: 600; }
+.st-fold svg { transition: transform 0.15s; } .st-fold.open svg { transform: rotate(180deg); }
 @media (max-width: 420px) { .st-table .wide, .st-table th.wide { display: none; } }
 .st-note { font-size: 0.74rem; color: var(--muted); margin: 0.3rem 0.2rem 0.8rem; line-height: 1.4; }
 .st-days { display: grid; grid-template-columns: 2rem repeat(5, minmax(0, 1fr)) 2rem; gap: 0.3rem; margin: 0.35rem 0 0.7rem; }
-.st-days button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; height: 3.4rem; padding: 0; border: 1px solid transparent; border-radius: 9px; background: var(--bg); color: var(--text); line-height: 1.15; }
+.st-days button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; height: 3.4rem; padding: 0; border: 1px solid transparent; border-radius: 9px; background: var(--bg); color: var(--text); line-height: 1.15; }
 .st-days small { font-size: 0.66rem; } .st-days b { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 .st-days .todo { border: 1px dashed var(--muted); background: none; color: var(--muted); }
 .st-days .arrow { border-color: var(--line); background: none; } .st-days .arrow:disabled { opacity: 0.3; }
 .st-days .on { border: 1px solid transparent; background: var(--text); color: var(--card); }
-.st-days i { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--hw-orange); }
 .st-dayhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.5rem; margin: 0 0.1rem 0.5rem; }
 .st-dayhead b { display: block; font-size: 0.92rem; } .st-dayhead b::first-letter { text-transform: uppercase; }
 .st-dayhead small { font-size: 0.76rem; color: var(--muted); } .st-dayhead .st-link { flex: none; min-height: 2rem; font-size: 0.8rem; }
@@ -739,12 +742,13 @@ table.standings { width: 100%; border-collapse: collapse; }
 @media (max-width: 374px) { .st-table .xsoff { display: none; } }
 /* Your save (team colour) or the real league (always blue): the two buttons on top and what belongs to each. */
 .st-worlds { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem; }
-.st-worlds button { position: relative; display: flex; align-items: center; gap: 0.6rem; min-width: 0; min-height: 3.5rem; padding: 0.4rem 0.75rem; border: 2px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); text-align: left; }
-.st-worlds svg { flex: none; } .st-worlds button > span:not(.nbadge) { min-width: 0; line-height: 1.25; }
+.st-worlds button { display: flex; align-items: center; gap: 0.6rem; min-width: 0; min-height: 3.5rem; padding: 0.4rem 0.75rem; border: 2px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); text-align: left; }
+.st-worlds svg { flex: none; } .st-worlds button > span { min-width: 0; line-height: 1.25; }
 .st-worlds b, .st-worlds small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .st-worlds b { font-size: 0.92rem; } .st-worlds small { font-size: 0.74rem; opacity: 0.85; }
 .st-worlds .on { border-color: var(--hw-navy); background: var(--hw-navy); color: #fff; } [data-theme='dark'] .st-worlds .on:not(.real) { border-color: var(--hw-orange); }
 .st-worlds .real.on { border-color: #0369a1; background: #0369a1; color: #fff; }
-.st-worlds .nbadge { position: absolute; top: -9px; right: 8px; }
+@media (max-width: 359px) { .st-worlds svg { display: none; } }
+.st-worlds .lbl { display: flex; align-items: center; gap: 0.4rem; } .st-worlds .nbadge { flex: none; }
 .st-real { --page-bg: #eaf5fc; padding: 0 0.75rem 0.1rem; border: 1px solid #bae6fd; border-radius: 16px; background: var(--page-bg); }
 [data-theme='dark'] .st-real { --page-bg: #10273c; border-color: rgba(14, 165, 233, 0.3); }
 .st-real .sectabs { border-radius: 16px 16px 0 0; } .st-real .st-views { border-bottom-color: #bae6fd; } .st-real .st-views button.on { border-bottom-color: #0369a1; color: #075985; }
@@ -1004,6 +1008,10 @@ table.standings { width: 100%; border-collapse: collapse; }
 /* Rumors, inside the trades of the real moves */
 .rumors .center { text-align: center; }
 .rumors .subtabs { margin-top: 0; }
+.rm-region { position: relative; flex: none; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.45rem 0.85rem; border: 1px solid var(--line); border-radius: 99px; background: var(--card); font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
+.rm-region.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+.rm-region select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.rm-region:focus-within { outline: 2px solid var(--hw-orange); outline-offset: 2px; }
 .rmdot { display: inline-block; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); }
 .rumor { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 12px; padding: 0.7rem 0.8rem; margin-bottom: 0.55rem; }
 .rmtitle { display: block; margin-top: 0.35rem; font-weight: 650; line-height: 1.35; color: var(--text); text-decoration: none; }
@@ -1090,7 +1098,7 @@ table.standings { width: 100%; border-collapse: collapse; }
   .st-modes button { font-size: 0.72rem; }
   .st-table { font-size: 0.74rem; }
   .st-table th, .st-table td { padding-left: 0.1rem; padding-right: 0.1rem; }
-  .st-table .tag { margin-left: 0.15rem; }
+  .st-table .spot { width: 1.2rem; height: 1.2rem; } .st-table th.c, .st-table td.c { width: 1.3rem; } .st-table .badge.sm { width: 1.5rem; margin-right: 0.05rem; }
 }
 
 /* Agenda column dragged narrow: same tightening as on small phones */
@@ -1115,7 +1123,8 @@ table.standings { width: 100%; border-collapse: collapse; }
 .tb-round .nbadge { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 10.5px; line-height: 17px; box-shadow: 0 0 0 1.5px #fff; }
 .st-views button { position: relative; }
 .st-views .nbadge { margin-left: 6px; }
-@media (max-width: 639px) { .st-views .nbadge { position: absolute; top: -5px; right: 0; margin: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; } }
+@media (max-width: 420px) { .st-views .nbadge { margin-left: 4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; } }
+@media (max-width: 374px) { .st-views .nbadge { position: absolute; top: -5px; right: 0; margin: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; } }
 
 .news { margin-bottom: 1rem; padding: 0.6rem; border: 1px solid #f4c7a4; border-radius: 14px; background: #fdf1e7; color: #13233f; }
 [data-theme='dark'] .news { border-color: #6b3b1c; background: #3a2416; color: #f4e9d4; }

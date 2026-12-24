@@ -198,7 +198,7 @@ const SECTIONS: (Section & { icon?: LucideIcon })[] = [
   { id: 'roster', label: () => t('Plantillas'), short: () => t('Plantillas'), icon: Users },
   { id: 'freeAgents', label: () => t('Agentes libres'), short: () => t('Libres'), icon: UserPlus },
   { id: 'draft', label: () => t('Draft'), short: () => t('Draft'), icon: GraduationCap },
-  { id: 'standings', label: () => t('Clasificación'), short: () => t('Clasif.') },
+  { id: 'standings', label: () => t('Liga'), short: () => t('Liga') },
 ];
 /** The bottom bar has the agenda in the middle; the standings are behind the cup of the header. */
 const BOTTOM = SECTIONS.filter((x) => x.icon);
