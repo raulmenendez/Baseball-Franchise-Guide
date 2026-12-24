@@ -1,4 +1,4 @@
-import type { Player } from './types';
+import type { Guest, Player } from './types';
 
 /** Adds incoming players, updating the ones that already exist (matched by name). */
 export function mergeByName(current: Player[], incoming: Player[]): Player[] {
@@ -50,6 +50,23 @@ export function matchPlayer(name: string, first: Player[], all: Player[]): Playe
     return best?.p;
   };
   return exact(first) ?? exact(all) ?? near(first) ?? near(all);
+}
+
+/** Id of a player who is not in your save: just the name a photo showed or you typed. */
+export const guestId = (name: string) => `guest:${name.trim()}`;
+export const isGuestId = (id: string) => id.startsWith('guest:');
+
+/**
+ * The player a lineup or a game's starter points to. One who was not in your save is looked up
+ * by name, in case he is by now; if not, he is his name and what the photo showed of him.
+ */
+export function playerOf(players: Player[], id: string, pos = '', guest?: Guest): Player | undefined {
+  if (!isGuestId(id)) return players.find((p) => p.id === id);
+  const name = id.slice('guest:'.length);
+  return players.find((p) => plain(p.name) === plain(name)) ?? {
+    id, name, primaryPosition: pos as Player['primaryPosition'], secondaryPositions: [], age: 0, overall: guest?.ovr ?? 0, bats: guest?.bats ?? 'R', throws: 'R',
+    level: 'MLB', contract: { salary: 0, yearsLeft: 0, status: 'Firmado' }, ratings: {},
+  };
 }
 
 /**
