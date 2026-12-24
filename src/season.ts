@@ -20,7 +20,7 @@ export type Renewal = number | 'out';
 
 /**
  * The save moves on to the next season: everybody is a year older and has a year less of contract, and
- * the results, standings and lineups start again (the old ones are kept in `past`). Overalls stay as
+ * the results, standings, playoffs and lineups start again (the old ones are kept in `past`). Overalls stay as
  * they were: only the game knows how each player changed, and the photos bring it.
  */
 export function startNextSeason(f: Franchise, renewals: Record<string, Renewal>): Franchise {
@@ -39,8 +39,9 @@ export function startNextSeason(f: Franchise, renewals: Record<string, Renewal>)
     season,
     currentDate: keyDates(season)[0].date,
     players,
-    past: [...(f.past ?? []), { season: f.season, team: myTeam(f)?.abbr, results: f.results, saveStandings: f.saveStandings }],
+    past: [...(f.past ?? []), { season: f.season, team: myTeam(f)?.abbr, results: f.results, saveStandings: f.saveStandings, playoffs: f.playoffs }],
     results: undefined,
+    playoffs: undefined,
     saveStandings: undefined,
     lineups: undefined,
   };
