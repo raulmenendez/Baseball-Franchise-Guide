@@ -42,7 +42,7 @@ type Line = { abbr: string; w: number; l: number };
 /**
  * The six seeds of a league: division winners first, then the wild cards. Empty until every team of the
  * league has its W-L. Teams level on wins keep the order of the standings (the app does not know the
- * tiebreakers: the seeds can be corrected).
+ * tiebreakers, so that order is the photo's or the one you set).
  */
 export function seedOrder(lines: Line[], teams: LeagueTeam[], k: LeagueKey): string[] {
   const league = teams.filter((x) => x.league === leagueName(k));
@@ -132,10 +132,31 @@ export function buildBracket(seeds: Record<LeagueKey, string[]>, scoreOf: (key: 
   return { rounds, seedOf, final: make('F', null, 4, rounds.A[2][0].winner, rounds.N[2][0].winner) };
 }
 
-/** The seeds of your save: the ones you fixed, else those of its standings. */
-export function saveSeeds(p: SavePlayoffs, rows: Record<string, [number, number]> | undefined, teams: LeagueTeam[]): Record<LeagueKey, string[]> {
-  const of = (k: LeagueKey) => p.seeds?.[k] ?? seedOrder(linesOf(rows), teams, k);
+type Rows = Record<string, [number, number]> | undefined;
+type Seeds = Record<LeagueKey, string[]>;
+
+/** The seeds the standings give now; the noted ones where the standings do not have the whole league. */
+export function standingsSeeds(p: SavePlayoffs, rows: Rows, teams: LeagueTeam[]): Seeds {
+  const of = (k: LeagueKey) => {
+    const now = seedOrder(linesOf(rows), teams, k);
+    const noted = p.seeds?.[k];
+    return noted && now.length < noted.filter(Boolean).length ? noted : now;
+  };
   return { A: of('A'), N: of('N') };
+}
+
+/** The seeds of your save: the ones you corrected by hand, else those of its standings. */
+export function saveSeeds(p: SavePlayoffs, rows: Rows, teams: LeagueTeam[]): Seeds {
+  const now = standingsSeeds(p, rows, teams);
+  return p.auto || !p.seeds ? now : { A: p.seeds.A ?? now.A, N: p.seeds.N ?? now.N };
+}
+
+const sameSeeds = (a: string[], b: string[]) => Array.from({ length: SEEDS }, (_, i) => (a[i] ?? '') === (b[i] ?? '')).every(Boolean);
+
+/** Leagues where the seeds you have are not the ones of the standings, and you have not said to keep them. */
+export function seedsBehind(p: SavePlayoffs, rows: Rows, teams: LeagueTeam[]): LeagueKey[] {
+  const mine = saveSeeds(p, rows, teams), now = standingsSeeds(p, rows, teams);
+  return LEAGUE_KEYS.filter((k) => !sameSeeds(mine[k], now[k]) && !(p.seen?.[k] && sameSeeds(p.seen[k], now[k])));
 }
 
 /** Your save's bracket. A typed score counts while the same two teams meet there and your games do not go further. */
@@ -149,6 +170,28 @@ export function saveBracket(p: SavePlayoffs, seeds: Record<LeagueKey, string[]>)
 }
 
 export const allSeries = (b: Bracket) => [...b.rounds.A.flat(), ...b.rounds.N.flat(), b.final];
+
+const pairIs = (s: { a?: string; b?: string }, x: string, y: string) => (s.a === x && s.b === y) || (s.a === y && s.b === x);
+
+/** Your playoff games between teams that meet in this bracket: the others are kept, but do not count. */
+export const countedGames = (b: Bracket, p: SavePlayoffs): PlayoffGame[] => {
+  const list = allSeries(b);
+  return (p.games ?? []).filter((g) => list.some((s) => pairIs(s, g.team, g.rival)));
+};
+
+/** Scores you noted, typed or game by game, for two teams that do not meet in this bracket. */
+export function strayScores(b: Bracket, p: SavePlayoffs): { a: string; b: string; x: number; y: number }[] {
+  const list = allSeries(b);
+  const out = Object.entries(p.series ?? {}).filter(([key, v]) => !list.some((s) => s.key === key && pairIs(s, v.a, v.b))).map(([, v]) => v);
+  const counted = countedGames(b, p);
+  for (const g of p.games ?? []) {
+    if (counted.includes(g) || out.some((v) => pairIs(v, g.team, g.rival))) continue;
+    const games = gamesBetween(p, g.team, g.rival);
+    const x = games.filter((r) => r.runs > r.rivalRuns).length;
+    out.push({ a: g.team, b: g.rival, x, y: games.length - x });
+  }
+  return out;
+}
 
 /** The latest series with that team in it. */
 export function seriesOfTeam(b: Bracket, team?: string): Series | undefined {

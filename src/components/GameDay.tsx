@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode 
 import { FREE_AGENT, RETIRED, type Franchise, type Player } from '../types';
 import { myTeam, nickname, teamByAbbr, teamsOf, type LeagueTeam } from '../league';
 import { MIN_GAMES, gameHeadline, type Standing } from '../headline';
+import { linesOf } from '../playoffs';
 import { byPct } from '../realLeague';
 import { OPENING_DAY, gameKey, loadSchedule, realResult, record, shortDate, weekday, type Game, type Schedule } from '../schedule';
 import { battingOrder, gameKeys, lineupDuels, namedOnly, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type DuelSource, type Key } from '../gameday';
@@ -81,8 +82,10 @@ const gameLabel = (g: Game, day: string) =>
 function standingOf(f: Franchise, rows: Record<string, [number, number]> | undefined, abbr: string): Standing | undefined {
   const team = teamByAbbr(f, abbr);
   if (!team || !rows) return undefined;
-  const list = teamsOf(f).filter((x) => x.league === team.league && x.division === team.division).map((x) => ({ abbr: x.abbr, w: rows[x.abbr]?.[0] ?? 0, l: rows[x.abbr]?.[1] ?? 0 }));
-  if (list.some((x) => x.w + x.l < MIN_GAMES)) return undefined;
+  const division = teamsOf(f).filter((x) => x.league === team.league && x.division === team.division);
+  // In the order of the rows, which settles the ties.
+  const list = linesOf(rows).filter((r) => division.some((x) => x.abbr === r.abbr) && r.w + r.l >= MIN_GAMES);
+  if (list.length < division.length) return undefined;
   return { league: team.league === 'Liga Americana' ? 'Americana' : 'Nacional', division: team.division, rank: list.sort(byPct).findIndex((x) => x.abbr === abbr) + 1 };
 }
 

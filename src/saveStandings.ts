@@ -1,5 +1,6 @@
 import type { Franchise } from './types';
-import { myTeam } from './league';
+import { myTeam, teamsOf, type LeagueTeam } from './league';
+import { byPct } from './realLeague';
 import { gameKey, realResult, type Game } from './schedule';
 
 type Rows = Record<string, [number, number]>;
@@ -45,11 +46,82 @@ export function saveRows(f: Franchise, myGames: Game[]): Rows | undefined {
   return rows;
 }
 
-/** Replaces your league's W-L with these rows, as they stand now (they already count every result you noted). */
-export function withRows(f: Franchise, rows: Rows): Franchise {
+/* The order of level teams ----------------------------------------------------- */
+
+const pct = ([w, l]: [number, number]) => (w + l ? w / (w + l) : 0);
+const tableOf = (rows: Rows, teams: LeagueTeam[], league: string) =>
+  Object.entries(rows).filter(([abbr]) => teams.some((x) => x.abbr === abbr && x.league === league)).map(([abbr, [w, l]]) => ({ abbr, w, l })).sort(byPct);
+
+/** Teams of the same league with the same W-L as this one, itself included, in the order of the table. */
+export function tiedWith(rows: Rows, teams: LeagueTeam[], abbr: string): { abbrs: string[]; first: number } {
+  const league = teams.find((x) => x.abbr === abbr)?.league;
+  const mine = rows[abbr];
+  if (!league || !mine) return { abbrs: [], first: 0 };
+  const table = tableOf(rows, teams, league);
+  const level = table.filter((x) => x.w === mine[0] && x.l === mine[1]);
+  return { abbrs: level.map((x) => x.abbr), first: table.indexOf(level[0]) + 1 };
+}
+
+/**
+ * Joins the lists read from several photos (each from top to bottom) into as few as possible: two photos
+ * of the same table share teams, or one starts where the other ends. A list is cut where the win % goes
+ * up, because another table starts there (a photo by divisions).
+ */
+function joinLists(lists: string[][], rows: Rows): string[][] {
+  const at = (abbr: string) => pct(rows[abbr]);
+  const last = (run: string[]) => run[run.length - 1];
+  const runs: string[][] = [];
+  for (const list of lists) {
+    let run: string[] = [];
+    for (const abbr of list) {
+      if (run.length && at(abbr) > at(last(run))) { runs.push(run); run = []; }
+      run.push(abbr);
+    }
+    if (run.length) runs.push(run);
+  }
+  runs.sort((a, b) => at(b[0]) - at(a[0]) || at(last(b)) - at(last(a)));
+  const out: string[][] = [];
+  for (const run of runs) {
+    const into = out.find((o) => run.some((x) => o.includes(x)) || at(last(o)) >= at(run[0]));
+    if (!into) { out.push([...run]); continue; }
+    // Each new team goes right after the one above it in its photo (or before the first one they share).
+    let i = into.indexOf(run.find((x) => into.includes(x)) ?? '');
+    if (i < 0) i = into.length;
+    for (const x of run) {
+      const known = into.indexOf(x);
+      if (known < 0) into.splice(i++, 0, x); else i = known + 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * The rows in the order of the table, with the level teams as in these lists (each from top to bottom: a
+ * photo of the table, or the order you set). Teams in no list keep the order they had.
+ */
+export function placed(rows: Rows, teams: LeagueTeam[], lists: string[][] = []): Rows {
+  const out: Rows = {};
+  for (const league of new Set(teams.map((x) => x.league))) {
+    const order = tableOf(rows, teams, league).map((x) => x.abbr);
+    for (const list of joinLists(lists.map((l) => l.filter((x) => order.includes(x))), rows)) {
+      // Within each group of level teams, those in the list take the places they had among them, in its order.
+      const groups = new Map<string, string[]>();
+      for (const x of list) groups.set(rows[x].join('-'), [...(groups.get(rows[x].join('-')) ?? []), x]);
+      for (const group of groups.values()) {
+        const spots = group.map((x) => order.indexOf(x)).sort((a, b) => a - b);
+        group.forEach((x, i) => { order[spots[i]] = x; });
+      }
+    }
+    for (const x of order) out[x] = rows[x];
+  }
+  return { ...out, ...rows };
+}
+
+/** Replaces your league's W-L with these rows, as they stand now (they already count every result you noted). `lists`: order of the level teams, see `placed`. */
+export function withRows(f: Franchise, rows: Rows, lists: string[][] = []): Franchise {
   if (!Object.keys(rows).length) return { ...f, saveStandings: undefined };
   const me = myTeam(f);
-  return { ...f, saveStandings: { date: f.currentDate ?? '', rows, ...(me ? { counted: { team: me.abbr, results: { ...(f.results ?? {}) } } } : {}) } };
+  return { ...f, saveStandings: { date: f.currentDate ?? '', rows: placed(rows, teamsOf(f), lists), ...(me ? { counted: { team: me.abbr, results: { ...(f.results ?? {}) } } } : {}) } };
 }
 
 export interface RealCompare {

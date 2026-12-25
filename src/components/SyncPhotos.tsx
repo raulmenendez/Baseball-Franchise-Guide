@@ -3,10 +3,10 @@ import { Camera, ChevronDown, Images, ListOrdered, Loader2, TriangleAlert, Users
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FREE_AGENT, type Franchise, type Player, type Position } from '../types';
-import { myTeam, nickname, rivalTeams, teamByAbbr } from '../league';
+import { myTeam, nickname, rivalTeams, teamByAbbr, teamsOf } from '../league';
 import { shortDate, type Schedule } from '../schedule';
 import { readSyncPhoto, type PhotoRead, type ResultRow, type StandRow } from '../photoSync';
-import { saveRows, withRows } from '../saveStandings';
+import { placed, saveRows, withRows } from '../saveStandings';
 import { matchPlayer } from '../players';
 import { newId } from '../storage';
 import TeamSelect from './TeamSelect';
@@ -70,6 +70,8 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
   const saved = saveRows(franchise, games) ?? {};
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [stand, setStand] = useState<StandRow[]>([]);
+  /** Teams of each photo of the standings, from top to bottom: level teams are saved in that order. */
+  const [tables, setTables] = useState<string[][]>([]);
   const [results, setResults] = useState<ResultRow[]>([]);
   const [rosters, setRosters] = useState<{ team: string; rows: PhotoRead['roster']; lineups?: PhotoRead['lineups'] }[]>([]);
   const [use, setUse] = useState<Record<Kind, boolean>>({ standings: true, results: true, calendar: true, roster: true });
@@ -91,7 +93,10 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
   const patch = (i: number, p: Partial<Photo>) => setPhotos((prev) => prev.map((x, j) => (j === i ? { ...x, ...p } : x)));
 
   const take = (read: PhotoRead) => {
-    if (read.kind === 'standings') setStand((prev) => [...prev.filter((x) => !read.standings.some((r) => r.abbr === x.abbr)), ...read.standings]);
+    if (read.kind === 'standings') {
+      setStand((prev) => [...prev.filter((x) => !read.standings.some((r) => r.abbr === x.abbr)), ...read.standings]);
+      setTables((prev) => [...prev, read.standings.map((r) => r.abbr)]);
+    }
     if (read.kind === 'results' || read.kind === 'calendar') setResults((prev) => [...prev, ...read.results.filter((r) => !prev.some((x) => x.key === r.key))]);
     if (read.kind === 'roster') {
       const { franchise: f, games: gs } = latest.current;
@@ -164,10 +169,11 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
     let n = 0;
     if (use.standings && standToSave.length) {
       const rows = Object.fromEntries(standToSave.map((r) => [r.abbr, [r.w, r.l] as [number, number]]));
+      const lists = tables.map((l) => l.filter((x) => rows[x]));
       // A photo with your team says how many of your games it holds; without it, the results noted so far count as held.
       f = me && rows[me.abbr]
-        ? { ...f, saveStandings: { date: franchise.currentDate ?? '', rows: { ...franchise.saveStandings?.rows, ...rows } } }
-        : withRows(f, { ...saved, ...rows });
+        ? { ...f, saveStandings: { date: franchise.currentDate ?? '', rows: placed({ ...franchise.saveStandings?.rows, ...rows }, teamsOf(franchise), lists) } }
+        : withRows(f, { ...saved, ...rows }, lists);
       n += standToSave.length;
     }
     if (use.results && resultsToSave.length) {
