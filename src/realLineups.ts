@@ -3,7 +3,7 @@ import type { Franchise, Guest, Player } from './types';
 import { isMine } from './types';
 import { readLineupsScreen, type LineupsRow, type LineupsScreen } from './lineupsScreen';
 import { guestId, matchPlayer } from './players';
-import { DEFAULT_PREP, loadImage, preprocess, preprocessLocal, recognize, type OcrWord } from './ocr';
+import { DEFAULT_PREP, loadImage, recognizeNames, recognizeTable, type OcrWord } from './ocr';
 
 /** Real batting orders of the 2026 season (scripts/build-lineups.mjs), loaded when game day opens. */
 interface LineupFile { built: string; players: Record<string, [string, string]>; games: Record<string, [number, number, number[], number[]]> }
@@ -218,22 +218,27 @@ export async function readLineupPhoto(file: File, f: Franchise, rivalName: strin
 }
 
 /**
- * Two reads, keeping the best one for each team: one rule for light or dark text over the whole
- * photo, and one that decides it area by area (rows can be light or dark).
+ * Reads the photo as the basketball app does (the usual reading, then its three readings of loose
+ * names) and once more deciding light or dark text area by area, because here the selected batter
+ * is a light row on a dark screen. The best reading of each team wins.
  */
 export async function readLineupImage(img: HTMLImageElement, mine: Player[], theirs: Player[], all: Player[], side: Side, onProgress?: (p: number) => void) {
   const reads: Record<Side, OrderRead>[] = [];
-  for (const [i, canvas] of [() => preprocess(img, DEFAULT_PREP), () => preprocessLocal(img)].entries()) {
-    const { text, words } = await recognize(canvas(), (p) => onProgress?.((i + p) / 2));
-    // The game's Lineups screen of one team: its batting order, read row by row.
-    if (i === 0 && /\bBAT[S8]\b/i.test(text)) {
-      const ls = await readLineupsScreen(img, words, text);
-      if (ls) return isOrder(ls) ? orderFromRows(ls.rows, mine, theirs, all, side) : { mine: emptyOrder(), theirs: emptyOrder() };
-    }
+  const add = (words: OcrWord[]) => { reads.push(parseLineupRuns(wordRuns(words), mine, theirs, all)); };
+  const addTable = ({ text, words }: { text: string; words: OcrWord[] }) => {
+    add(words);
     // The text line by line has no places, so only the players of both teams can be told in it.
     const lines = text.split(/\r?\n/).map((l, y) => ({ x0: 0, x1: 0, y, h: 1, text: l }));
-    reads.push(parseLineupRuns(wordRuns(words), mine, theirs, all), parseLineupRuns(lines, mine, theirs, all));
+    reads.push(parseLineupRuns(lines, mine, theirs, all));
+  };
+  const tables = await recognizeTable(img, DEFAULT_PREP, (p) => onProgress?.(p * 0.4));
+  // The game's Lineups screen of one team: its batting order, read row by row.
+  for (const { text, words } of tables) if (/\bBAT[S8]\b/i.test(text)) {
+    const ls = await readLineupsScreen(img, words, text);
+    if (ls) return isOrder(ls) ? orderFromRows(ls.rows, mine, theirs, all, side) : { mine: emptyOrder(), theirs: emptyOrder() };
   }
+  tables.forEach(addTable);
+  for (const words of await recognizeNames(img, (p) => onProgress?.(0.4 + p * 0.6))) add(words);
   const best = (s: Side) => {
     const own = new Set((s === 'mine' ? mine : theirs).map((p) => p.id));
     const hits = (r: OrderRead) => r.ids.filter((id) => own.has(id)).length;
