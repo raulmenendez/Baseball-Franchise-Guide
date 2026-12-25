@@ -94,6 +94,8 @@ export const EN: Record<string, string> = {
   'Empezar otra partida': 'Start another save',
   'Empiezan los playoffs': 'Postseason begins',
   'En casa': 'Home',
+  'Visitante': 'Visitor',
+  '{i} de {n}': '{i} of {n}',
   'En casa contra': 'At home vs',
   'En la primera temporada el juego sigue el calendario real. Pon el día de tu partida y te digo qué toca.': 'In the first season the game follows the real schedule. Set the day your save is on and I’ll tell you what’s next.',
   'En la primera temporada tu partida juega el calendario real de 2026. La app te dice qué toca cada día, cómo va tu equipo frente a la realidad y te ayuda con fichajes, traspasos y el draft.':
