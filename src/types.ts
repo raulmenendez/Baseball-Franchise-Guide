@@ -92,9 +92,16 @@ export interface PlayoffGame { date: string; team: string; rival: string; away: 
 export interface SavePlayoffs {
   /**
    * Teams by seed (6 per league, '' = unknown). Until there are, the bracket follows the standings;
-   * they are fixed when you note the first result or correct them.
+   * they are noted with the first result or when you correct them.
    */
   seeds?: Partial<Record<LeagueKey, string[]>>;
+  /**
+   * The seeds were noted along with a result, not corrected by hand: the bracket still follows the
+   * standings, and these are only used when the standings no longer have the whole league.
+   */
+  auto?: boolean;
+  /** Seeds the standings gave when you corrected yours (or chose to keep them), not to ask again. */
+  seen?: Partial<Record<LeagueKey, string[]>>;
   /** Games won by each team, by series key (see src/playoffs.ts). */
   series?: Record<string, { a: string; b: string; x: number; y: number }>;
   /** Games of your own series. */
@@ -169,6 +176,7 @@ export interface Franchise {
   /** Standings of your save, read from a photo or typed: W-L by team abbreviation */
   saveStandings?: {
     date: string;
+    /** In the order of the table: the app does not know the game's tiebreakers, so level teams keep the order they have here (see src/saveStandings.ts). */
     rows: Record<string, [number, number]>;
     /** Your team's results that `rows` already count (set when typed by hand); later ones are added on top. */
     counted?: { team: string; results: Record<string, [number, number]> };

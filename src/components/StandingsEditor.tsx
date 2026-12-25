@@ -1,9 +1,9 @@
-import { X } from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Franchise } from '../types';
-import { nickname, teamsOf } from '../league';
-import { withRows } from '../saveStandings';
+import { nickname, teamByAbbr, teamsOf } from '../league';
+import { tiedWith, withRows } from '../saveStandings';
 import TeamBadge from './TeamBadge';
 import { t } from '../i18n';
 
@@ -32,13 +32,24 @@ export default function StandingsEditor({ franchise, rows, only, onChange, onClo
   const bad = teams.some((x) => wrong(x.abbr));
   const had = teams.some((x) => rows[x.abbr]);
 
+  // Correcting one team: the ones level with it (with the W-L typed here), to put them in the game's order.
+  const [order, setOrder] = useState<string[] | null>(null);
+  const typed = only ? draft[only] : undefined;
+  const tied = only && typed?.[0] && typed[1] && !wrong(only) ? tiedWith({ ...rows, [only]: [Number(typed[0]), Number(typed[1])] }, teamsOf(franchise), only) : null;
+  const level = tied && order && order.length === tied.abbrs.length && order.every((x) => tied.abbrs.includes(x)) ? order : tied?.abbrs ?? [];
+  const move = (i: number, by: number) => {
+    const next = [...level];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    setOrder(next);
+  };
+
   const store = (values: Record<string, [string, string]>) => {
     const next = { ...rows };
     for (const [abbr, [w, l]] of Object.entries(values)) {
       if (w && l) next[abbr] = [Number(w), Number(l)];
       else delete next[abbr];
     }
-    onChange(withRows(franchise, next));
+    onChange(withRows(franchise, next, order && level === order ? [order] : []));
     onClose();
   };
   const clear = () => store(Object.fromEntries(teams.map((x) => [x.abbr, ['', '']])));
@@ -71,6 +82,27 @@ export default function StandingsEditor({ franchise, rows, only, onChange, onClo
               </ul>
             </section>
           ))}
+          {tied && level.length > 1 && (
+            <section className="sy-tied">
+              <h3 className="st-div">{t('Empatados')}</h3>
+              <p className="calsub">{t('Ponlos en el orden que sale en tu partida.')}</p>
+              <ol className="sy-rows">
+                {level.map((abbr, i) => {
+                  const team = teamByAbbr(franchise, abbr);
+                  const name = team ? nickname(team) : abbr;
+                  return (
+                    <li key={abbr} className={abbr === only ? 'me' : ''}>
+                      <span className="sy-n">{tied.first + i}</span>
+                      <TeamBadge team={team} size="sm" />
+                      <span className="sy-team">{name}</span>
+                      <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('Subir a {team}', { team: name })}><ChevronUp size={20} aria-hidden /></button>
+                      <button type="button" disabled={i === level.length - 1} onClick={() => move(i, 1)} aria-label={t('Bajar a {team}', { team: name })}><ChevronDown size={20} aria-hidden /></button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          )}
           {bad && <p className="sy-hint">{t('Revisa los equipos marcados: faltan ganados o perdidos, o suman más de 162 partidos.')}</p>}
         </div>
         <div className="sy-foot">

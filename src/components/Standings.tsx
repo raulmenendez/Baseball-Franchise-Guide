@@ -14,7 +14,7 @@ import { compareWithReal, saveRows, type RealCompare } from '../saveStandings';
 import { leaguePlaces, markRealSeen, newResults, placeChanges, readRealSeen } from '../realNews';
 import { badgeText } from '../badges';
 import { isFirstSeason } from '../season';
-import { playoffsStart } from '../playoffs';
+import { linesOf, playoffsStart } from '../playoffs';
 import { MyPlayoffs, RealPlayoffs } from './Playoffs';
 import { MyResults, RealResults } from './StandingsResults';
 import { t } from '../i18n';
@@ -220,11 +220,12 @@ function MyLeague({ franchise, schedule, save, mode, divisions, onEdit }: {
   const compared = teams.filter((x) => save[x.abbr]).map((x) => compareWithReal(save[x.abbr], schedule[x.abbr])).filter((c): c is RealCompare => !!c);
   const close = compared.filter((c) => Math.abs(c.diff) <= 5).length;
   const card = (list: LeagueTeam[], league: string) => {
-    const rows = list.filter((x) => save[x.abbr]).map((x) => ({ abbr: x.abbr, w: save[x.abbr][0], l: save[x.abbr][1], cmp: compareWithReal(save[x.abbr], schedule[x.abbr]) })).sort(byPct);
+    // From the save's rows, not the list of teams: their order settles the ties, as in the bracket.
+    const rows = linesOf(save).filter((r) => list.some((x) => x.abbr === r.abbr)).map((r) => ({ ...r, cmp: compareWithReal([r.w, r.l], schedule[r.abbr]) })).sort(byPct);
     const missing = list.filter((x) => !save[x.abbr]);
     // Playoff places only when the whole league is there (a photo may show one division).
     const whole = teams.filter((x) => x.league === league);
-    const places = whole.every((x) => save[x.abbr]) ? playoffPlaces(whole.map((x) => ({ abbr: x.abbr, w: save[x.abbr][0], l: save[x.abbr][1] })), teams, league) : {};
+    const places = whole.every((x) => save[x.abbr]) ? playoffPlaces(linesOf(save), teams, league) : {};
     return (
       <>
         {rows.length > 0 && <MyTable franchise={franchise} rows={rows} places={places} cut={mode !== 'div'} onEdit={onEdit} />}
@@ -257,7 +258,7 @@ function MyLeague({ franchise, schedule, save, mode, divisions, onEdit }: {
         {compared.length > 0 && `${compared.some((c) => c.partial)
           ? t('«Real»: el equipo real tras los mismos partidos; si lleva menos, el ± se ajusta a los tuyos.')
           : t('«Real»: el equipo real tras el mismo número de partidos. ±: victorias por encima o por debajo.')} `}
-        {t('¿Algún dato mal? Toca el equipo para corregirlo.')}
+        {t('¿Algún dato mal, o empatados en otro orden? Toca el equipo para corregirlo.')}
       </p>
       {compared.length > 0 && (
         <section className="st-card st-alike">
