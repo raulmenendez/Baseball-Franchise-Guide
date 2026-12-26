@@ -173,8 +173,9 @@ export function MyResults({ franchise, schedule, today, records, onChange }: {
 }) {
   const me = myTeam(franchise)?.abbr;
   const games = useMemo(() => (me ? schedule[me] ?? [] : []), [schedule, me]);
-  const days = useMemo(() => [...new Set(games.map((g) => g.date))], [games]);
-  // Where your save is: your last game up to its day.
+  // Your days and the day of your save, when the others play and you do not.
+  const days = useMemo(() => [...new Set([...games.map((g) => g.date), ...(fixturesOn(schedule, today).length ? [today] : [])])].sort(), [games, schedule, today]);
+  // Where your save is: its day or the last one with games before it.
   const home = useMemo(() => days.filter((d) => d <= today).pop() ?? days[0], [days, today]);
   const [day, setDay] = useState(home);
   useEffect(() => setDay(home), [home]);
@@ -183,11 +184,12 @@ export function MyResults({ franchise, schedule, today, records, onChange }: {
   if (!day) return <p className="muted">{t('No hay partidos.')}</p>;
   const own = games.filter((g) => g.date === day);
   const others = fixturesOn(schedule, day).filter((g) => g.away !== me && g.home !== me);
+  const n = own.length + others.length;
   const played = (d: string) => games.some((g) => g.date === d && savedResult(franchise, g));
   return (
     <>
       <WeekStrip days={days} day={day} onPick={setDay} isPlayed={played} />
-      <DayHeading day={day} note={others.length > 0 ? t('{n} partidos', { n: own.length + others.length }) : `${own.length === 1 ? t('Tu partido') : t('Tus {n} partidos', { n: own.length })}${played(day) ? '' : ` · ${t('por jugar')}`}`}
+      <DayHeading day={day} note={others.length > 0 ? (n === 1 ? t('1 partido') : t('{n} partidos', { n })) : `${own.length === 1 ? t('Tu partido') : t('Tus {n} partidos', { n: own.length })}${played(day) ? '' : ` · ${t('por jugar')}`}`}
         back={day !== home ? { label: t('Volver a tu día'), go: () => setDay(home) } : undefined} />
       <div className="st-results">
         {own.map((g) => <MyGame key={g.n} franchise={franchise} g={g} me={me} past={day < today} records={records} onScore={() => setScoring(g)} />)}
