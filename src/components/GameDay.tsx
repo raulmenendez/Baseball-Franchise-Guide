@@ -1,11 +1,11 @@
 import { findByName, lineupKey, loadLineups, norm, readLineupPhoto, realLineup, type RealLineup } from '../realLineups';
 import { Ic, Baseball } from './Icon';
-import { ArrowLeftRight, CalendarDays, Camera, Images, ListOrdered, PenLine, Star } from 'lucide-react';
+import { ArrowLeftRight, CalendarDays, Camera, ChevronLeft, ChevronRight, Images, ListOrdered, PenLine, Star } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { FREE_AGENT, RETIRED, type Franchise, type Player } from '../types';
 import { myTeam, nickname, teamByAbbr, teamsOf, type LeagueTeam } from '../league';
 import { MIN_GAMES, gameHeadline, type Standing } from '../headline';
-import { linesOf } from '../playoffs';
+import { linesOf, playoffsOf, type Series } from '../playoffs';
 import { byPct } from '../realLeague';
 import { OPENING_DAY, gameKey, loadSchedule, realResult, record, shortDate, weekday, type Game, type Schedule } from '../schedule';
 import { battingOrder, gameKeys, lineupDuels, namedOnly, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type DuelSource, type Key } from '../gameday';
@@ -19,7 +19,8 @@ import { FranchiseBadge } from './Stars';
 import { leagueStars } from '../stars';
 import { saveRows } from '../saveStandings';
 import { myPlayoffs, playoffHeadline, type MyPlayoffs } from '../myPlayoffs';
-import { MySeriesSheet, PlayoffsCard, titleOf } from './Playoffs';
+import { MySeriesSheet, titleOf } from './Playoffs';
+import { OtherSeries, RunCard, SeriesStrip } from './PlayoffRun';
 import ScoreSheet from './ScoreSheet';
 import SeasonCalendar from './SeasonCalendar';
 import SyncPhotos from './SyncPhotos';
@@ -99,7 +100,10 @@ function standingOf(f: Franchise, rows: Record<string, [number, number]> | undef
 }
 
 /** The header of a game, shared with the other sports: here goes what baseball puts in it. */
-function MatchHeader({ franchise, m, label, action, onScore }: { franchise: Franchise; m: Matchup; label: string; action?: ReactNode; onScore: () => void }) {
+function MatchHeader({ franchise, m, label, action, below, seriesScore, onScore }: {
+  franchise: Franchise; m: Matchup; label: string; action?: ReactNode; /** Under the score: the games of the series */ below?: ReactNode;
+  /** The next game of a series shows its wins as the score, and no more facts */ seriesScore?: boolean; onScore?: () => void;
+}) {
   const logos = useLogos();
   if (!m.game || !m.me) return null;
   const g = m.game;
@@ -131,13 +135,13 @@ function MatchHeader({ franchise, m, label, action, onScore }: { franchise: Fran
       action={action}
       me={{ name: nickname(m.me), abbr: m.me.abbr, logo: logos[m.me.abbr], color: m.me.color ?? '', color2: m.me.color2, home: !g.away, record: recordOf(m.me.abbr, mine), average: myAvg ?? undefined }}
       rival={{ name: m.rival ? nickname(m.rival) : g.rival, abbr: g.rival, logo: logos[g.rival], color: m.rival?.color ?? '', color2: m.rival?.color2, home: g.away, record: recordOf(g.rival, rf.w + rf.l ? [rf.w, rf.l] : undefined), average: theirAvg ?? undefined }}
-      score={r ? [r[0], r[1]] : undefined}
+      score={r ? [r[0], r[1]] : seriesScore ? spot?.before : undefined}
       onScore={onScore}
+      below={below}
       resultIcon={<Ic as={PenLine} />}
-      facts={spot ? <>
-        <span>{titleOf(spot.series)}</span>
+      facts={seriesScore ? undefined : spot ? (
         <span>{t('Serie')}: <b>{(spot.series.a === m.me.abbr ? [spot.series.x, spot.series.y] : [spot.series.y, spot.series.x]).join('-')}</b></span>
-      </> : <>
+      ) : <>
         <span>{t('En la vida real')}: {real ? <b className={real[0] > real[1] ? 'w' : 'l'}>{real[0] > real[1] ? t('G') : t('P')} {real[0]}-{real[1]}</b> : '—'}{m.series!.n > 1 && <> <span>({t('{i} de {n}', { i: m.series!.i, n: m.series!.n })})</span></>}</span>
         {myAvg === null && <span>{t('Añade tu plantilla')}</span>}
         <span>{t('Serie real')}: <b>{m.series!.real.w}-{m.series!.real.l}</b></span>
@@ -561,6 +565,59 @@ function KeyLine({ k }: { k: Key }) {
   return <p className={`keyline ${k.tone}`}><span aria-hidden>{k.tone === 'good' ? '▲' : k.tone === 'bad' ? '▼' : 'ℹ'}</span> {k.text}</p>;
 }
 
+/** Under the score of the Agenda card, as in the basketball app: the full preview, in your team's colour, and noting the result. */
+function CardActions({ onPreview, onNote, note }: { onPreview: () => void; onNote: () => void; note: ReactNode }) {
+  return (
+    <div className="gd-actions">
+      <button type="button" className="go" onClick={onPreview}>{t('Previa completa')}<ChevronRight size={16} aria-hidden /></button>
+      <button type="button" onClick={onNote}>{note}</button>
+    </div>
+  );
+}
+
+const shortDay = (g: Game, day: string) => (g.date === day ? t('Hoy') : `${Number(g.date.slice(8))}/${Number(g.date.slice(5, 7))}`);
+
+/**
+ * Your playoffs (Agenda, and Game Day when there is no game to preview): the next game of your series with
+ * the button to note it, or where you are in them; below, the other series.
+ */
+export function PlayoffCard({ franchise, schedule, playoffs, rows, onChange, onOpen, onBracket }: {
+  franchise: Franchise; schedule: Schedule; playoffs: MyPlayoffs; rows?: Record<string, [number, number]>; onChange: (f: Franchise) => void; onOpen: () => void; onBracket: () => void;
+}) {
+  const m = useMatchup(franchise, schedule, null, playoffs);
+  const stars = useFranchiseIds(franchise);
+  const [open, setOpen] = useState<{ key: string; noting?: boolean } | null>(null);
+  if (!m.me) return null;
+  const { run, bracket, next } = playoffs;
+  const { series } = run;
+  const openSeries = (s: Series) => setOpen({ key: s.key });
+  const strip = series && run.rival && <SeriesStrip playoffs={playoffs} series={series} dayLabel={(g) => shortDay(g, m.day)} onOpen={() => openSeries(series)} />;
+  const saved = playoffsOf(franchise);
+  const seedsByHand = !!saved.seeds && !saved.auto;
+  const { ca, cb } = sideColors(m.me, m.rival);
+  return (
+    <>
+      {next && series && m.game ? (
+        <section className="gdcard" aria-label={titleOf(series)}>
+          <MatchHeader franchise={franchise} m={m} label={gameLabel(m.game, m.day)} seriesScore action={<button onClick={onBracket}>{t('Cuadro')}<ChevronRight aria-hidden /></button>} />
+          <CardActions onPreview={onOpen} onNote={() => setOpen({ key: series.key, noting: true })} note={t('Apuntar partido {n}', { n: m.spot!.n })} />
+          {strip}
+          {m.spot!.n === 1 && run.path.filter(Boolean).length === 1 && !seedsByHand && (
+            <p className="pr-seeds">{t('Rival según tu clasificación.')} <button className="st-link" onClick={onBracket}>{t('¿No es este? Corrige los puestos')}</button></p>
+          )}
+          {(m.sp!.mine || m.sp!.theirs) && (
+            <div className="gd-sp"><Starters franchise={franchise} m={m} ca={ca} cb={cb} stars={stars} onChange={onChange}><span className="gd-sec"><Ic as={Star} />{t('Abridores probables')}</span></Starters></div>
+          )}
+          {m.duels!.filter((d) => d.mine || d.theirs).length >= 3 && <MatchupStrip duels={m.duels!} ca={ca} cb={cb} onOpen={onOpen} />}
+          {m.keys![0] && <div className="gd-key"><KeyLine k={m.keys![0]} /></div>}
+        </section>
+      ) : <RunCard franchise={franchise} me={m.me.abbr} playoffs={playoffs} strip={strip} onChange={onChange} onBracket={onBracket} />}
+      {run.stage !== 'unknown' && <OtherSeries franchise={franchise} run={run} bracket={bracket} onOpen={openSeries} />}
+      {open && <MySeriesSheet key={open.key} franchise={franchise} seriesKey={open.key} rows={rows} noting={open.noting} follow onChange={onChange} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
 /** The game in the Agenda: header, the duels at a glance, a key and the next games. */
 export function GameDayCard({ franchise, schedule, onChange, onOpen, onOpenCalendar }: {
   franchise: Franchise; schedule: Schedule; onChange: (f: Franchise) => void; onOpen: () => void; onOpenCalendar: () => void;
@@ -575,9 +632,10 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen, onOpenCalen
   const { ca, cb } = sideColors(m.me, m.rival);
   const shown = m.duels!.filter((d) => d.mine || d.theirs);
   return (
-    <section className="gdcard" aria-label={t('Día de partido')}>
-      <MatchHeader franchise={franchise} m={m} label={gameLabel(m.game, m.day)} onScore={() => setScoring(true)}
+    <section className="gdcard" aria-label="Game Day">
+      <MatchHeader franchise={franchise} m={m} label={gameLabel(m.game, m.day)}
         action={<button onClick={onOpenCalendar}><Ic as={CalendarDays} />{t('Calendario')}</button>} />
+      <CardActions onPreview={onOpen} onNote={() => setScoring(true)} note={<><PenLine size={16} aria-hidden />{m.resultOf(m.game) ? t('Cambiar') : t('Resultado')}</>} />
       {(m.sp!.mine || m.sp!.theirs) && (
         <div className="gd-sp">
           <Starters franchise={franchise} m={m} ca={ca} cb={cb} stars={stars} onChange={onChange}>
@@ -608,48 +666,7 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen, onOpenCalen
           </ul>
         </div>
       )}
-      <div className="gd-foot"><button className="gd-go" onClick={onOpen}>{t('Previa completa')} ›</button></div>
       {scoring && <ScoreSheet franchise={franchise} games={m.games} game={m.game} onChange={onChange} onClose={() => setScoring(false)} />}
-    </section>
-  );
-}
-
-/** Your next games in a row, to jump between previews; the calendar itself is the Agenda's. */
-function GamesStrip({ franchise, m, onPick, onCalendar }: { franchise: Franchise; m: Matchup; onPick: (key: string) => void; onCalendar: () => void }) {
-  const ref = useRef<HTMLUListElement>(null);
-  const from = Math.max(0, m.games.findIndex((g) => m.game && gameKey(g) === gameKey(m.game)) - 2);
-  const list = m.games.slice(from, from + 14);
-  const logos = useLogos();
-  const withLogos = list.some((g) => logos[g.rival]);
-  const rec = m.playoffs && m.me ? m.playoffs.recordOf(m.me.abbr).join('-') : (({ w, l }) => `${w}-${l}`)(record(m.games, m.resultOf));
-  useEffect(() => { ref.current?.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [m.game]);
-  return (
-    <section className="gstrip" aria-label={t('Tus partidos')}>
-      <div className="gs-head">
-        <h2>{t('Próximos partidos')}</h2>
-        <span>{t(m.playoffs ? 'En playoffs' : 'Tu balance')} <b>{rec}</b></span>
-        <button onClick={onCalendar}><Ic as={CalendarDays} />{t('Calendario')}</button>
-      </div>
-      <ul className="gs-list" ref={ref}>
-        {list.map((g) => {
-          const r = teamByAbbr(franchise, g.rival);
-          const s = m.resultOf(g);
-          const on = !!m.game && gameKey(g) === gameKey(m.game);
-          return (
-            <li key={gameKey(g)}>
-              <button className={`gs-game ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => onPick(gameKey(g))}>
-                {withLogos
-                  ? <NextGame abbr={g.rival} name={r?.name} color={r?.color} color2={r?.color2} logo={logos[g.rival]} away={g.away} date={shortDate(g.date)} />
-                  : <>
-                    <span className="mini" style={{ background: r?.color, boxShadow: `inset 0 -2px 0 ${r?.color2}` }}>{g.away && <i>@</i>}{g.rival}</span>
-                    <small>{shortDate(g.date)}</small>
-                  </>}
-                {s && <b className={s[0] > s[1] ? 'w' : 'l'}>{s[0] > s[1] ? t('G') : t('P')} {s[0]}-{s[1]}</b>}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
     </section>
   );
 }
@@ -664,7 +681,7 @@ export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBrack
   if (shownDay !== franchise.currentDate) { setShownDay(franchise.currentDate); setPicked(null); }
   const me = myTeam(franchise)?.abbr;
   const rows = useMemo(() => (schedule ? saveRows(franchise, (me && schedule[me]) || []) : undefined), [franchise, schedule, me]);
-  const playoffs = useMemo(() => (schedule ? myPlayoffs(franchise, rows) : null), [franchise, schedule, rows]);
+  const playoffs = useMemo(() => (schedule ? myPlayoffs(franchise, rows, (me && schedule[me]) || []) : null), [franchise, schedule, rows, me]);
   const m = useMatchup(franchise, schedule, picked, playoffs);
   const stars = useFranchiseIds(franchise);
   const [scoring, setScoring] = useState(false);
@@ -673,20 +690,34 @@ export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBrack
   const head = (
     <>
       {showBack && <button className="backlink" onClick={onBack}>‹ {t('Agenda')}</button>}
-      <header className="pagehead hwhead"><small><Ic as={Baseball} />{t('Temporada')} {franchise.season}</small><h1>{t('Día de partido')}</h1></header>
+      <header className="pagehead hwhead"><small><Ic as={Baseball} />{t('Temporada')} {franchise.season}</small><h1>Game Day</h1></header>
     </>
   );
   if (!schedule) return <>{head}<p className="muted">{t('Cargando calendario…')}</p></>;
-  if (m.me && !m.game && playoffs) return <div className="gdpage hw">{head}<PlayoffsCard franchise={franchise} rows={rows} onOpen={onOpenBracket} /></div>;
+  if (m.me && !m.game && playoffs) return <div className="gdpage hw">{head}<PlayoffCard franchise={franchise} schedule={schedule} playoffs={playoffs} rows={rows} onChange={onChange} onOpen={onBack} onBracket={onOpenBracket} /></div>;
   if (!m.me || !m.game) return <>{head}<p className="card">{t('Tu equipo ya ha jugado sus 162 partidos.')}</p></>;
   const { ca, cb } = sideColors(m.me, m.rival);
   const hasRival = rivalPlayers(franchise, m.rival).length > 0;
+  // The arrows go through your games: the ones of the calendar, or those of your playoffs.
+  const at = m.games.indexOf(m.game);
+  const arrow = (g: Game | undefined, label: string, icon: ReactNode) => <button className="gd-arrow" disabled={!g} onClick={() => g && setPicked(gameKey(g))} aria-label={label}>{icon}</button>;
   return (
     <div className="gdpage hw">
-      {head}
-      <GamesStrip franchise={franchise} m={m} onPick={setPicked} onCalendar={() => setCalOpen(true)} />
+      <header className="gd-bar">
+        <div>
+          {showBack && <button className="gd-back" onClick={onBack}><ChevronLeft size={16} aria-hidden />{t('Agenda')}</button>}
+          <h1 className={showBack ? 'sr-only' : undefined}>Game Day</h1>
+        </div>
+        <div className="gd-step">
+          {arrow(m.games[at - 1], t('Partido anterior'), <ChevronLeft size={20} aria-hidden />)}
+          <span aria-live="polite">{m.spot ? t('Partido {n} de {total}', { n: m.spot.n, total: m.spot.series.need * 2 - 1 }) : gameLabel(m.game, m.day)}</span>
+          {arrow(m.games[at + 1], t('Partido siguiente'), <ChevronRight size={20} aria-hidden />)}
+        </div>
+        <button className="gd-cal" onClick={() => setCalOpen(true)} aria-label={t('Calendario')} title={t('Calendario')}><CalendarDays size={20} aria-hidden /></button>
+      </header>
       <section className="gdcard">
-        <MatchHeader franchise={franchise} m={m} label={gameLabel(m.game, m.day)} onScore={() => setScoring(true)} />
+        <MatchHeader franchise={franchise} m={m} label={gameLabel(m.game, m.day)} onScore={() => setScoring(true)}
+          below={playoffs && m.spot && <SeriesStrip playoffs={playoffs} series={m.spot.series} dayLabel={(g) => shortDay(g, m.day)} selected={gameKey(m.game)} onPick={setPicked} />} />
       </section>
 
       <section className="card">
@@ -734,7 +765,7 @@ export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBrack
         </div>
       </section>}
 
-      {scoring && m.spot && <MySeriesSheet key={m.spot.series.key} franchise={franchise} seriesKey={m.spot.series.key} rows={rows} onChange={onChange} onClose={() => setScoring(false)} />}
+      {scoring && m.spot && <MySeriesSheet key={m.spot.series.key} franchise={franchise} seriesKey={m.spot.series.key} rows={rows} noting={!m.resultOf(m.game)} onChange={onChange} onClose={() => setScoring(false)} />}
       {scoring && !m.spot && <ScoreSheet franchise={franchise} games={m.games} game={m.game} onChange={onChange} onClose={() => setScoring(false)} />}
       {calOpen && <SeasonCalendar franchise={franchise} schedule={schedule} onChange={(f) => { setPicked(null); onChange(f); }} onClose={() => setCalOpen(false)} />}
     </div>
