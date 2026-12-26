@@ -125,9 +125,11 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
         </div>}
       </section>
 
+      {playoffs && <PlayoffCard franchise={franchise} schedule={schedule} playoffs={playoffs} rows={rows} onChange={onChange} onOpen={onOpenGameDay} onBracket={openBracket} />}
+      {first && !playoffs && <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />}
+
       {pending && <PendingTasks franchise={franchise} onChange={onChange} day={day} pending={pending} index={moveIndex} hasGame={!!next} onOpen={onOpenMoves} />}
 
-      {playoffs && <PlayoffCard franchise={franchise} schedule={schedule} playoffs={playoffs} rows={rows} onChange={onChange} onOpen={onOpenGameDay} onBracket={openBracket} />}
       {/* Once your playoffs end, their card has the button */}
       {seasonIsOver(franchise) && stage !== 'missed' && stage !== 'out' && stage !== 'champion' && <CloseSeasonCard franchise={franchise} onChange={onChange} />}
 
@@ -150,7 +152,6 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
         </section>
       )}
 
-      {first && !playoffs && <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />}
       <SyncPhotos franchise={franchise} schedule={schedule} onChange={onChange} />
       <AdvisorCard franchise={franchise} onOpen={onOpenAdvisor} />
 

@@ -32,7 +32,7 @@ const MORE = 10;
 const FOLD_KEY = 'bfg-tasks-folded';
 const readFolded = () => { try { return localStorage.getItem(FOLD_KEY) === '1'; } catch { return false; } };
 
-/** Agenda, right under the day of your save: the real moves to copy before you play, today's and the overdue ones. */
+/** Agenda, under the game, as in the basketball app: the real moves to copy before you play, today's and the overdue ones. */
 export default function PendingTasks({ franchise, onChange, day, pending, index, hasGame, onOpen }: Props) {
   const [shown, setShown] = useState(SHOWN);
   const [folded, setFolded] = useState(readFolded);
