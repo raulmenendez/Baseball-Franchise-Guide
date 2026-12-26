@@ -285,7 +285,7 @@ export function MyPlayoffs({ franchise, rows, onChange }: { franchise: Franchise
       <>
         <section className="st-card st-empty">
           <h2>{t('El cuadro sale de tu clasificación')}</h2>
-          <p>{t('Lee una foto de la clasificación completa de cada liga o pon tú los seis puestos.')}</p>
+          <p>{t('Lee una foto del cuadro o de la clasificación completa de cada liga, o pon tú los seis puestos.')}</p>
           <button className="tool" onClick={() => setEditing(true)}><Ic as={ListOrdered} />{t('Poner los puestos')}</button>
         </section>
         {seedsSheet}
@@ -568,6 +568,32 @@ function GameForm({ franchise, rival, game, day: firstDay, home: firstHome, take
   );
 }
 
+/** The six teams of a league by seed. Choosing one that already has a seed swaps the two. */
+export function SeedPicks({ franchise, league, value, onChange }: { franchise: Franchise; league: LeagueKey; value: string[]; onChange: (v: string[]) => void }) {
+  const list = teamsOf(franchise).filter((x) => x.league === leagueName(league)).sort((a, b) => nickname(a).localeCompare(nickname(b)));
+  const seeds = Array.from({ length: SEEDS }, (_, i) => value[i] ?? '');
+  const pick = (i: number, id: string) => {
+    const next = [...seeds];
+    const at = id ? next.indexOf(id) : -1;
+    if (at >= 0) next[at] = next[i];
+    next[i] = id;
+    onChange(next);
+  };
+  return (
+    <>
+      {seeds.map((id, i) => (
+        <label key={i} className="po-pick">
+          <span>{i + 1}</span><Crest franchise={franchise} id={id || undefined} size={28} />
+          <select value={id} onChange={(e) => pick(i, e.target.value)} aria-label={t('Puesto {n}', { n: i + 1 })}>
+            <option value="">–</option>
+            {list.map((x) => <option key={x.abbr} value={x.abbr}>{nickname(x)}</option>)}
+          </select>
+        </label>
+      ))}
+    </>
+  );
+}
+
 /** The seeds of both leagues, to correct a tie the standings cannot break or to type them. */
 function SeedsSheet({ franchise, seeds, onSave, onReset, onClose }: {
   franchise: Franchise; seeds: Record<LeagueKey, string[]>; onSave: (s: Record<LeagueKey, string[]>) => void;
@@ -577,30 +603,13 @@ function SeedsSheet({ franchise, seeds, onSave, onReset, onClose }: {
   const [asking, setAsking] = useState(false);
   const full = (k: LeagueKey) => Array.from({ length: SEEDS }, (_, i) => seeds[k][i] ?? '');
   const [value, setValue] = useState<Record<LeagueKey, string[]>>({ A: full('A'), N: full('N') });
-  const list = teamsOf(franchise).filter((x) => x.league === leagueName(league)).sort((a, b) => nickname(a).localeCompare(nickname(b)));
-  // Choosing a team that already has a seed swaps the two.
-  const pick = (i: number, id: string) => setValue((v) => {
-    const next = [...v[league]];
-    const at = id ? next.indexOf(id) : -1;
-    if (at >= 0) next[at] = next[i];
-    next[i] = id;
-    return { ...v, [league]: next };
-  });
   return (
     <Sheet title={t('Puestos de playoffs')} onClose={onClose}>
       <p className="calsub">{t('Del 1 al 3, los campeones de división; del 4 al 6, los comodines. Si dos equipos están empatados, ponlos en el orden que sale en tu partida.')}</p>
       <div className="st-modes" role="tablist">
         {LEAGUE_KEYS.map((k) => <button key={k} type="button" role="tab" aria-selected={league === k} className={league === k ? 'on' : ''} onClick={() => setLeague(k)}>{t(leagueName(k))}</button>)}
       </div>
-      {value[league].map((id, i) => (
-        <label key={i} className="po-pick">
-          <span>{i + 1}</span><Crest franchise={franchise} id={id || undefined} size={28} />
-          <select value={id} onChange={(e) => pick(i, e.target.value)} aria-label={t('Puesto {n}', { n: i + 1 })}>
-            <option value="">–</option>
-            {list.map((x) => <option key={x.abbr} value={x.abbr}>{nickname(x)}</option>)}
-          </select>
-        </label>
-      ))}
+      <SeedPicks franchise={franchise} league={league} value={value[league]} onChange={(v) => setValue({ ...value, [league]: v })} />
       {asking ? (
         <>
           <p className="muted">{t('Se borrarán los puestos, los marcadores y los partidos de playoffs que has apuntado.')}</p>

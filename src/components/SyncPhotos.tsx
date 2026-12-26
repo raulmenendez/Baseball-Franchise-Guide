@@ -1,14 +1,17 @@
 import { Ic, Baseball } from './Icon';
-import { Camera, ChevronDown, Images, ListOrdered, Loader2, TriangleAlert, Users, X } from 'lucide-react';
+import { Camera, ChevronDown, Images, ListOrdered, Loader2, TriangleAlert, Trophy, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FREE_AGENT, type Franchise, type Player, type Position } from '../types';
 import { myTeam, nickname, rivalTeams, teamByAbbr, teamsOf } from '../league';
 import { shortDate, type Schedule } from '../schedule';
 import { readSyncPhoto, type PhotoRead, type ResultRow, type StandRow } from '../photoSync';
+import { bracketOf, fixScoreOf, joinReads, type BracketRead, type FixedScores } from '../bracketPhoto';
+import { LEAGUE_KEYS, SEEDS, allSeries, leagueName, playoffsOf, sameSeeds, saveBracket, saveSeeds, standingsSeeds } from '../playoffs';
 import { placed, saveRows, withRows } from '../saveStandings';
 import { matchPlayer } from '../players';
 import { newId } from '../storage';
+import { Crest, SeedPicks, nameOf, titleOf } from './Playoffs';
 import TeamSelect from './TeamSelect';
 import { t } from '../i18n';
 
@@ -43,7 +46,7 @@ export default function SyncPhotos({ franchise, schedule, onChange, compact = fa
             <span className="sb-icon" aria-hidden><Camera size={22} strokeWidth={2} /></span>
             <span className="sb-text">
               <b>{t('Sincroniza con fotos')}</b>
-              <small>{touch ? t('Haz una foto a la tele: clasificación, calendario, resultados o plantillas') : t('Clasificación, calendario, resultados y plantillas de tu partida, todo a la vez')}</small>
+              <small>{touch ? t('Haz una foto a la tele: clasificación, calendario, resultados, plantillas o playoffs') : t('Clasificación, calendario, resultados, plantillas y playoffs de tu partida, todo a la vez')}</small>
             </span>
           </button>
           {touch && <button className="sb-gallery" onClick={() => input.current?.click()}><Images size={20} strokeWidth={2} aria-hidden /><small>{t('Galería')}</small></button>}
@@ -74,8 +77,10 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
   const [tables, setTables] = useState<string[][]>([]);
   const [results, setResults] = useState<ResultRow[]>([]);
   const [rosters, setRosters] = useState<{ team: string; rows: PhotoRead['roster']; lineups?: PhotoRead['lineups'] }[]>([]);
-  const [use, setUse] = useState<Record<Kind, boolean>>({ standings: true, results: true, calendar: true, roster: true });
-  const [open, setOpen] = useState<Record<Kind, boolean>>({ standings: false, results: true, calendar: true, roster: false });
+  const [bracket, setBracket] = useState<BracketRead | null>(null);
+  const [scores, setScores] = useState<FixedScores>({});
+  const [use, setUse] = useState<Record<Kind, boolean>>({ standings: true, results: true, calendar: true, roster: true, playoffs: true });
+  const [open, setOpen] = useState<Record<Kind, boolean>>({ standings: false, results: true, calendar: true, roster: false, playoffs: false });
   const [done, setDone] = useState('');
   const touch = isTouch();
 
@@ -98,6 +103,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
       setTables((prev) => [...prev, read.standings.map((r) => r.abbr)]);
     }
     if (read.kind === 'results' || read.kind === 'calendar') setResults((prev) => [...prev, ...read.results.filter((r) => !prev.some((x) => x.key === r.key))]);
+    if (read.bracket) setBracket((prev) => joinReads(prev, read.bracket!));
     if (read.kind === 'roster') {
       const { franchise: f, games: gs } = latest.current;
       const next = gs.find((g) => g.date >= (f.currentDate ?? ''));
@@ -116,7 +122,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
         const { franchise: f, games: gs } = latest.current;
         const read = await readSyncPhoto(file, f, gs, (pr) => alive.current && patch(index, { progress: pr }));
         if (!alive.current) break;
-        const found = read.kind === 'standings' ? read.standings.length : read.kind === 'results' || read.kind === 'calendar' ? read.results.length : read.kind === 'roster' ? read.roster.length : 0;
+        const found = read.kind === 'standings' ? read.standings.length : read.kind === 'results' || read.kind === 'calendar' ? read.results.length : read.kind === 'roster' ? read.roster.length : read.bracket ? Object.keys(read.bracket.wins).length : 0;
         patch(index, { status: 'done', progress: 1, read, found });
         take(read);
       } catch {
@@ -162,7 +168,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
 
   const reading = photos.some((p) => p.status === 'waiting' || p.status === 'reading');
   const standToSave = stand.filter((r) => r.include);
-  const willApply = (use.standings && standToSave.length > 0) || (use.results && resultsToSave.length > 0) || (use.roster && rosterRows > 0);
+  const willApply = (use.standings && standToSave.length > 0) || (use.results && resultsToSave.length > 0) || (use.roster && rosterRows > 0) || (use.playoffs && !!bracket);
 
   const apply = () => {
     let f = { ...franchise };
@@ -179,6 +185,21 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
     if (use.results && resultsToSave.length) {
       f.results = { ...(f.results ?? {}), ...Object.fromEntries(resultsToSave.map((r) => [r.key, [r.mine, r.theirs] as [number, number]])) };
       n += resultsToSave.length;
+    }
+    if (use.playoffs && bracket) {
+      const was = playoffsOf(f);
+      const rows = saveRows(f, games);
+      const seeds = saveSeeds(was, rows, teamsOf(f));
+      const same = LEAGUE_KEYS.every((k) => sameSeeds(seeds[k], bracket.seeds[k]));
+      const now = allSeries(saveBracket(was, bracket.seeds));
+      const changed = allSeries(bracketOf(bracket, scores).bracket).filter((s, i) => s.x + s.y > 0 && (now[i].a !== s.a || now[i].b !== s.b || now[i].x !== s.x || now[i].y !== s.y));
+      f.playoffs = {
+        ...was,
+        // Other seeds than the ones of the standings are kept like the ones corrected by hand.
+        ...(same ? { seeds, auto: was.seeds ? was.auto : true } : { seeds: bracket.seeds, auto: false, seen: standingsSeeds(was, rows, teamsOf(f)) }),
+        series: { ...was.series, ...Object.fromEntries(changed.map((s) => [s.key, { a: s.a!, b: s.b!, x: s.x, y: s.y }])) },
+      };
+      n += changed.length + (same ? 0 : 1);
     }
     if (use.roster) for (const r of rosters) {
       const mine = r.team === '' || r.team === me?.name;
@@ -219,7 +240,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
   };
 
   const foundLabel = (p: Photo) =>
-    p.read?.kind === 'standings' ? t('{n} equipos leídos', { n: p.found })
+    p.read?.kind === 'standings' || p.read?.kind === 'playoffs' ? t('{n} equipos leídos', { n: p.found })
       : p.read?.kind === 'results' || p.read?.kind === 'calendar' ? t('{n} resultados leídos', { n: p.found })
         : p.read?.kind === 'roster' ? t('{n} jugadores leídos', { n: p.found })
           : t('No reconocida');
@@ -265,7 +286,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
           </div>
 
           {photos.some((p) => p.status === 'done' && !p.read?.kind) && (
-            <p className="sy-hint">{t('Una foto no se ha reconocido. Hazla más recta y cerca de la tele: la clasificación, el calendario con tus resultados o una plantilla.')}</p>
+            <p className="sy-hint">{t('Una foto no se ha reconocido. Hazla más recta y cerca de la tele: la clasificación, el calendario con tus resultados, una plantilla o el cuadro de playoffs.')}</p>
           )}
 
           {stand.length > 0 && (
@@ -327,6 +348,11 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
             </Section>
           )}
 
+          {bracket && (
+            <BracketReview franchise={franchise} read={bracket} fixed={scores} onRead={setBracket} onFix={setScores} all={open.playoffs} onAll={() => setOpen((o) => ({ ...o, playoffs: !o.playoffs }))}
+              on={use.playoffs} onToggle={(v) => setUse((u) => ({ ...u, playoffs: v }))} />
+          )}
+
           {rosters.length > 0 && (
             <Section icon={<Users size={16} aria-hidden />} title={t('Plantillas')}
               badge={{ text: t('{n} jugadores', { n: rosterRows }), tone: 'ok' }}
@@ -361,7 +387,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
             </Section>
           )}
 
-          {!reading && photos.length > 0 && !stand.length && !results.length && !rosters.length && (
+          {!reading && photos.length > 0 && !stand.length && !results.length && !rosters.length && !bracket && (
             <p className="error">{t('No he reconocido ninguna pantalla. Prueba con una foto más recta y cercana, sin reflejos.')}</p>
           )}
           <p className="small-print muted sy-note">{t('Las fotos se leen en tu dispositivo, gratis, y no se guardan ni se envían. La primera vez se descarga el lector (unos 7 MB).')}</p>
@@ -383,6 +409,50 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** The bracket of the photo: first the series to look at; every score and every team can be corrected. */
+function BracketReview({ franchise, read, fixed, onRead, onFix, all, onAll, on, onToggle }: {
+  franchise: Franchise; read: BracketRead; fixed: FixedScores; onRead: (r: BracketRead) => void; onFix: (f: FixedScores) => void; all: boolean; onAll: () => void; on: boolean; onToggle: (on: boolean) => void;
+}) {
+  const missing = read.leagues.reduce((n, k) => n + SEEDS - read.seeds[k].filter(Boolean).length, 0);
+  const [teams, setTeams] = useState(missing > 0);
+  const { bracket, doubtful } = bracketOf(read, fixed);
+  const list = allSeries(bracket).filter((s) => s.a && s.b);
+  const shown = all ? list : list.filter((s) => doubtful.includes(s.key));
+  return (
+    <Section icon={<Trophy size={16} aria-hidden />} title={t('Playoffs')} badge={missing ? { text: missing === 1 ? t('Falta 1 equipo') : t('Faltan {n} equipos', { n: missing }), tone: 'warn' } : doubtful.length ? { text: t('{n} por revisar', { n: doubtful.length }), tone: 'warn' } : { text: t('{n} series', { n: list.length }), tone: 'ok' }}
+      summary={t('Comprueba los marcadores con tu partida antes de aplicarlos.')} on={on} onToggle={onToggle}>
+      <ul className="sy-series">
+        {shown.map((s) => {
+          const score = (side: 'x' | 'y', id: string) => (
+            <select value={s[side]} aria-label={t('Victorias de {team}', { team: nameOf(franchise, id) })} onChange={(e) => {
+              const n = Number(e.target.value);
+              // Only one of the two can win it.
+              const other = Math.min(side === 'x' ? s.y : s.x, n === s.need ? s.need - 1 : s.need);
+              onFix(fixScoreOf(fixed, s, side === 'x' ? [n, other] : [other, n]));
+            }}>
+              {Array.from({ length: s.need + 1 }, (_, n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          );
+          return (
+            <li key={s.key} className={doubtful.includes(s.key) ? 'check' : ''}>
+              <small>{doubtful.includes(s.key) && <TriangleAlert size={13} aria-hidden />}{titleOf(s)}</small>
+              <div><Crest franchise={franchise} id={s.a} size={24} /><span>{nameOf(franchise, s.a)}</span>{score('x', s.a!)}<i aria-hidden>-</i>{score('y', s.b!)}<span>{nameOf(franchise, s.b)}</span><Crest franchise={franchise} id={s.b} size={24} /></div>
+            </li>
+          );
+        })}
+      </ul>
+      <MoreButton open={all} onClick={onAll}>{all ? t('Ver menos') : t('Ver las {n} series', { n: list.length })}</MoreButton>
+      <MoreButton open={teams} onClick={() => setTeams(!teams)}>{t('Corregir los puestos')}</MoreButton>
+      {teams && LEAGUE_KEYS.map((k) => (
+        <div key={k}>
+          <p className="sy-sum">{t(leagueName(k))}</p>
+          <SeedPicks franchise={franchise} league={k} value={read.seeds[k]} onChange={(v) => onRead({ ...read, seeds: { ...read.seeds, [k]: v } })} />
+        </div>
+      ))}
+    </Section>
   );
 }
 
@@ -424,4 +494,5 @@ const KIND_LABEL: Record<Kind, () => string> = {
   results: () => t('Resultados'),
   calendar: () => t('Calendario'),
   roster: () => t('Plantilla'),
+  playoffs: () => t('Playoffs'),
 };
