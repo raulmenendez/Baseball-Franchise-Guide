@@ -1,11 +1,12 @@
 import { Ic, Baseball } from './Icon';
-import { Camera, ChevronDown, Images, ListOrdered, Loader2, TriangleAlert, Trophy, Users, X } from 'lucide-react';
+import { CalendarDays, Camera, ChevronDown, Images, ListOrdered, Loader2, TriangleAlert, Trophy, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FREE_AGENT, type Franchise, type Player, type Position } from '../types';
 import { myTeam, nickname, rivalTeams, teamByAbbr, teamsOf } from '../league';
-import { shortDate, type Schedule } from '../schedule';
-import { readSyncPhoto, type PhotoRead, type ResultRow, type StandRow } from '../photoSync';
+import { putGames } from '../mySchedule';
+import { shortDate, weekday, type Schedule } from '../schedule';
+import { readSyncPhoto, type GameRow, type PhotoRead, type ResultRow, type StandRow } from '../photoSync';
 import { bracketOf, fixScoreOf, joinReads, type BracketRead, type FixedScores } from '../bracketPhoto';
 import { LEAGUE_KEYS, SEEDS, allSeries, leagueName, playoffsOf, sameSeeds, saveBracket, saveSeeds, standingsSeeds } from '../playoffs';
 import { placed, saveRows, withRows } from '../saveStandings';
@@ -14,6 +15,7 @@ import { resetStarters } from '../starters';
 import { newId } from '../storage';
 import { Crest, SeedPicks, nameOf, titleOf } from './Playoffs';
 import TeamSelect from './TeamSelect';
+import MatchupPick from './MatchupPick';
 import { t } from '../i18n';
 
 /** Phone or tablet: the photo buttons open the camera straight away. */
@@ -24,8 +26,8 @@ export const isTouch = () => typeof window !== 'undefined' && !!window.matchMedi
  * On a phone or tablet the camera opens straight away (with «Galería» beside it); on a PC, the files.
  * Several photos at once; the app tells which screen each one is and shows one review.
  */
-export default function SyncPhotos({ franchise, schedule, onChange, compact = false }: {
-  franchise: Franchise; schedule: Schedule; onChange: (f: Franchise) => void; compact?: boolean;
+export default function SyncPhotos({ franchise, schedule, onChange, compact = false, ask }: {
+  franchise: Franchise; schedule: Schedule; onChange: (f: Franchise) => void; compact?: boolean; /** What the button says when it asks for one screen */ ask?: { title: string; text: string };
 }) {
   const input = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -47,8 +49,8 @@ export default function SyncPhotos({ franchise, schedule, onChange, compact = fa
           <button className="sb-main" onClick={() => (touch ? camera : input).current?.click()}>
             <span className="sb-icon" aria-hidden><Camera size={22} strokeWidth={2} /></span>
             <span className="sb-text">
-              <b>{t('Sincroniza con fotos')}</b>
-              <small>{touch ? t('Haz una foto a la tele: clasificación, calendario, resultados, plantillas o playoffs') : t('Clasificación, calendario, resultados, plantillas y playoffs de tu partida, todo a la vez')}</small>
+              <b>{ask?.title ?? t('Sincroniza con fotos')}</b>
+              <small>{ask?.text ?? (touch ? t('Haz una foto a la tele: clasificación, calendario, resultados, plantillas o playoffs') : t('Clasificación, calendario, resultados, plantillas y playoffs de tu partida, todo a la vez'))}</small>
             </span>
           </button>
           {touch && <button className="sb-gallery" onClick={() => input.current?.click()}><Images size={20} strokeWidth={2} aria-hidden /><small>{t('Galería')}</small></button>}
@@ -78,6 +80,10 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
   /** Teams of each photo of the standings, from top to bottom: level teams are saved in that order. */
   const [tables, setTables] = useState<string[][]>([]);
   const [results, setResults] = useState<ResultRow[]>([]);
+  /** Games for your calendar, from the second season on */
+  const [calendar, setCalendar] = useState<GameRow[]>([]);
+  const [useCalendar, setUseCalendar] = useState(true);
+  const [allGames, setAllGames] = useState(false);
   const [rosters, setRosters] = useState<{ team: string; rows: PhotoRead['roster']; lineups?: PhotoRead['lineups'] }[]>([]);
   const [bracket, setBracket] = useState<BracketRead | null>(null);
   const [scores, setScores] = useState<FixedScores>({});
@@ -105,6 +111,8 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
       setTables((prev) => [...prev, read.standings.map((r) => r.abbr)]);
     }
     if (read.kind === 'results' || read.kind === 'calendar') setResults((prev) => [...prev, ...read.results.filter((r) => !prev.some((x) => x.key === r.key))]);
+    // Two photos of the same day: the reading that was clearer.
+    if (read.schedule) setCalendar((prev) => [...prev.filter((x) => !x.check || !read.schedule!.some((r) => r.date === x.date)), ...read.schedule!.filter((r) => !prev.some((x) => x.date === r.date && !x.check))].sort((a, b) => a.date.localeCompare(b.date)));
     if (read.bracket) setBracket((prev) => joinReads(prev, read.bracket!));
     if (read.kind === 'roster') {
       const { franchise: f, games: gs } = latest.current;
@@ -124,7 +132,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
         const { franchise: f, games: gs } = latest.current;
         const read = await readSyncPhoto(file, f, gs, (pr) => alive.current && patch(index, { progress: pr }));
         if (!alive.current) break;
-        const found = read.kind === 'standings' ? read.standings.length : read.kind === 'results' || read.kind === 'calendar' ? read.results.length : read.kind === 'roster' ? read.roster.length : read.bracket ? Object.keys(read.bracket.wins).length : 0;
+        const found = read.kind === 'standings' ? read.standings.length : read.kind === 'results' || read.kind === 'calendar' ? read.results.length + (read.schedule?.length ?? 0) + (read.known ?? 0) : read.kind === 'roster' ? read.roster.length : read.bracket ? Object.keys(read.bracket.wins).length : 0;
         patch(index, { status: 'done', progress: 1, read, found });
         take(read);
       } catch {
@@ -168,13 +176,24 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
   const resultsToSave = results.filter((r) => r.include && r.game);
   const rosterRows = rosters.reduce((n, r) => n + r.rows.filter((x) => x.include).length, 0);
 
+  const calendarToSave = calendar.filter((r) => r.include && r.rival);
+  const calendarDoubts = calendar.filter((r) => r.check);
+  const calendarShown = allGames ? calendar : [...calendarDoubts, ...calendar.filter((r) => !r.check)].slice(0, Math.max(4, calendarDoubts.length)).sort((a, b) => a.date.localeCompare(b.date));
+  const setRival = (date: string, p: Partial<GameRow>) => setCalendar((prev) => prev.map((r) => (r.date === date ? { ...r, ...p } : r)));
+
   const reading = photos.some((p) => p.status === 'waiting' || p.status === 'reading');
   const standToSave = stand.filter((r) => r.include);
-  const willApply = (use.standings && standToSave.length > 0) || (use.results && resultsToSave.length > 0) || (use.roster && rosterRows > 0) || (use.playoffs && !!bracket);
+  const willApply = (useCalendar && calendarToSave.length > 0) || (use.standings && standToSave.length > 0) || (use.results && resultsToSave.length > 0) || (use.roster && rosterRows > 0) || (use.playoffs && !!bracket);
 
   const apply = () => {
     let f = { ...franchise };
     let n = 0;
+    if (useCalendar && calendarToSave.length) {
+      f = putGames(f, Object.fromEntries(calendarToSave.map((r) => [r.date, { rival: r.rival, away: r.away, twice: r.was?.rival === r.rival && games.filter((g) => g.date === r.date).length > 1 }])));
+      const played = calendarToSave.flatMap((r) => (r.result ? [[`${r.date}-${r.rival}-1`, r.result] as const] : []));
+      if (played.length) f.results = { ...f.results, ...Object.fromEntries(played) };
+      n += calendarToSave.length;
+    }
     if (use.standings && standToSave.length) {
       const rows = Object.fromEntries(standToSave.map((r) => [r.abbr, [r.w, r.l] as [number, number]]));
       const lists = tables.map((l) => l.filter((x) => rows[x]));
@@ -245,6 +264,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
 
   const foundLabel = (p: Photo) =>
     p.read?.kind === 'standings' || p.read?.kind === 'playoffs' ? t('{n} equipos leídos', { n: p.found })
+      : p.read?.schedule ? t('{n} partidos leídos', { n: p.found })
       : p.read?.kind === 'results' || p.read?.kind === 'calendar' ? t('{n} resultados leídos', { n: p.found })
         : p.read?.kind === 'roster' ? t('{n} jugadores leídos', { n: p.found })
           : t('No reconocida');
@@ -291,6 +311,33 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
 
           {photos.some((p) => p.status === 'done' && !p.read?.kind) && (
             <p className="sy-hint">{t('Una foto no se ha reconocido. Hazla más recta y cerca de la tele: la clasificación, el calendario con tus resultados, una plantilla o el cuadro de playoffs.')}</p>
+          )}
+
+          {photos.some((p) => p.read?.known && !p.read.schedule?.length && !p.read.results.length) && (
+            <p className="sy-hint">{t('Los partidos de una foto ya están en tu calendario.')}</p>
+          )}
+
+          {calendar.length > 0 && (
+            <Section icon={<CalendarDays size={16} aria-hidden />} title={t('Calendario')}
+              badge={calendarDoubts.length ? { text: t('{n} por revisar', { n: calendarDoubts.length }), tone: 'warn' } : { text: calendarToSave.length === 1 ? t('1 partido') : t('{n} partidos', { n: calendarToSave.length }), tone: 'ok' }}
+              on={useCalendar} onToggle={setUseCalendar}>
+              <ul className="sy-rows sy-games">
+                {calendarShown.map((r) => (
+                  <li key={r.date} className={`${r.include || !r.rival ? '' : 'off'} ${r.check ? 'check' : ''}`}>
+                    <input type="checkbox" checked={r.include && !!r.rival} disabled={!r.rival} onChange={(e) => setRival(r.date, { include: e.target.checked })} aria-label={shortDate(r.date)} />
+                    <small>{weekday(r.date)} {shortDate(r.date)}</small>
+                    <MatchupPick franchise={franchise} rival={r.rival} away={r.away} onChange={(x) => setRival(r.date, { ...x, check: !x.rival, include: !!x.rival })} />
+                    {r.result ? <b className={r.result[0] > r.result[1] ? 'w' : 'l'}>{r.result[0] > r.result[1] ? t('G') : t('P')} {r.result[0]}-{r.result[1]}</b>
+                      : r.was && <small className="sy-was">{t('antes')} {r.was.away ? '@' : 'vs'} {r.was.rival}</small>}
+                  </li>
+                ))}
+              </ul>
+              {(calendar.length > calendarShown.length || allGames) && (
+                <MoreButton open={allGames} onClick={() => setAllGames(!allGames)}>
+                  {allGames ? t('Ver menos') : t('Ver los {n} partidos', { n: calendar.length })}
+                </MoreButton>
+              )}
+            </Section>
           )}
 
           {stand.length > 0 && (
@@ -391,7 +438,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
             </Section>
           )}
 
-          {!reading && photos.length > 0 && !stand.length && !results.length && !rosters.length && !bracket && (
+          {!reading && photos.length > 0 && !calendar.length && !photos.some((p) => p.read?.known) && !stand.length && !results.length && !rosters.length && !bracket && (
             <p className="error">{t('No he reconocido ninguna pantalla. Prueba con una foto más recta y cercana, sin reflejos.')}</p>
           )}
           <p className="small-print muted sy-note">{t('Las fotos se leen en tu dispositivo, gratis, y no se guardan ni se envían. La primera vez se descarga el lector (unos 7 MB).')}</p>

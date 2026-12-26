@@ -224,6 +224,18 @@ export async function recognizeRegion(img: HTMLImageElement, rect: { x: number; 
   }
 }
 
+/** How light a piece of the photo is, from 0 (black) to 255. */
+export function lightness(img: HTMLImageElement, rect: { x: number; y: number; w: number; h: number }): number {
+  const c = document.createElement('canvas');
+  c.width = c.height = 16;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, 16, 16);
+  const px = ctx.getImageData(0, 0, 16, 16).data;
+  let sum = 0;
+  for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+  return sum / 256;
+}
+
 /** Share of clearly green pixels in a region of the photo (the W triangle of a calendar square). */
 export function greenShare(img: HTMLImageElement, rect: { x: number; y: number; w: number; h: number }): number {
   const c = document.createElement('canvas');

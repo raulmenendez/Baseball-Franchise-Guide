@@ -3,7 +3,8 @@ import { ArrowDown, ArrowUp, BellRing, ChevronDown, Gamepad2, Globe, PenLine, Tr
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Franchise } from '../types';
 import { myTeam, nickname, teamByAbbr, teamsOf, type LeagueTeam } from '../league';
-import { OPENING_DAY, loadSchedule, longDate, shortDate, type Schedule } from '../schedule';
+import { OPENING_DAY, longDate, shortDate, type Schedule } from '../schedule';
+import { useSchedule } from '../mySchedule';
 import { byPct, gamesBehind, placesOf, playoffPlaces, realLines, realPower, resultDays, savePower, type PowerLine, type RealGame, type RealLine } from '../realLeague';
 import { teamOvrs } from '../advisor';
 import TeamBadge from './TeamBadge';
@@ -46,8 +47,7 @@ export function showBracket() {
 export default function Standings({ franchise, onChange, landed = false }: {
   franchise: Franchise; onChange: (f: Franchise) => void; /** The app opened here on its own: on the results of your save, whatever you looked at last */ landed?: boolean;
 }) {
-  const [schedule, setSchedule] = useState<Schedule | null>(null);
-  useEffect(() => { loadSchedule(franchise.season).then(setSchedule); }, [franchise.season]);
+  const schedule = useSchedule(franchise);
   const me = myTeam(franchise);
   const teams = teamsOf(franchise);
   const day = franchise.currentDate ?? OPENING_DAY;
@@ -61,7 +61,7 @@ export default function Standings({ franchise, onChange, landed = false }: {
     if (!inReal && day >= playoffsStart(franchise.season)) return 'playoffs';
     return landed ? 'results' : TABS.find((x) => x === stored(TAB_KEY)) ?? 'table';
   });
-  const tabs = first ? TABS : TABS.filter((x) => x !== 'results');
+  const tabs = first || (me && schedule?.[me.abbr]?.length) ? TABS : TABS.filter((x) => x !== 'results');
   const tab = tabs.includes(picked) ? picked : 'table';
   /** Editor open: every team, or just one. */
   const [editing, setEditing] = useState<{ only?: string } | null>(null);

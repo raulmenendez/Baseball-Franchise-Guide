@@ -4,14 +4,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Franchise } from '../types';
 import { myTeam, teamByAbbr, teamsOf, nickname } from '../league';
 import {
-  OPENING_DAY, addDays, keyDates, keyText, loadSchedule, longDate, shortDate,
-  type KeyDate, type Schedule,
+  OPENING_DAY, addDays, keyDates, keyText, longDate, shortDate,
+  type KeyDate,
 } from '../schedule';
+import { isWhole, useSchedule } from '../mySchedule';
 import TeamBadge from './TeamBadge';
 import SeasonCalendar from './SeasonCalendar';
 import { GameDayCard, PlayoffCard } from './GameDay';
 import { PlayoffPath } from './PlayoffRun';
 import SyncPhotos from './SyncPhotos';
+import UploadSchedule from './UploadSchedule';
 import PendingTasks from './PendingTasks';
 import type { PendingMoves } from '../badges';
 import { isKeyMove, moveTitle, undoMove, type MoveIndex, type MovesFile, type MovesSection } from '../moves';
@@ -32,9 +34,8 @@ interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: 
 const NO_MOVES: MovesFile['moves'] = [];
 
 export default function Agenda({ franchise, onChange, goTo, pending, file, moveIndex, onOpenMoves, onEvaluateTrade, onOpenGameDay, onOpenAdvisor, calendarSignal = 0 }: Props) {
-  const [schedule, setSchedule] = useState<Schedule | null>(null);
+  const schedule = useSchedule(franchise);
   const [calOpen, setCalOpen] = useState(false);
-  useEffect(() => { loadSchedule(franchise.season).then(setSchedule); }, [franchise.season]);
   // The centre button of the bottom bar opens the calendar when you are already on the agenda
   const firstSignal = useRef(calendarSignal);
   useEffect(() => { if (calendarSignal !== firstSignal.current) setCalOpen(true); }, [calendarSignal]);
@@ -126,7 +127,8 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
       </section>
 
       {playoffs && <PlayoffCard franchise={franchise} schedule={schedule} playoffs={playoffs} rows={rows} onChange={onChange} onOpen={onOpenGameDay} onBracket={openBracket} />}
-      {first && !playoffs && <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />}
+      {(first || next || isWhole(games)) && !playoffs && <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />}
+      {!first && !playoffs && <UploadSchedule franchise={franchise} schedule={schedule} onChange={onChange} onOpenCalendar={() => setCalOpen(true)} />}
 
       {pending && <PendingTasks franchise={franchise} onChange={onChange} day={day} pending={pending} index={moveIndex} hasGame={!!next} onOpen={onOpenMoves} />}
 
@@ -191,7 +193,7 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
 
       {!first && <section className="card clickable" onClick={() => setCalOpen(true)}>
         <h3 className="sectiontitle" style={{ margin: 0 }}><Ic as={CalendarDays} />{t('Calendario de la temporada')}</h3>
-        <p className="muted" style={{ margin: '0.3rem 0 0' }}>{t('Los hitos de la temporada: draft, All-Star, cierre de traspasos…')}</p>
+        <p className="muted" style={{ margin: '0.3rem 0 0' }}>{games.length ? t('Tus partidos y los hitos de la temporada. Desde ahí añades o cambias partidos.') : t('Los hitos de la temporada: draft, All-Star, cierre de traspasos…')}</p>
       </section>}
 
       {calOpen && <SeasonCalendar franchise={franchise} schedule={schedule} onChange={onChange} onClose={() => setCalOpen(false)} />}

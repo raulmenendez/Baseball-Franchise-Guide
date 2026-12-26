@@ -171,6 +171,8 @@ export interface Franchise {
   myTeamId?: string;
   /** Day your save is on (YYYY-MM-DD) */
   currentDate?: string;
+  /** Your calendar from the second season on, by team and day: «DET» at home, «@DET» away (see src/mySchedule.ts) */
+  schedule?: Record<string, Record<string, string>>;
   /** Results in your save, keyed by gameKey(): [your runs, rival runs] */
   results?: Record<string, [number, number]>;
   /** Standings of your save, read from a photo or typed: W-L by team abbreviation */
@@ -210,7 +212,7 @@ export interface Franchise {
   /** How the assistant weighs now vs. future */
   strategy?: Strategy;
   /** Seasons already played in this save */
-  past?: { season: number; team?: string; results?: Franchise['results']; saveStandings?: Franchise['saveStandings']; playoffs?: SavePlayoffs; /** Missing in seasons left behind without closing them */ closed?: ClosedSeason }[];
+  past?: { season: number; team?: string; schedule?: Franchise['schedule']; results?: Franchise['results']; saveStandings?: Franchise['saveStandings']; playoffs?: SavePlayoffs; /** Missing in seasons left behind without closing them */ closed?: ClosedSeason }[];
   /** Scout mode: tell me when the real season shows a new hidden gem */
   scout?: boolean;
   players: Player[];

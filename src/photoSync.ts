@@ -2,7 +2,7 @@
  * «Sincroniza con fotos»: reads photos of your save on the device (Tesseract OCR, free, nothing
  * is uploaded) and tells which screen each one is: standings, results of your games or a roster.
  */
-import { DEFAULT_PREP, greenShare, loadImage, prepScale, recognizeNames, recognizeRegion, recognizeTable, type OcrWord } from './ocr';
+import { DEFAULT_PREP, greenShare, lightness, loadImage, prepScale, recognizeNames, recognizeRegion, recognizeTable, type OcrWord } from './ocr';
 import { hasBothLeagues, looksLikeBracket, readBracket, type BracketRead } from './bracketPhoto';
 import { playoffsOf, saveSeeds } from './playoffs';
 import { saveRows } from './saveStandings';
@@ -10,6 +10,7 @@ import { readRoster, type OcrRow } from './rosterOcr';
 import { readLineupsScreen, type LineupsScreen } from './lineupsScreen';
 import { matchPlayer, teamOfNames } from './players';
 import { teamsOf, myTeam, nickname, type LeagueTeam } from './league';
+import { inSeason, ownCalendar } from './mySchedule';
 import { gameKey, type Game } from './schedule';
 import { FREE_AGENT, type Franchise } from './types';
 import { t } from './i18n';
@@ -21,11 +22,18 @@ export type ReadStatus = 'ok' | 'unchecked' | 'check';
 export interface StandRow { abbr: string; w: number; l: number; include: boolean; status?: ReadStatus; pct?: number; suggestion?: { w: number; l: number } }
 export interface ResultRow { key: string; game?: Game; date: string; rival: string; mine: number; theirs: number; include: boolean; raw: string; /** The W/L of the square doesn't match the score read: look at it. */ check?: boolean }
 
+/** A game for your calendar, from the second season on: new, or not as you have it. Played ones bring their result, yours first. */
+export interface GameRow { date: string; rival: string; away: boolean; result?: [number, number]; include: boolean; /** Not read clearly */ check: boolean; /** What your calendar has that day */ was?: Game }
+
 export interface PhotoRead {
   kind: PhotoKind | null;
   text: string;
   standings: StandRow[];
   results: ResultRow[];
+  /** Games for your calendar, from the second season on */
+  schedule?: GameRow[];
+  /** Games of your calendar that the photo confirms */
+  known?: number;
   roster: OcrRow[];
   /** Team whose roster it seems to be (a team name in the photo), if any */
   rosterTeam?: string;
@@ -330,13 +338,30 @@ function weekdayOf(word: string): number | null {
   return null;
 }
 
+/** Other ways the abbreviation of a team may be written. */
+const ALIASES: Record<string, string> = { AZ: 'ARI', TBR: 'TB', KCR: 'KC', SDP: 'SD', SFG: 'SF', WAS: 'WSH', CHW: 'CWS', OAK: 'ATH' };
+
+/** The rival written in a square («@NYY 5-3»). `near`: a team one letter away from what was read. */
+export function rivalIn(text: string, abbrs: string[]): { rival: string; at: boolean; near: boolean } | null {
+  for (const [, at, word] of text.toUpperCase().matchAll(/(@?)\s*([A-Z]{2,3})(?![A-Z])/g)) {
+    const rival = abbrs.includes(word) ? word : ALIASES[word];
+    if (rival && abbrs.includes(rival)) return { rival, at: !!at, near: false };
+    const near = word.length < 3 ? [] : abbrs.filter((x) => x.length === 3 && [...x].filter((c, i) => c !== word[i]).length === 1);
+    if (near.length === 1) return { rival: near[0], at: !!at, near: true };
+  }
+  return null;
+}
+
+/** A square of the calendar with its rival, played or not. */
+export interface CalendarSquare { day: number; date: string; rival: string; away: boolean; sure: boolean; result?: [number, number] }
+
 /**
  * The game's season calendar: a header with the seven days of the week over a month grid whose
  * squares may be light (away) or dark (home). The words of the whole photo give the grid (the
  * weekday header, the month, the footer under it); then each square is read on its own, with the
  * contrast of that square, for its rival and score (your runs first, as the game shows them).
  */
-export async function readCalendarGrid(img: HTMLImageElement, words: OcrWord[], year: number, month: number, onProgress?: (p: number) => void) {
+export async function readCalendarGrid(img: HTMLImageElement, words: OcrWord[], year: number, month: number, onProgress?: (p: number) => void, /** Teams that may be the rival */ abbrs: string[] = []) {
   const heads = words.map((w) => ({ w, d: weekdayOf(w.text) })).filter((x): x is { w: OcrWord; d: number } => x.d !== null);
   // The header row: the weekday words that sit on about the same line.
   const rowY = med(heads.map((x) => x.w.y0), 0);
@@ -370,6 +395,7 @@ export async function readCalendarGrid(img: HTMLImageElement, words: OcrWord[], 
   const rowH = fromFooter && Math.abs(fromFooter - guess) < guess * 0.2 ? fromFooter : guess;
 
   const scale = prepScale(img);
+  const squares: (CalendarSquare & { at: boolean; light: number })[] = [];
   const found: { day: number; date: string; mine: number; theirs: number; won?: boolean; raw: string; check?: boolean; doubt?: boolean }[] = [];
   let done = 0;
   // Every square is read where the month says it is; the day number printed in its corner then
@@ -386,6 +412,8 @@ export async function readCalendarGrid(img: HTMLImageElement, words: OcrWord[], 
     const rect = { x: (x0 + c * colW + colW * 0.15) / scale, y: (top + r * rowH + rowH * 0.3) / scale, w: (colW * 0.7) / scale, h: (rowH * 0.62) / scale };
     const text = await recognizeRegion(img, rect, '@ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-');
     onProgress?.(++done / days);
+    const who = rivalIn(text, abbrs);
+    if (who) squares.push({ day, date: iso(yr, month, day), rival: who.rival, away: who.at, at: who.at, sure: !who.near, light: lightness(img, rect) });
     const m = text.replace(/[Oo](?=\d)|(?<=\d)[Oo]/g, '0').match(/(\d{1,2})\s*-\s*(\d{1,2})/);
     if (!m) continue;
     const a = Number(m[1]), b = Number(m[2]);
@@ -398,16 +426,25 @@ export async function readCalendarGrid(img: HTMLImageElement, words: OcrWord[], 
     // the usual look-alikes (8/6, 8/3, 5/6…). Take the smallest change that agrees with the W/L.
     if (won !== mine > theirs) [mine, theirs] = fixScore(mine, theirs, won);
     found.push({ day, date: iso(yr, month, day), mine, theirs, won, raw: text.replace(/\s+/g, ' ').trim(), check: won !== a > b, doubt: won !== mine > theirs });
+    if (who) { squares[squares.length - 1].result = [mine, theirs]; if (won !== a > b) squares[squares.length - 1].sure = false; }
+  }
+  // Away games have a light square and an @, and home games a dark one: each clue checks the other.
+  const tone = (away: boolean) => med(squares.filter((s) => s.at === away).map((s) => s.light), NaN);
+  const [lightAway, darkHome] = [tone(true), tone(false)];
+  if (lightAway - darkHome > 40) for (const s of squares) {
+    s.away = s.light > (lightAway + darkHome) / 2;
+    if (s.away !== s.at) s.sure = false;
   }
   // The shift most day numbers agree on (0 when the grid was right).
   const votes = new Map<number, number>();
   for (const o of offsets) votes.set(o, (votes.get(o) ?? 0) + 1);
   const [shift, count] = [...votes.entries()].sort((p, q) => q[1] - p[1])[0] ?? [0, 0];
   if (shift !== 0 && count >= 3 && count >= offsets.length / 2) {
-    for (const g of found) g.date = iso(yr, month, g.day + shift);
-    return { month, shift, games: found.filter((g) => g.day + shift >= 1 && g.day + shift <= days) };
+    for (const g of [...found, ...squares]) g.date = iso(yr, month, g.day + shift);
+    const inMonth = (g: { day: number }) => g.day + shift >= 1 && g.day + shift <= days;
+    return { month, shift, games: found.filter(inMonth), squares: squares.filter(inMonth) };
   }
-  return { month, shift: 0, games: found };
+  return { month, shift: 0, games: found, squares };
 }
 
 /** Calendar results matched to your games (first game of the day not already taken). */
@@ -425,6 +462,18 @@ function calendarResults(found: { date: string; mine: number; theirs: number; ra
     if (game) taken.add(gameKey(game));
     const check = 'check' in r && !!r.check;
     return { key: game ? gameKey(game) : `cal-${i}-${r.date}`, game, date: r.date, rival: game?.rival ?? '?', mine: r.mine, theirs: r.theirs, include: !!game && !r.doubt, raw: `${r.date} ${r.raw}`, check };
+  });
+}
+
+/** Games read for your calendar, from the second season on: only the ones it does not have yet, or has in another way. */
+function calendarRows(found: CalendarSquare[], f: Franchise, games: Game[]): GameRow[] {
+  return found.flatMap((r) => {
+    const was = games.find((g) => g.date === r.date);
+    if (was && r.rival === was.rival && r.away === was.away) return [];
+    // Spring training is not in your season.
+    const counts = inSeason(f.season, r.date);
+    if (counts === false) return [];
+    return [{ date: r.date, rival: r.rival, away: r.away, result: r.result, check: !r.sure, include: !!counts, was }];
   });
 }
 
@@ -466,9 +515,17 @@ export async function readSyncPhoto(file: File, f: Franchise, games: Game[], onP
   const weekdays = Math.max(...reads.map((r) => new Set(r.words.map((w) => weekdayOf(w.text)).filter((d) => d !== null)).size));
   const table = weekdays < 5 && isStandings(standings, reads.map((r) => r.text).join('\n'));
   const year = Number(day.slice(0, 4)) || 2026, month = titleMonth(reads) ?? Number(day.slice(5, 7)) - 1;
+  const later = ownCalendar(f), me = myTeam(f)?.abbr;
   for (const { words } of table ? [] : reads) {
-    const grid = await readCalendarGrid(img, words, year, month, (p) => onProgress?.(0.5 + p * 0.5));
-    if (grid?.games.length) return { kind: 'calendar', text, standings: [], results: calendarResults(grid.games, games), roster: [] };
+    const grid = await readCalendarGrid(img, words, later ? f.season : year, month, (p) => onProgress?.(0.5 + p * 0.5), later ? teams.map((x) => x.abbr).filter((x) => x !== me) : []);
+    if (later && grid && grid.squares.length + grid.games.length >= 3) {
+      const schedule = calendarRows(grid.squares, f, games);
+      const known = grid.squares.filter((s) => !schedule.some((r) => r.date === s.date) && games.some((g) => g.date === s.date)).length;
+      // The results of the new games go with them.
+      const results = calendarResults(grid.games.filter((r) => games.some((g) => g.date === r.date) && !schedule.some((x) => x.date === r.date)), games);
+      return { kind: 'calendar', text, standings: [], results, roster: [], schedule, known };
+    }
+    if (!later && grid?.games.length) return { kind: 'calendar', text, standings: [], results: calendarResults(grid.games, games), roster: [] };
   }
   // The playoff bracket: teams all over the photo, not rows.
   const bracketPhoto = async (sure: boolean): Promise<PhotoRead | null> => {
