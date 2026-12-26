@@ -18,13 +18,20 @@ import { useLogos } from '../logos';
 import { FranchiseBadge } from './Stars';
 import { leagueStars } from '../stars';
 import { saveRows } from '../saveStandings';
+import { myPlayoffs, playoffHeadline, type MyPlayoffs } from '../myPlayoffs';
+import { MySeriesSheet, PlayoffsCard, titleOf } from './Playoffs';
 import ScoreSheet from './ScoreSheet';
 import SeasonCalendar from './SeasonCalendar';
 import SyncPhotos from './SyncPhotos';
 import { t } from '../i18n';
 
-/** Everything about the game in focus: the next one from the day your save is on, or one you pick. */
-export function useMatchup(franchise: Franchise, schedule: Schedule | null, focusKey?: string | null) {
+const NO_SCHEDULE: Schedule = {};
+
+/**
+ * Everything about the game in focus: the next one from the day your save is on, or one you pick.
+ * With `playoffs`, your games are the ones of your playoffs.
+ */
+export function useMatchup(franchise: Franchise, schedule: Schedule | null, focusKey?: string | null, playoffs?: MyPlayoffs | null) {
   const [file, setFile] = useState<Awaited<ReturnType<typeof loadLineups>>>(null);
   useEffect(() => {
     let alive = true;
@@ -34,13 +41,15 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
   return useMemo(() => {
     const me = myTeam(franchise);
     const day = franchise.currentDate ?? OPENING_DAY;
-    const games = schedule && me ? schedule[me.abbr] ?? [] : [];
-    const game = (focusKey && games.find((g) => gameKey(g) === focusKey)) || games.find((g) => g.date >= day);
-    if (!schedule || !me || !game) return { me, day, games, game: undefined } as const;
+    const games = playoffs ? playoffs.games : schedule && me ? schedule[me.abbr] ?? [] : [];
+    const resultOf = (g: Game) => (playoffs ? playoffs.results[gameKey(g)] ?? null : savedResult(franchise, g));
+    const game = (focusKey && games.find((g) => gameKey(g) === focusKey)) || (playoffs ? playoffs.next ?? games[games.length - 1] : games.find((g) => g.date >= day));
+    if (!schedule || !me || !game) return { me, day, games, resultOf, playoffs, game: undefined } as const;
     const rival = teamByAbbr(franchise, game.rival);
     const real = file ? realLineup(file, game, me.abbr) : null;
     const saved = franchise.lineups?.[lineupKey(game)];
-    const rot = probableStarters(franchise, schedule, game, rival);
+    // In the playoffs both rotations go on game by game.
+    const rot = probableStarters(franchise, playoffs ? { [me.abbr]: games, [game.rival]: games } : schedule, game, rival);
     // Your batting order: the photo of this game, else the one you set in the game against the
     // rival starter's hand (photo of the Lineups screen).
     const hand = rot.theirs?.throws === 'L' ? 'LHP' : 'RHP';
@@ -64,14 +73,14 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
     const series = games.filter((g) => g.rival === game.rival);
     const before = games.filter((g) => gameKey(g) !== gameKey(game) && (g.date < game.date || (g.date === game.date && g.n < game.n)));
     return {
-      me, day, games, game, before, rival, duels, sp, auto: rot.auto, picked: rot.picked, real, source, myOrder, myOrderFrom,
-      keys: gameKeys(franchise, schedule, game, duels, sp),
-      myRecord: record(before, (g) => savedResult(franchise, g)),
+      me, day, games, resultOf, playoffs, spot: playoffs?.spots[gameKey(game)], game, before, rival, duels, sp, auto: rot.auto, picked: rot.picked, real, source, myOrder, myOrderFrom,
+      keys: gameKeys(franchise, playoffs ? NO_SCHEDULE : schedule, game, duels, sp),
+      myRecord: record(before, resultOf),
       rivalForm: realForm(schedule, game.rival, game.date),
-      series: { i: series.findIndex((g) => gameKey(g) === gameKey(game)) + 1, n: series.length, real: record(series, realResult), mine: record(series, (g) => savedResult(franchise, g)) },
+      series: { i: series.findIndex((g) => gameKey(g) === gameKey(game)) + 1, n: series.length, real: record(series, realResult), mine: record(series, resultOf) },
       upcoming: games.filter((g) => g.date > game.date || (g.date === game.date && g.n > game.n)).slice(0, 6),
     } as const;
-  }, [franchise, schedule, focusKey, file]);
+  }, [franchise, schedule, focusKey, file, playoffs]);
 }
 type Matchup = ReturnType<typeof useMatchup>;
 
@@ -94,7 +103,9 @@ function MatchHeader({ franchise, m, label, action, onScore }: { franchise: Fran
   const logos = useLogos();
   if (!m.game || !m.me) return null;
   const g = m.game;
-  const r = savedResult(franchise, g);
+  const r = m.resultOf(g);
+  // In the playoffs everything is about them: both records, the headline and the series.
+  const { playoffs, spot } = m;
   const real = realResult(g);
   const myAvg = sideOvr(m.duels!, 'mine', m.sp!.mine);
   const theirAvg = sideOvr(m.duels!, 'theirs', m.sp!.theirs);
@@ -102,27 +113,31 @@ function MatchHeader({ franchise, m, label, action, onScore }: { franchise: Fran
   const save = saveRows(franchise, m.games);
   const mine = m.myRecord!.w + m.myRecord!.l ? [m.myRecord!.w, m.myRecord!.l] as [number, number] : undefined;
   const next = m.games[m.games.indexOf(g) + 1];
-  const headline = gameHeadline({
-    me: nickname(m.me), them: m.rival ? nickname(m.rival) : g.rival, game: g, result: r,
-    before: m.before!.map((x) => ({ game: x, result: savedResult(franchise, x) })),
+  const [meName, themName] = [nickname(m.me), m.rival ? nickname(m.rival) : g.rival];
+  const headline = spot ? playoffHeadline({ me: meName, them: themName, spot, result: r, away: g.away }) : gameHeadline({
+    me: meName, them: themName, game: g, result: r,
+    before: m.before!.map((x) => ({ game: x, result: m.resultOf(x) })),
     last: next?.rival !== g.rival || next.away !== g.away,
     mySp: m.sp!.mine, theirSp: m.sp!.theirs,
     mine: standingOf(franchise, save, m.me.abbr), theirs: standingOf(franchise, save, g.rival),
   });
-  const wlText = (wl?: readonly number[]) => wl && `${wl[0]}-${wl[1]}`;
+  const recordOf = (abbr: string, or?: readonly number[]) => { const wl = playoffs ? playoffs.recordOf(abbr) : save?.[abbr] ?? or; return wl && `${wl[0]}-${wl[1]}`; };
   return (
     <GameHeader
       icon={<Ic as={Baseball} />}
-      when={label}
+      when={spot ? `${t('Partido {n}', { n: spot.n })} · ${label}` : label}
       headline={headline}
       outcome={r ? { won: r[0] > r[1], text: r[0] > r[1] ? t('Victoria') : t('Derrota') } : undefined}
       action={action}
-      me={{ name: nickname(m.me), abbr: m.me.abbr, logo: logos[m.me.abbr], color: m.me.color ?? '', color2: m.me.color2, home: !g.away, record: wlText(save?.[m.me.abbr] ?? mine), average: myAvg ?? undefined }}
-      rival={{ name: m.rival ? nickname(m.rival) : g.rival, abbr: g.rival, logo: logos[g.rival], color: m.rival?.color ?? '', color2: m.rival?.color2, home: g.away, record: wlText(save?.[g.rival] ?? (rf.w + rf.l ? [rf.w, rf.l] : undefined)), average: theirAvg ?? undefined }}
+      me={{ name: nickname(m.me), abbr: m.me.abbr, logo: logos[m.me.abbr], color: m.me.color ?? '', color2: m.me.color2, home: !g.away, record: recordOf(m.me.abbr, mine), average: myAvg ?? undefined }}
+      rival={{ name: m.rival ? nickname(m.rival) : g.rival, abbr: g.rival, logo: logos[g.rival], color: m.rival?.color ?? '', color2: m.rival?.color2, home: g.away, record: recordOf(g.rival, rf.w + rf.l ? [rf.w, rf.l] : undefined), average: theirAvg ?? undefined }}
       score={r ? [r[0], r[1]] : undefined}
       onScore={onScore}
       resultIcon={<Ic as={PenLine} />}
-      facts={<>
+      facts={spot ? <>
+        <span>{titleOf(spot.series)}</span>
+        <span>{t('Serie')}: <b>{(spot.series.a === m.me.abbr ? [spot.series.x, spot.series.y] : [spot.series.y, spot.series.x]).join('-')}</b></span>
+      </> : <>
         <span>{t('En la vida real')}: {real ? <b className={real[0] > real[1] ? 'w' : 'l'}>{real[0] > real[1] ? t('G') : t('P')} {real[0]}-{real[1]}</b> : '—'}{m.series!.n > 1 && <> <span>({t('{i} de {n}', { i: m.series!.i, n: m.series!.n })})</span></>}</span>
         {myAvg === null && <span>{t('Añade tu plantilla')}</span>}
         <span>{t('Serie real')}: <b>{m.series!.real.w}-{m.series!.real.l}</b></span>
@@ -606,19 +621,19 @@ function GamesStrip({ franchise, m, onPick, onCalendar }: { franchise: Franchise
   const list = m.games.slice(from, from + 14);
   const logos = useLogos();
   const withLogos = list.some((g) => logos[g.rival]);
-  const rec = record(m.games, (g) => savedResult(franchise, g));
+  const rec = m.playoffs && m.me ? m.playoffs.recordOf(m.me.abbr).join('-') : (({ w, l }) => `${w}-${l}`)(record(m.games, m.resultOf));
   useEffect(() => { ref.current?.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [m.game]);
   return (
     <section className="gstrip" aria-label={t('Tus partidos')}>
       <div className="gs-head">
         <h2>{t('Próximos partidos')}</h2>
-        <span>{t('Tu balance')} <b>{rec.w}-{rec.l}</b></span>
+        <span>{t(m.playoffs ? 'En playoffs' : 'Tu balance')} <b>{rec}</b></span>
         <button onClick={onCalendar}><Ic as={CalendarDays} />{t('Calendario')}</button>
       </div>
       <ul className="gs-list" ref={ref}>
         {list.map((g) => {
           const r = teamByAbbr(franchise, g.rival);
-          const s = savedResult(franchise, g);
+          const s = m.resultOf(g);
           const on = !!m.game && gameKey(g) === gameKey(m.game);
           return (
             <li key={gameKey(g)}>
@@ -640,14 +655,17 @@ function GamesStrip({ franchise, m, onPick, onCalendar }: { franchise: Franchise
 }
 
 /** Full preview of a game (Game Day page). */
-export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; showBack: boolean }) {
+export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBracket }: { franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; showBack: boolean; onOpenBracket: () => void }) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   useEffect(() => { loadSchedule(franchise.season).then(setSchedule); }, [franchise.season]);
   const [picked, setPicked] = useState<string | null>(null);
   // The save moved to another day (from the agenda column or the calendar): follow the next game again.
   const [shownDay, setShownDay] = useState(franchise.currentDate);
   if (shownDay !== franchise.currentDate) { setShownDay(franchise.currentDate); setPicked(null); }
-  const m = useMatchup(franchise, schedule, picked);
+  const me = myTeam(franchise)?.abbr;
+  const rows = useMemo(() => (schedule ? saveRows(franchise, (me && schedule[me]) || []) : undefined), [franchise, schedule, me]);
+  const playoffs = useMemo(() => (schedule ? myPlayoffs(franchise, rows) : null), [franchise, schedule, rows]);
+  const m = useMatchup(franchise, schedule, picked, playoffs);
   const stars = useFranchiseIds(franchise);
   const [scoring, setScoring] = useState(false);
   const [calOpen, setCalOpen] = useState(false);
@@ -659,6 +677,7 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
     </>
   );
   if (!schedule) return <>{head}<p className="muted">{t('Cargando calendario…')}</p></>;
+  if (m.me && !m.game && playoffs) return <div className="gdpage hw">{head}<PlayoffsCard franchise={franchise} rows={rows} onOpen={onOpenBracket} /></div>;
   if (!m.me || !m.game) return <>{head}<p className="card">{t('Tu equipo ya ha jugado sus 162 partidos.')}</p></>;
   const { ca, cb } = sideColors(m.me, m.rival);
   const hasRival = rivalPlayers(franchise, m.rival).length > 0;
@@ -703,7 +722,8 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
         </section>
       )}
 
-      <section className="card">
+      {/* The real form is the regular season's. */}
+      {!playoffs && <section className="card">
         <h3 className="sectiontitle">{t('Forma real de {team}', { team: m.rival ? nickname(m.rival) : m.game.rival })}</h3>
         <div className="formgrid">
           <span><b>{m.rivalForm!.w}-{m.rivalForm!.l}</b><small>{t('Balance')}</small></span>
@@ -712,9 +732,10 @@ export function GameDayPage({ franchise, onChange, onBack, showBack }: { franchi
           <span><b>{m.rivalForm!.home.w}-{m.rivalForm!.home.l}</b><small>{t('En casa')}</small></span>
           <span><b>{m.rivalForm!.away.w}-{m.rivalForm!.away.l}</b><small>{t('Fuera')}</small></span>
         </div>
-      </section>
+      </section>}
 
-      {scoring && <ScoreSheet franchise={franchise} games={m.games} game={m.game} onChange={onChange} onClose={() => setScoring(false)} />}
+      {scoring && m.spot && <MySeriesSheet key={m.spot.series.key} franchise={franchise} seriesKey={m.spot.series.key} rows={rows} onChange={onChange} onClose={() => setScoring(false)} />}
+      {scoring && !m.spot && <ScoreSheet franchise={franchise} games={m.games} game={m.game} onChange={onChange} onClose={() => setScoring(false)} />}
       {calOpen && <SeasonCalendar franchise={franchise} schedule={schedule} onChange={(f) => { setPicked(null); onChange(f); }} onClose={() => setCalOpen(false)} />}
     </div>
   );
