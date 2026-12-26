@@ -14,11 +14,9 @@ export interface Game {
 export type Schedule = Record<string, Game[]>;
 
 let cache: Promise<Schedule> | null = null;
-const NO_SCHEDULE = Promise.resolve<Schedule>({});
 
-/** Loaded on demand so the 140 KB file isn't part of the first download. Only the first season has one: later ones are made up by the game. */
-export function loadSchedule(season = SEASON): Promise<Schedule> {
-  if (season !== SEASON) return NO_SCHEDULE;
+/** Loaded on demand so the 140 KB file isn't part of the first download. Only the first season has one: later ones are made up by the game (src/mySchedule.ts). */
+export function loadSchedule(): Promise<Schedule> {
   cache ??= import('./data/schedule-2026.json').then((m) => {
     const raw = (m.default ?? m) as unknown as { teams: Record<string, [string, string, number, number | null, number | null, number][]> };
     const out: Schedule = {};
@@ -32,6 +30,7 @@ export function loadSchedule(season = SEASON): Promise<Schedule> {
 export const gameKey = (g: Game) => `${g.date}-${g.rival}-${g.n}`;
 
 export const SEASON = 2026;
+export const GAMES = 162;
 export const OPENING_DAY = '2026-03-25';
 export const SEASON_END = '2026-09-27';
 
@@ -79,6 +78,7 @@ export const shortDate = (iso: string) => {
   const d = Number(iso.slice(8, 10)), m = MONTHS[getLang()][Number(iso.slice(5, 7)) - 1];
   return getLang() === 'en' ? `${m} ${d}` : `${d} ${m}`;
 };
+export const monthShort = (iso: string) => MONTHS[getLang()][Number(iso.slice(5, 7)) - 1];
 export const weekday = (iso: string) => WEEKDAYS[getLang()][new Date(iso + 'T12:00:00').getDay()];
 /** Narrow weekday, for a week in one line: "L", "M"… */
 export const weekdayInitial = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString(getLang() === 'en' ? 'en-US' : 'es-ES', { weekday: 'narrow' });

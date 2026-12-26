@@ -1,6 +1,7 @@
 import type { Franchise } from './types';
 import { myTeam, teamsOf, type LeagueTeam } from './league';
 import { byPct } from './realLeague';
+import { isWhole, ownCalendar } from './mySchedule';
 import { gameKey, realResult, type Game } from './schedule';
 
 type Rows = Record<string, [number, number]>;
@@ -37,7 +38,8 @@ export function saveRows(f: Franchise, myGames: Game[]): Rows | undefined {
   }
   // Which of your games the photo already holds: your W+L there is how many you had played
   // (a photo taken after that day's game already counts it). Without your row, go by its day.
-  const mine = snap.rows[me.abbr];
+  // With games missing in your calendar there is no counting them: by its day too.
+  const mine = !ownCalendar(f) || isWhole(myGames) ? snap.rows[me.abbr] : undefined;
   const played = mine ? mine[0] + mine[1] : null;
   myGames.forEach((g, i) => {
     if (played !== null ? i < played : snap.date && g.date < snap.date) return;
