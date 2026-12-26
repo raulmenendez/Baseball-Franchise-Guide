@@ -151,7 +151,7 @@ export function saveSeeds(p: SavePlayoffs, rows: Rows, teams: LeagueTeam[]): See
   return p.auto || !p.seeds ? now : { A: p.seeds.A ?? now.A, N: p.seeds.N ?? now.N };
 }
 
-const sameSeeds = (a: string[], b: string[]) => Array.from({ length: SEEDS }, (_, i) => (a[i] ?? '') === (b[i] ?? '')).every(Boolean);
+export const sameSeeds = (a: string[], b: string[]) => Array.from({ length: SEEDS }, (_, i) => (a[i] ?? '') === (b[i] ?? '')).every(Boolean);
 
 /** Leagues where the seeds you have are not the ones of the standings, and you have not said to keep them. */
 export function seedsBehind(p: SavePlayoffs, rows: Rows, teams: LeagueTeam[]): LeagueKey[] {

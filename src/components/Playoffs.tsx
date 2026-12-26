@@ -1,4 +1,4 @@
-import { ChevronRight, ListOrdered, Minus, Plus, Trophy, X } from 'lucide-react';
+import { ChevronRight, ListOrdered, Minus, Plus, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { myTeam, nickname, teamByAbbr, teamsOf } from '../league';
@@ -18,7 +18,7 @@ type Rows = Record<string, [number, number]>;
 /* Pieces --------------------------------------------------------------------- */
 
 /** Team badge at any size; a dashed box while the team is not known. */
-function Crest({ franchise, id, size, dim, mine }: { franchise: Franchise; id?: string; size: number; dim?: boolean; mine?: boolean }) {
+export function Crest({ franchise, id, size, dim, mine }: { franchise: Franchise; id?: string; size: number; dim?: boolean; mine?: boolean }) {
   const logos = useLogos();
   const team = id ? teamByAbbr(franchise, id) : undefined;
   const box: CSSProperties = { width: size, height: size, fontSize: Math.round(size * 0.34) };
@@ -32,7 +32,7 @@ function Crest({ franchise, id, size, dim, mine }: { franchise: Franchise; id?: 
   );
 }
 
-const nameOf = (f: Franchise, id?: string) => {
+export const nameOf = (f: Franchise, id?: string) => {
   const team = id ? teamByAbbr(f, id) : undefined;
   return team ? nickname(team) : id ?? t('Por decidir');
 };
@@ -46,7 +46,7 @@ export function titleOf(s: Series) {
 }
 
 /** "Yankees 2-1 Rays", with the team given (or the one ahead) first. */
-function lineOf(f: Franchise, s: Series, first?: string) {
+export function lineOf(f: Franchise, s: Series, first?: string) {
   const flip = first ? first === s.b : s.y > s.x;
   return flip ? `${nameOf(f, s.b)} ${s.y}-${s.x} ${nameOf(f, s.a)}` : `${nameOf(f, s.a)} ${s.x}-${s.y} ${nameOf(f, s.b)}`;
 }
@@ -187,7 +187,8 @@ function WideBracket({ franchise, bracket, width: W, onOpen }: DrawProps) {
   );
 }
 
-function BracketPanel(props: Omit<DrawProps, 'width'>) {
+/** `bare`: without its own frame, inside another card. */
+export function BracketPanel({ bare, ...props }: Omit<DrawProps, 'width'> & { bare?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -200,7 +201,7 @@ function BracketPanel(props: Omit<DrawProps, 'width'>) {
     return () => o.disconnect();
   }, []);
   return (
-    <section className="st-card po-panel">
+    <section className={bare ? 'po-bare' : 'st-card po-panel'}>
       <div ref={ref}>{width > 0 && (width < 600 ? <VerticalBracket {...props} width={Math.min(width, 460)} /> : <WideBracket {...props} width={width} />)}</div>
     </section>
   );
@@ -284,7 +285,7 @@ export function MyPlayoffs({ franchise, rows, onChange }: { franchise: Franchise
       <>
         <section className="st-card st-empty">
           <h2>{t('El cuadro sale de tu clasificación')}</h2>
-          <p>{t('Lee una foto de la clasificación completa de cada liga o pon tú los seis puestos.')}</p>
+          <p>{t('Lee una foto del cuadro o de la clasificación completa de cada liga, o pon tú los seis puestos.')}</p>
           <button className="tool" onClick={() => setEditing(true)}><Ic as={ListOrdered} />{t('Poner los puestos')}</button>
         </section>
         {seedsSheet}
@@ -329,36 +330,42 @@ export function MyPlayoffs({ franchise, rows, onChange }: { franchise: Franchise
   );
 }
 
+/** `noting`: opens with the next game ready to type. `follow`: a game you note moves your save to its day. */
+interface Noting { noting?: boolean; follow?: boolean }
+
 /** The sheet of a series, saving what you note in it. */
-function SeriesEditor({ franchise, s, bracket, seeds, rows, onChange, onClose }: {
+function SeriesEditor({ franchise, s, bracket, seeds, rows, noting, follow, onChange, onClose }: {
   franchise: Franchise; s: Series; bracket: Bracket; seeds: Record<LeagueKey, string[]>; rows?: Rows; onChange: (f: Franchise) => void; onClose: () => void;
-}) {
+} & Noting) {
   const saved = playoffsOf(franchise);
   // Noting a result keeps the seeds, but the bracket goes on following the standings unless you corrected them.
-  const save = (patch: Partial<SavePlayoffs>) => onChange({ ...franchise, playoffs: { ...saved, ...{ seeds, auto: saved.seeds ? saved.auto : true }, ...patch } });
+  const save = (patch: Partial<SavePlayoffs>, day?: string) => onChange({
+    ...franchise, ...(follow && day && day > (franchise.currentDate ?? '') ? { currentDate: day } : {}),
+    playoffs: { ...saved, ...{ seeds, auto: saved.seeds ? saved.auto : true }, ...patch },
+  });
   return (
-    <SeriesSheet franchise={franchise} s={s} bracket={bracket} rows={rows} onClose={onClose}
+    <SeriesSheet franchise={franchise} s={s} bracket={bracket} rows={rows} noting={noting} onClose={onClose}
       onScore={(x, y) => {
         const series = { ...saved.series };
         if (x + y === 0) delete series[s.key];
         else series[s.key] = { a: s.a!, b: s.b!, x, y };
         save({ series });
       }}
-      onGames={(games) => {
+      onGames={(games, day) => {
         // Noted game by game: the typed score no longer counts.
         const { [s.key]: _, ...series } = saved.series ?? {};
-        save({ series, games });
+        save({ series, games }, day);
       }} />
   );
 }
 
-/** A series of your bracket by its key, to note it from Game Day. */
-export function MySeriesSheet({ franchise, seriesKey, rows, onChange, onClose }: { franchise: Franchise; seriesKey: string; rows?: Rows; onChange: (f: Franchise) => void; onClose: () => void }) {
+/** A series of your bracket by its key, to note it from the Agenda and Game Day. */
+export function MySeriesSheet({ franchise, seriesKey, rows, onChange, onClose, ...noting }: { franchise: Franchise; seriesKey: string; rows?: Rows; onChange: (f: Franchise) => void; onClose: () => void } & Noting) {
   const saved = playoffsOf(franchise);
   const seeds = saveSeeds(saved, rows, teamsOf(franchise));
   const bracket = saveBracket(saved, seeds);
   const s = allSeries(bracket).find((x) => x.key === seriesKey && x.a && x.b);
-  return s ? <SeriesEditor franchise={franchise} s={s} bracket={bracket} seeds={seeds} rows={rows} onChange={onChange} onClose={onClose} /> : null;
+  return s ? <SeriesEditor {...noting} franchise={franchise} s={s} bracket={bracket} seeds={seeds} rows={rows} onChange={onChange} onClose={onClose} /> : null;
 }
 
 /** Where your team is: its series and what to do next. */
@@ -377,24 +384,6 @@ function MySeries({ franchise, s, onOpen }: { franchise: Franchise; s: Series; o
         </small>
       </div>
       {ready && <button className={s.winner ? '' : 'po-cta'} onClick={onOpen}>{s.winner ? t('Ver') : t('Apuntar resultado')}</button>}
-    </section>
-  );
-}
-
-/** Agenda card while your save is in the playoffs. */
-export function PlayoffsCard({ franchise, rows, onOpen, onPreview }: { franchise: Franchise; rows?: Rows; onOpen: () => void; /** Opens your next game in Game Day */ onPreview?: () => void }) {
-  const me = myTeam(franchise)?.abbr;
-  const saved = playoffsOf(franchise);
-  const seeds = saveSeeds(saved, rows, teamsOf(franchise));
-  const known = LEAGUE_KEYS.some((k) => seeds[k].some(Boolean));
-  const mine = known ? seriesOfTeam(saveBracket(saved, seeds), me) : undefined;
-  return (
-    <section className="card po-agenda">
-      <h3 className="sectiontitle"><Ic as={Trophy} />{t('Playoffs')}</h3>
-      {mine ? <MySeries franchise={franchise} s={mine} onOpen={onOpen} />
-        : <p className="muted">{known ? t('Tu equipo no está en el cuadro. Puedes apuntar las series de los demás.') : t('Completa la clasificación de tu partida y la app monta el cuadro.')}</p>}
-      {onPreview && mine?.a && mine.b && !mine.winner && <button className="st-more" onClick={onPreview}>{t('Previa del partido')} ›</button>}
-      <button className="st-more" onClick={onOpen}>{t('Ver el cuadro')} ›</button>
     </section>
   );
 }
@@ -434,8 +423,8 @@ function Scoreboard({ franchise, s, bracket, first }: { franchise: Franchise; s:
   );
 }
 
-function SeriesSheet({ franchise, s, bracket, rows, onScore, onGames, onClose }: {
-  franchise: Franchise; s: Series; bracket: Bracket; rows?: Rows; onScore: (x: number, y: number) => void; onGames: (g: PlayoffGame[]) => void; onClose: () => void;
+function SeriesSheet({ franchise, s, bracket, rows, noting, onScore, onGames, onClose }: {
+  franchise: Franchise; s: Series; bracket: Bracket; rows?: Rows; noting?: boolean; onScore: (x: number, y: number) => void; onGames: (g: PlayoffGame[], day?: string) => void; onClose: () => void;
 }) {
   const me = myTeam(franchise)?.abbr;
   const mine = isIn(s, me);
@@ -459,7 +448,7 @@ function SeriesSheet({ franchise, s, bracket, rows, onScore, onGames, onClose }:
         </>
       ) : (
         <>
-          <GameList franchise={franchise} s={s} bracket={bracket} me={me!} rival={rival} rows={rows} onGames={onGames} />
+          <GameList franchise={franchise} s={s} bracket={bracket} me={me!} rival={rival} rows={rows} noting={noting} onGames={onGames} />
           <button type="button" className="st-link po-switch" onClick={() => setScoreOnly(true)}>{t('Poner solo el marcador de la serie')}</button>
         </>
       )}
@@ -503,8 +492,8 @@ function ScoreEditor({ franchise, s, first, onSave }: { franchise: Franchise; s:
 }
 
 /** Your series: each game with where it is played and its score. */
-function GameList({ franchise, s, bracket, me, rival, rows, onGames }: {
-  franchise: Franchise; s: Series; bracket: Bracket; me: string; rival: string; rows?: Rows; onGames: (g: PlayoffGame[]) => void;
+function GameList({ franchise, s, bracket, me, rival, rows, noting, onGames }: {
+  franchise: Franchise; s: Series; bracket: Bracket; me: string; rival: string; rows?: Rows; noting?: boolean; /** With the day of the game just noted */ onGames: (g: PlayoffGame[], day?: string) => void;
 }) {
   const saved = playoffsOf(franchise);
   // Games against a team you no longer meet do not take a day: one noted that same day replaces them.
@@ -514,7 +503,7 @@ function GameList({ franchise, s, bracket, me, rival, rows, onGames }: {
   const others = all.filter((g) => !((g.team === me && g.rival === rival) || (g.team === rival && g.rival === me)));
   const taken = new Set(counted.filter((g) => g.team === me || g.rival === me).map((g) => g.date));
   const host = homeField(s, bracket, rows);
-  const [editing, setEditing] = useState<number | null>(null);
+  const [editing, setEditing] = useState<number | null>(noting && !s.winner ? played.length : null);
   return (
     <ol className="po-games">
       {homePattern(s.round).map((hostsHome, i) => {
@@ -539,7 +528,7 @@ function GameList({ franchise, s, bracket, me, rival, rows, onGames }: {
                 day={g?.date ?? nextGameDay({ ...saved, games: counted }, franchise.season, me, rival, s.round, franchise.currentDate)}
                 taken={(d) => d !== g?.date && taken.has(d)}
                 onDelete={g && (() => { onGames([...others, ...played.filter((x) => x !== g)]); setEditing(null); })}
-                onSave={(v) => { onGames([...others.filter((x) => counted.includes(x) || x.date !== v.date), ...played.filter((x) => x !== g), { ...v, team: me, rival }]); setEditing(null); }} />
+                onSave={(v) => { onGames([...others.filter((x) => counted.includes(x) || x.date !== v.date), ...played.filter((x) => x !== g), { ...v, team: me, rival }], v.date); setEditing(null); }} />
             )}
           </li>
         );
@@ -579,6 +568,32 @@ function GameForm({ franchise, rival, game, day: firstDay, home: firstHome, take
   );
 }
 
+/** The six teams of a league by seed. Choosing one that already has a seed swaps the two. */
+export function SeedPicks({ franchise, league, value, onChange }: { franchise: Franchise; league: LeagueKey; value: string[]; onChange: (v: string[]) => void }) {
+  const list = teamsOf(franchise).filter((x) => x.league === leagueName(league)).sort((a, b) => nickname(a).localeCompare(nickname(b)));
+  const seeds = Array.from({ length: SEEDS }, (_, i) => value[i] ?? '');
+  const pick = (i: number, id: string) => {
+    const next = [...seeds];
+    const at = id ? next.indexOf(id) : -1;
+    if (at >= 0) next[at] = next[i];
+    next[i] = id;
+    onChange(next);
+  };
+  return (
+    <>
+      {seeds.map((id, i) => (
+        <label key={i} className="po-pick">
+          <span>{i + 1}</span><Crest franchise={franchise} id={id || undefined} size={28} />
+          <select value={id} onChange={(e) => pick(i, e.target.value)} aria-label={t('Puesto {n}', { n: i + 1 })}>
+            <option value="">–</option>
+            {list.map((x) => <option key={x.abbr} value={x.abbr}>{nickname(x)}</option>)}
+          </select>
+        </label>
+      ))}
+    </>
+  );
+}
+
 /** The seeds of both leagues, to correct a tie the standings cannot break or to type them. */
 function SeedsSheet({ franchise, seeds, onSave, onReset, onClose }: {
   franchise: Franchise; seeds: Record<LeagueKey, string[]>; onSave: (s: Record<LeagueKey, string[]>) => void;
@@ -588,30 +603,13 @@ function SeedsSheet({ franchise, seeds, onSave, onReset, onClose }: {
   const [asking, setAsking] = useState(false);
   const full = (k: LeagueKey) => Array.from({ length: SEEDS }, (_, i) => seeds[k][i] ?? '');
   const [value, setValue] = useState<Record<LeagueKey, string[]>>({ A: full('A'), N: full('N') });
-  const list = teamsOf(franchise).filter((x) => x.league === leagueName(league)).sort((a, b) => nickname(a).localeCompare(nickname(b)));
-  // Choosing a team that already has a seed swaps the two.
-  const pick = (i: number, id: string) => setValue((v) => {
-    const next = [...v[league]];
-    const at = id ? next.indexOf(id) : -1;
-    if (at >= 0) next[at] = next[i];
-    next[i] = id;
-    return { ...v, [league]: next };
-  });
   return (
     <Sheet title={t('Puestos de playoffs')} onClose={onClose}>
       <p className="calsub">{t('Del 1 al 3, los campeones de división; del 4 al 6, los comodines. Si dos equipos están empatados, ponlos en el orden que sale en tu partida.')}</p>
       <div className="st-modes" role="tablist">
         {LEAGUE_KEYS.map((k) => <button key={k} type="button" role="tab" aria-selected={league === k} className={league === k ? 'on' : ''} onClick={() => setLeague(k)}>{t(leagueName(k))}</button>)}
       </div>
-      {value[league].map((id, i) => (
-        <label key={i} className="po-pick">
-          <span>{i + 1}</span><Crest franchise={franchise} id={id || undefined} size={28} />
-          <select value={id} onChange={(e) => pick(i, e.target.value)} aria-label={t('Puesto {n}', { n: i + 1 })}>
-            <option value="">–</option>
-            {list.map((x) => <option key={x.abbr} value={x.abbr}>{nickname(x)}</option>)}
-          </select>
-        </label>
-      ))}
+      <SeedPicks franchise={franchise} league={league} value={value[league]} onChange={(v) => setValue({ ...value, [league]: v })} />
       {asking ? (
         <>
           <p className="muted">{t('Se borrarán los puestos, los marcadores y los partidos de playoffs que has apuntado.')}</p>

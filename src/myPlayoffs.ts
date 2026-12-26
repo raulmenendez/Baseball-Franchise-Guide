@@ -1,14 +1,41 @@
 import type { Franchise } from './types';
 import { myTeam, teamsOf } from './league';
-import { allSeries, countedGames, gamesBetween, homeField, homePattern, nextGameDay, playoffsOf, playoffsStart, saveBracket, saveSeeds, type Bracket, type Series } from './playoffs';
+import {
+  SEEDS, allSeries, countedGames, gamesBetween, homeField, homePattern, leagueName, nextGameDay, playoffsOf, playoffsStart, saveBracket, saveSeeds, seriesOfTeam,
+  type Bracket, type Series,
+} from './playoffs';
 import { OPENING_DAY, gameKey, type Game } from './schedule';
+import type { LeagueKey } from './types';
 import { t } from './i18n';
 
 /** A game of your playoffs: which one of its series it is and how the series was before it, yours first. */
 export interface PlayoffSpot { series: Series; n: number; before: [number, number] }
 
-/** Your team's playoffs as games, for Game Day: the ones you noted in the bracket and the next one. */
+/** Where your team is in its playoffs, as in the basketball app. */
+export interface PlayoffRun {
+  /**
+   * unknown: the standings do not say who plays whom yet · missed: out of the playoffs ·
+   * playing: a series going on · waiting: for your next rival · out: eliminated · champion.
+   */
+  stage: 'unknown' | 'missed' | 'playing' | 'waiting' | 'out' | 'champion';
+  league: LeagueKey;
+  /** Your series by round (index 0 = wild cards), up to the current one; none in the first round when you rest in it. */
+  path: (Series | undefined)[];
+  /** The current series, or the last one you played. */
+  series?: Series;
+  rival?: string;
+  /** Games won in it, yours first. */
+  score: [number, number];
+  /** Series still going on whose winner will be your next rival (or lead to it). */
+  feeders: Series[];
+}
+
+/** Your team's playoffs as games, for the Agenda and Game Day: the ones you noted in the bracket and the next one. */
 export interface MyPlayoffs {
+  bracket: Bracket;
+  run: PlayoffRun;
+  /** Whether you are at home in each game of a series of yours, by the format (undefined when it is not known). */
+  homeIn: (s: Series) => (boolean | undefined)[];
   games: Game[];
   spots: Record<string, PlayoffSpot>;
   results: Record<string, [number, number]>;
@@ -32,14 +59,54 @@ export function playoffRecord(b: Bracket, abbr: string): [number, number] {
   return total;
 }
 
-/** Null until the playoffs begin in your save. */
-export function myPlayoffs(f: Franchise, rows: Rows): MyPlayoffs | null {
-  const me = myTeam(f)?.abbr;
+const placeOf = (s: Series) => Number(s.key[2]);
+
+/** Series going on that decide the teams of this one. */
+function feedersOf(s: Series, b: Bracket): Series[] {
+  if (s.round === 1) return [];
+  const from = s.round === 4 ? [b.rounds.A[2][0], b.rounds.N[2][0]] : s.round === 3 ? b.rounds[s.league!][1] : [b.rounds[s.league!][0][placeOf(s)]];
+  return from.flatMap((x) => (x.winner ? [] : x.a && x.b ? [x] : feedersOf(x, b)));
+}
+
+/** The series the winner of this one goes to. */
+const seriesAfter = (s: Series, b: Bracket): Series | undefined =>
+  s.round === 4 ? undefined : s.round === 3 ? b.final : b.rounds[s.league!][s.round][s.round === 1 ? placeOf(s) : 0];
+
+export function playoffRun(b: Bracket, me: string, league: LeagueKey, seeds: string[]): PlayoffRun {
+  const s = seriesOfTeam(b, me);
+  const base = { league, path: [], score: [0, 0] as [number, number], feeders: [] };
+  if (!s) return { ...base, stage: seeds.filter(Boolean).length < SEEDS ? 'unknown' : 'missed' };
+  const path = [1, 2, 3, 4].map((round) => allSeries(b).find((x) => x.round === round && (x.a === me || x.b === me)));
+  const rival = s.a === me ? s.b : s.a;
+  if (!rival) return { ...base, path, series: s, stage: 'waiting', feeders: feedersOf(s, b) };
+  const shared = { ...base, path, series: s, rival, score: (s.a === me ? [s.x, s.y] : [s.y, s.x]) as [number, number] };
+  if (s.winner) return { ...shared, stage: s.winner === me ? 'champion' : 'out' };
+  const after = seriesAfter(s, b);
+  return { ...shared, stage: 'playing', feeders: after ? feedersOf(after, b).filter((x) => x.key !== s.key) : [] };
+}
+
+/** The regular season is over for your team: the day of the save is in the playoffs, or your last game before them has its result. */
+export function inPostseason(f: Franchise, games: Game[]): boolean {
   const day = f.currentDate ?? OPENING_DAY;
-  if (!me || day < playoffsStart(f.season)) return null;
+  if (day >= playoffsStart(f.season)) return true;
+  const last = games[games.length - 1];
+  return !!last && last.date <= day && !!f.results?.[gameKey(last)];
+}
+
+/** Null until the playoffs begin in your save. `season`: your games of the regular season. */
+export function myPlayoffs(f: Franchise, rows: Rows, season: Game[]): MyPlayoffs | null {
+  const team = myTeam(f);
+  const me = team?.abbr;
+  if (!me || !inPostseason(f, season)) return null;
   const saved = playoffsOf(f);
-  const bracket = saveBracket(saved, saveSeeds(saved, rows, teamsOf(f)));
-  const out: MyPlayoffs = { games: [], spots: {}, results: {}, recordOf: (abbr) => playoffRecord(bracket, abbr) };
+  const seeds = saveSeeds(saved, rows, teamsOf(f));
+  const bracket = saveBracket(saved, seeds);
+  const league: LeagueKey = team.league === leagueName('N') ? 'N' : 'A';
+  const homeIn = (s: Series) => {
+    const host = homeField(s, bracket, rows);
+    return homePattern(s.round).map((x) => (host === undefined ? undefined : x === (host === me)));
+  };
+  const out: MyPlayoffs = { bracket, run: playoffRun(bracket, me, league, seeds[league]), homeIn, games: [], spots: {}, results: {}, recordOf: (abbr) => playoffRecord(bracket, abbr) };
   const add = (game: Game, spot: PlayoffSpot) => { out.games.push(game); out.spots[gameKey(game)] = spot; };
   const mine = allSeries(bracket).filter((s) => s.a && s.b && (s.a === me || s.b === me)).sort((a, b) => a.round - b.round);
   for (const s of mine) {
@@ -55,8 +122,7 @@ export function myPlayoffs(f: Franchise, rows: Rows): MyPlayoffs | null {
     // Not from the games: the score of the series may be typed.
     const score: [number, number] = s.a === me ? [s.x, s.y] : [s.y, s.x];
     const i = score[0] + score[1];
-    const host = homeField(s, bracket, rows);
-    const away = host !== undefined && homePattern(s.round)[i] !== (host === me);
+    const away = homeIn(s)[i] === false;
     out.next = { date: nextGameDay({ ...saved, games: countedGames(bracket, saved) }, f.season, me, rival, s.round, f.currentDate), rival, away, runs: null, rivalRuns: null, n: 1 };
     add(out.next, { series: s, n: i + 1, before: score });
   }

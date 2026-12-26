@@ -9,20 +9,20 @@ import {
 } from '../schedule';
 import TeamBadge from './TeamBadge';
 import SeasonCalendar from './SeasonCalendar';
-import { GameDayCard } from './GameDay';
+import { GameDayCard, PlayoffCard } from './GameDay';
+import { PlayoffPath } from './PlayoffRun';
 import SyncPhotos from './SyncPhotos';
 import PendingTasks from './PendingTasks';
 import type { PendingMoves } from '../badges';
-import { moveTitle, undoMove, type MoveIndex, type MovesFile, type MovesSection } from '../moves';
+import { isKeyMove, moveTitle, undoMove, type MoveIndex, type MovesFile, type MovesSection } from '../moves';
 import { Pills } from './FilterBar';
 import PageHead from './PageHead';
 import Seasons from './Seasons';
 import FranchiseTotals from './FranchiseTotals';
 import { saveRows } from '../saveStandings';
 import { AdvisorCard } from './Advisor';
-import { PlayoffsCard } from './Playoffs';
 import { showBracket } from './Standings';
-import { playoffsStart } from '../playoffs';
+import { myPlayoffs } from '../myPlayoffs';
 import { CloseSeasonCard } from './CloseSeason';
 import { isFirstSeason, seasonIsOver } from '../season';
 import { t } from '../i18n';
@@ -45,6 +45,12 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
 
   const games = useMemo(() => (schedule && me ? schedule[me.abbr] ?? [] : []), [schedule, me]);
   const next = games.find((g) => g.date >= day);
+  const rows = useMemo(() => saveRows(franchise, games), [franchise, games]);
+  const playoffs = useMemo(() => (schedule ? myPlayoffs(franchise, rows, games) : null), [franchise, rows, games, schedule]);
+  // The arrows jump between days with key moves, as in the basketball app; day by day when your save follows none.
+  const moveDays = useMemo(() => [...new Set((file?.moves ?? NO_MOVES).filter((m) => m.k !== 'f' && isKeyMove(m, moveIndex, me?.abbr)).map((m) => m.d))].sort(), [file, moveIndex, me]);
+  const prevDay = moveDays.length ? [...moveDays].reverse().find((d) => d < day) : addDays(day, -1);
+  const nextDay = moveDays.length ? moveDays.find((d) => d > day) : addDays(day, 1);
   const [mode, setMode] = useState<'date' | 'seasons' | 'franchise'>('date');
   const [showDone, setShowDone] = useState(false);
 
@@ -52,14 +58,15 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
   if (!schedule) return <p className="muted">{t('Cargando calendario…')}</p>;
 
   const division = teamsOf(franchise).filter((t) => t.league === me.league && t.division === me.division);
-  const saveTable = saveRows(franchise, games) ?? {};
+  const saveTable = rows ?? {};
   const hasSave = division.some((x) => saveTable[x.abbr]);
   const table = division.map((x) => ({ abbr: x.abbr, w: saveTable[x.abbr]?.[0] ?? 0, l: saveTable[x.abbr]?.[1] ?? 0 }))
     .sort((x, y) => y.w / Math.max(1, y.w + y.l) - x.w / Math.max(1, x.w + x.l))
     .map((r, i, arr) => ({ ...r, gb: i === 0 ? 0 : ((arr[0].w - r.w) + (r.l - arr[0].l)) / 2 }));
   const first = isFirstSeason(franchise);
   const dates = keyDates(franchise.season);
-  const inPlayoffs = day >= playoffsStart(franchise.season);
+  const stage = playoffs?.run.stage;
+  const openBracket = () => { showBracket(); goTo('standings'); };
   const nextKey = dates.find((k) => k.date >= day);
   // Stops are evenly spaced; the bar fills between them in proportion to the days passed.
   const progress = (() => {
@@ -86,12 +93,12 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
         <div className="sc-eyebrow">{franchise.currentDate ? t('Tu partida está en') : `${t('Temporada')} ${franchise.season} · ${t(me.league)} ${t(me.division)}`}</div>
         {franchise.currentDate ? (
           <div className="sc-row">
-            <button className="sc-arrow" aria-label={t('Día anterior')} onClick={() => setDay(addDays(day, -1))}>‹</button>
+            <button className="sc-arrow" aria-label={t('Día anterior')} disabled={!prevDay} onClick={() => prevDay && setDay(prevDay)}>‹</button>
             <button className="sc-date" onClick={() => setCalOpen(true)} aria-label={t('Cambiar el día')}>
               <span className="sc-big">{longDay(day)} <i aria-hidden>▾</i></span>
-              <small>{longWeekday(day)} · {phaseOf(day, dates)}</small>
+              <small>{longWeekday(day)} · {playoffs ? t('Playoffs') : phaseOf(day, dates)}</small>
             </button>
-            <button className="sc-arrow" aria-label={t('Día siguiente')} onClick={() => setDay(addDays(day, 1))}>›</button>
+            <button className="sc-arrow" aria-label={t('Día siguiente')} disabled={!nextDay} onClick={() => nextDay && setDay(nextDay)}>›</button>
           </div>
         ) : (
           <div className="sc-intro">
@@ -100,7 +107,7 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
             <button className="sc-pick" onClick={() => setCalOpen(true)}><Ic as={CalendarDays} />{t('Elegir el día')}</button>
           </div>
         )}
-        <div className="rail">
+        {playoffs?.run.path.length ? <PlayoffPath franchise={franchise} run={playoffs.run} /> : <div className="rail">
           <div className="rail-track" />
           {day >= dates[0].date && (
             <>
@@ -115,15 +122,18 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
               </button>
             ))}
           </div>
-        </div>
+        </div>}
       </section>
+
+      {playoffs && <PlayoffCard franchise={franchise} schedule={schedule} playoffs={playoffs} rows={rows} onChange={onChange} onOpen={onOpenGameDay} onBracket={openBracket} />}
+      {first && !playoffs && <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />}
 
       {pending && <PendingTasks franchise={franchise} onChange={onChange} day={day} pending={pending} index={moveIndex} hasGame={!!next} onOpen={onOpenMoves} />}
 
-      {inPlayoffs && <PlayoffsCard franchise={franchise} rows={saveRows(franchise, games)} onOpen={() => { showBracket(); goTo('standings'); }} onPreview={onOpenGameDay} />}
-      {seasonIsOver(franchise) && <CloseSeasonCard franchise={franchise} onChange={onChange} />}
+      {/* Once your playoffs end, their card has the button */}
+      {seasonIsOver(franchise) && stage !== 'missed' && stage !== 'out' && stage !== 'champion' && <CloseSeasonCard franchise={franchise} onChange={onChange} />}
 
-      {nextKey && (
+      {nextKey && !playoffs && (
         <div className="nexthint">
           <span className="nh-icon" aria-hidden>▶</span>
           <p>
@@ -142,7 +152,6 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
         </section>
       )}
 
-      {first && !inPlayoffs && <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />}
       <SyncPhotos franchise={franchise} schedule={schedule} onChange={onChange} />
       <AdvisorCard franchise={franchise} onOpen={onOpenAdvisor} />
 
