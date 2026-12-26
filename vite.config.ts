@@ -66,6 +66,12 @@ export default defineConfig({
             options: { cacheName: 'gems', expiration: { maxEntries: 2 }, cacheableResponse: { statuses: [0, 200] } },
           },
           {
+            // Real games you have opened: a finished one does not change
+            urlPattern: ({ url }) => url.origin === 'https://statsapi.mlb.com',
+            handler: 'CacheFirst',
+            options: { cacheName: 'real-games', expiration: { maxEntries: 120 }, cacheableResponse: { statuses: [200] } },
+          },
+          {
             urlPattern: ({ url }) => url.pathname.includes('/ocr/'),
             handler: 'CacheFirst',
             options: { cacheName: 'ocr-engine', expiration: { maxEntries: 20 }, cacheableResponse: { statuses: [0, 200] } },

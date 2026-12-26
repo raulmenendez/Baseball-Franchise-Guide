@@ -16,7 +16,7 @@ const SOURCES: Source[] = [
   {
     name: 'MLB Stats API',
     url: 'https://statsapi.mlb.com/',
-    use: 'Calendario, resultados, alineaciones, plantillas reales, traspasos y fichajes, draft, playoffs, premios y las estadísticas de las gemas.',
+    use: 'Calendario, resultados, box scores, alineaciones, plantillas reales, traspasos y fichajes, draft, playoffs, premios y las estadísticas de las gemas.',
     license: { name: 'Condiciones de uso', url: 'http://gdx.mlb.com/components/copyright.txt' },
     note: 'Datos de MLB Advanced Media, L.P., que no tiene relación con esta app.',
   },
