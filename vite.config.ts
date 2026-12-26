@@ -24,10 +24,10 @@ export default defineConfig({
     VitePWA({
       // The app asks before reloading onto a new version (see src/pwaUpdate.ts), like the basketball app.
       registerType: 'prompt',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'favicon-48.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Baseball Franchise Guide',
-        short_name: 'Franchise Guide',
+        short_name: 'Baseball Guide',
         description: 'Guía no oficial para llevar tu franquicia de béisbol al día con el calendario real.',
         start_url: './',
         scope: './',
@@ -35,7 +35,12 @@ export default defineConfig({
         orientation: 'any',
         background_color: '#0b1f3a',
         theme_color: '#0b1f3a',
-        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+        // PNG, made from public/icon.svg: phones do not take the SVG for the home screen.
+        icons: [
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],

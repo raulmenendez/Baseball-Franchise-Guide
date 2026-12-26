@@ -1254,4 +1254,10 @@ export const EN: Record<string, string> = {
   'Cuando apuntes quién pasa, aquí sale tu próximo partido.': 'Once you note who advances, your next game shows up here.',
   'Completar el cuadro hasta el campeón': 'Complete the bracket up to the champion',
   'Final de Liga': 'League Final',
+  'Instalar app': 'Install app',
+  'Instalar en iPhone o iPad': 'Install on iPhone or iPad',
+  'Úsala a pantalla completa y sin conexión mientras juegas.': 'Use it full screen and offline while you play.',
+  'Toca el botón de compartir de Safari': 'Tap Safari’s share button',
+  'Baja y toca «Añadir a pantalla de inicio»': 'Scroll down and tap “Add to Home Screen”',
+  'Entendido': 'Got it',
 };

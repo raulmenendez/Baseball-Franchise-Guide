@@ -15,6 +15,7 @@ import { useCloudSync } from '../cloud/sync';
 import Preferences from './Preferences';
 import SaveInfo from './SaveInfo';
 import { AppNotice } from './Sources';
+import InstallButton from './InstallButton';
 import TeamBadge from './TeamBadge';
 
 export type Tab = 'agenda' | 'trades' | 'signings' | 'retirements' | 'roster' | 'freeAgents' | 'draft' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings' | 'log';
@@ -89,6 +90,7 @@ export default function Header({ franchise, onChange, saves, onOpenSave, onBack,
         <b>{nameOf(franchise)}</b>
       </button>
       <Preferences />
+      <InstallButton />
       <CloudSyncPanel />
       <Backup franchise={franchise} onChange={onChange} onDelete={onDelete} onDone={close} />
     </>

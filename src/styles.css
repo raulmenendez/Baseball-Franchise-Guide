@@ -8,7 +8,9 @@ body { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { border: 1px solid var(--line); background: var(--card); padding: 0.55rem 0.9rem; border-radius: 10px; cursor: pointer; }
 button.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
-button.danger { color: var(--red); border-color: var(--red); }
+/* Its own red: --red is the team's colour inside a save */
+button.danger { color: #c01c28; border-color: #c01c28; }
+[data-theme='dark'] button.danger { color: #fda4af; border-color: #9f3a48; }
 button:disabled { opacity: 0.5; cursor: default; }
 input, select, textarea { width: 100%; padding: 0.5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .page { min-height: 100vh; --bar-h: calc(env(safe-area-inset-top) + 60px); --page-bg: var(--bg); overflow-x: clip; /* nothing too wide may push the fixed bars off a phone's screen */ }
@@ -125,17 +127,21 @@ optgroup { font-style: normal; }
 .teamdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
 
 /* ---------- Home ---------- */
-.home { min-height: 100vh; }
-.homehero { background: linear-gradient(160deg, #0b1f3a 0%, #14365f 70%, #1d4a7d 100%); color: #fff; padding: calc(env(safe-area-inset-top) + 1.6rem) 1.2rem 1.8rem; }
-.homehero > * { max-width: 1100px; margin-left: auto; margin-right: auto; }
+/* Cream, like the start screen of the basketball app */
+.home { min-height: 100vh; background: #faf6ee; }
+[data-theme='dark'] .home { background: #0e1828; }
+.homehero { padding: calc(env(safe-area-inset-top) + 1.2rem) 1rem 0; }
+.homehero::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 4px); background: linear-gradient(to right, #c8102e 0 50%, #13233f 50%); }
+.homehero > * { max-width: 1068px; margin-left: auto; margin-right: auto; }
 .brand { display: flex; gap: 0.8rem; align-items: center; }
-.brand .logo { width: 52px; height: 52px; border-radius: 14px; background: #c8102e; display: grid; place-items: center; font-size: 1.7rem; color: #fff; }
-.kicker { margin: 0; color: #ffb4a8; font-weight: 700; font-size: 0.85rem; }
-.brandname { margin: 0; font-size: 1.3rem; font-weight: 800; }
-.homehero h1 { font-size: clamp(1.7rem, 6vw, 2.6rem); line-height: 1.08; margin: 1.2rem auto 0.6rem; }
-.lead { opacity: 0.85; font-size: 1.02rem; line-height: 1.5; margin-top: 0; }
+.brand .logo { width: 56px; height: 56px; }
+.kicker { margin: 0; color: #c8102e; font-family: var(--f-cond); font-weight: 700; font-size: 0.95rem; }
+[data-theme='dark'] .kicker { color: #fda4af; }
+.brandname { margin: 0; font-family: var(--f-disp); font-size: 1.15rem; line-height: 1.2; font-weight: 700; }
+.homehero h1 { font-size: clamp(1.7rem, 6vw, 2.6rem); font-family: var(--f-disp); line-height: 1.12; margin: 1.2rem auto 0.6rem; }
+.lead { color: var(--muted); font-size: 1rem; line-height: 1.5; margin-top: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.chips span { background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); padding: 0.3rem 0.7rem; border-radius: 99px; font-size: 0.85rem; }
+.chips span { background: var(--card); border: 1px solid var(--line); padding: 0.3rem 0.7rem; border-radius: 99px; font-size: 0.85rem; }
 .eyebrow-dark { font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 1.4rem 0 0.4rem; }
 .leaguetitle { font-size: 1.05rem; margin: 1.2rem 0 0.2rem; }
 .divtitle { font-size: 0.8rem; color: var(--muted); margin: 0.6rem 0 0.3rem; font-weight: 600; }
@@ -372,7 +378,7 @@ table.standings { width: 100%; border-collapse: collapse; }
 .prefrow { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.3rem 0; }
 .prefrow .segmented.small { margin: 0; }
 .quickprefs { margin-left: auto; display: flex; gap: 0.4rem; }
-.quickprefs button { background: rgba(255, 255, 255, 0.12); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 99px; padding: 0.3rem 0.7rem; font-size: 0.85rem; font-weight: 700; }
+.quickprefs button { background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 0.3rem 0.7rem; font-size: 0.85rem; font-weight: 700; }
 .setuphero .segmented.small { margin: 0.6rem 0 0; border-color: rgba(255, 255, 255, 0.25); }
 .setuphero .segmented button { background: transparent; color: #fff; }
 .setuphero .segmented button.on { background: #fff; color: #12161d; }
@@ -1087,7 +1093,7 @@ table.standings { width: 100%; border-collapse: collapse; }
 .bottomnav .nbadge { position: absolute; top: 5px; left: calc(50% + 2px); min-width: 17px; height: 17px; padding: 0 4px; font-size: 10.5px; line-height: 17px; box-shadow: 0 0 0 2px var(--card); }
 .bottomnav .nbadge.dot { width: 17px; padding: 0; }
 .bottomnav .navcenter .nbadge { top: -26px; left: calc(50% + 14px); min-width: 20px; height: 20px; line-height: 20px; }
-.topnav button .nbadge { margin-left: 6px; }
+.topnav button .nbadge { margin-left: 6px; box-shadow: 0 0 0 1.5px #fff; }
 .tb-round { position: relative; }
 .tb-round .nbadge { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 10.5px; line-height: 17px; box-shadow: 0 0 0 1.5px #fff; }
 .st-views button { position: relative; }
@@ -1554,6 +1560,9 @@ button.lu-fix span { text-decoration: underline dotted; text-underline-offset: 3
 /* Sources and licenses, and the notice at the foot of the start screen and the settings */
 .appnotice { margin-top: 0.4rem; text-align: center; color: var(--muted); }
 .home .appnotice { margin-top: 2rem; }
+.installbtn { display: flex; align-items: center; justify-content: center; gap: 0.4rem; width: 100%; min-height: 44px; margin: 0.6rem 0; font-weight: 600; }
+.homehero .installbtn { margin-top: 0.9rem; } @media (min-width: 700px) { .homehero .installbtn { max-width: 220px; margin-left: auto; } }
+.install-sheet { max-width: 420px; } .install-sheet ol { display: grid; gap: 0.6rem; margin: 0.8rem 0 1rem; padding-left: 1.3rem; } .install-sheet li svg { vertical-align: -3px; } .install-sheet .primary { width: 100%; min-height: 44px; }
 .appnotice button { min-height: 44px; padding: 0 0.75rem; border: none; background: none; color: inherit; font-size: 0.82rem; text-decoration: underline dotted; text-underline-offset: 3px; }
 .appnotice button:hover { color: var(--text); }
 .appnotice p { margin: 0; font-size: 0.75rem; line-height: 1.4; }
