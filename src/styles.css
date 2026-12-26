@@ -122,7 +122,6 @@ details textarea { margin: 0.4rem 0; font-family: ui-monospace, monospace; font-
 .teamrow.mine input { border-color: var(--navy); font-weight: 600; }
 optgroup { font-style: normal; }
 .swatch { width: 14px; height: 14px; border-radius: 50%; border: 3px solid; flex: none; }
-.disclaimer { color: var(--muted); font-size: 0.75rem; margin-top: 2.5rem; text-align: center; line-height: 1.4; }
 .teamdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
 
 /* ---------- Home ---------- */
@@ -1575,3 +1574,20 @@ button.lu-fix span { text-decoration: underline dotted; text-underline-offset: 3
 .cl-wl { display: flex; align-items: center; gap: 0.4rem; justify-content: flex-end; } .cl-wl input { width: 4rem; text-align: center; font-variant-numeric: tabular-nums; }
 .cl-own { display: flex; align-items: center; justify-content: flex-end; gap: 0.45rem; min-height: 2.25rem; margin-top: -0.3rem; font-size: 0.82rem; color: var(--muted); } .cl-own input { width: 1.1rem; height: 1.1rem; }
 .cl-note { display: grid; gap: 0.35rem; padding: 0.6rem 0; border-top: 1px solid var(--line); font-size: 0.9rem; font-weight: 500; } .cl-next { margin-top: 1rem; } .se-link.cl-reopen { margin-top: 0.6rem; color: var(--red); } [data-theme='dark'] .se-link.cl-reopen { color: #fda4af; }
+
+/* Sources and licenses, and the notice at the foot of the start screen and the settings */
+.appnotice { margin-top: 0.4rem; text-align: center; color: var(--muted); }
+.home .appnotice { margin-top: 2rem; }
+.appnotice button { min-height: 44px; padding: 0 0.75rem; border: none; background: none; color: inherit; font-size: 0.82rem; text-decoration: underline dotted; text-underline-offset: 3px; }
+.appnotice button:hover { color: var(--text); }
+.appnotice p { margin: 0; font-size: 0.75rem; line-height: 1.4; }
+.sources ul { list-style: none; margin: 0; padding: 0; }
+.sources li { padding: 0.8rem 0; border-top: 1px solid var(--line); }
+.sources li > div { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.sources a { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text); font-size: 0.92rem; font-weight: 700; text-decoration: none; }
+.sources a:hover { text-decoration: underline; }
+.sources a svg { color: var(--muted); }
+.sources a.lic { flex: none; font-size: 0.78rem; font-weight: 500; text-decoration: underline dotted; text-underline-offset: 3px; }
+.sources p { margin: 0.25rem 0 0; font-size: 0.84rem; line-height: 1.4; color: var(--muted); }
+.sources small { display: block; margin-top: 0.25rem; font-size: 0.78rem; line-height: 1.4; color: var(--muted); }
+.sources ul + p { margin-top: 0; padding-top: 0.8rem; border-top: 1px solid var(--line); }

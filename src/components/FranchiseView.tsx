@@ -21,7 +21,6 @@ import Notices from './Notices';
 import { findGems, newGems, useGems, useGemsSeen } from '../gems';
 import { leagueStars, pendingStarMoves } from '../stars';
 import { rivalTeams, teamColors } from '../league';
-import Disclaimer from './Disclaimer';
 import Agenda from './Agenda';
 import AgendaResizer from './AgendaResizer';
 import GameSetup from './GameSetup';
@@ -142,7 +141,6 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
           {tab === 'log' && <MoveLog franchise={franchise} onChange={onChange} onOpenMoves={() => go('trades')} />}
           {tab === 'standings' && <Standings franchise={franchise} onChange={onChange} />}
           {tab === 'gameday' && <GameDayPage franchise={franchise} onChange={onChange} onBack={() => go('agenda')} showBack={!wide} onOpenBracket={() => { showBracket(); go('standings'); }} />}
-          <Disclaimer />
         </main>
         {/* PC and landscape tablet: the whole agenda, fixed beside every section; its left edge can be dragged */}
         {wide && (

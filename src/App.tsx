@@ -8,7 +8,7 @@ import { demoFranchise } from './demo';
 import { byDivision, defaultTeams, myTeam, nickname, type LeagueTeam } from './league';
 import SaveInfo from './components/SaveInfo';
 import TeamBadge from './components/TeamBadge';
-import Disclaimer from './components/Disclaimer';
+import SourcesSheet, { AppNotice } from './components/Sources';
 import { OPENING_DAY } from './schedule';
 import { loadRosters, rosterPlayers } from './rosters';
 import { t, usePrefs } from './i18n';
@@ -74,6 +74,7 @@ export default function App() {
       <FranchiseView key={open.id} franchise={open} onChange={update} saves={franchises} onOpenSave={setOpenId} onBack={() => setOpenId(null)} onDelete={() => remove(open.id)} />
       <ChooseSaveDialog saves={franchises} openId={open.id} onOpen={setOpenId} />
       <CloudConflictDialog />
+      <SourcesSheet />
     </>
   );
 
@@ -137,9 +138,10 @@ export default function App() {
           ))}
           <p className="center"><button className="linkish" onClick={() => { const d = demoFranchise(); setFranchises((l) => [...l, d]); setOpenId(d.id); }}>{t('O prueba con una partida de ejemplo')}</button></p>
         </section>
-        <Disclaimer />
+        <AppNotice />
       </main>
       <CloudConflictDialog />
+      <SourcesSheet />
     </div>
   );
 }

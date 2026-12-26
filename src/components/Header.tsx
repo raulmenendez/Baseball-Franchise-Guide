@@ -14,6 +14,7 @@ import { CloudSyncPanel } from './CloudSync';
 import { useCloudSync } from '../cloud/sync';
 import Preferences from './Preferences';
 import SaveInfo from './SaveInfo';
+import { AppNotice } from './Sources';
 import TeamBadge from './TeamBadge';
 
 export type Tab = 'agenda' | 'trades' | 'signings' | 'retirements' | 'roster' | 'freeAgents' | 'draft' | 'photo' | 'data' | 'setup' | 'gameday' | 'standings' | 'log';
@@ -227,6 +228,7 @@ function Backup({ franchise, onChange, onDelete, onDone }: { franchise: Franchis
       </div>
       <button className="danger" onClick={onDelete}><Ic as={Trash2} />{t('Borrar franquicia')}</button>
       <p className="muted">{t('Versión')} {APP_VERSION}</p>
+      <AppNotice onOpen={onDone} />
     </div>
   );
 }
