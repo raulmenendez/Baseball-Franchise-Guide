@@ -3,7 +3,7 @@
  * is uploaded) and tells which screen each one is: standings, results of your games or a roster.
  */
 import { DEFAULT_PREP, greenShare, loadImage, prepScale, recognizeNames, recognizeRegion, recognizeTable, type OcrWord } from './ocr';
-import { looksLikeBracket, readBracket, type BracketRead } from './bracketPhoto';
+import { hasBothLeagues, looksLikeBracket, readBracket, type BracketRead } from './bracketPhoto';
 import { playoffsOf, saveSeeds } from './playoffs';
 import { saveRows } from './saveStandings';
 import { readRoster, type OcrRow } from './rosterOcr';
@@ -462,7 +462,9 @@ export async function readSyncPhoto(file: File, f: Franchise, games: Game[], onP
   const { rows, text } = readRoster([reads[0].text, reads[1].text]);
   const day = f.currentDate ?? `${f.season || 2026}-04-01`;
   // The game's calendar screen (weekday header over a month grid): read square by square.
-  const table = isStandings(standings, reads.map((r) => r.text).join('\n'));
+  // Its footer has a «Standings» button, so the days of the week weigh more than that word.
+  const weekdays = Math.max(...reads.map((r) => new Set(r.words.map((w) => weekdayOf(w.text)).filter((d) => d !== null)).size));
+  const table = weekdays < 5 && isStandings(standings, reads.map((r) => r.text).join('\n'));
   const year = Number(day.slice(0, 4)) || 2026, month = titleMonth(reads) ?? Number(day.slice(5, 7)) - 1;
   for (const { words } of table ? [] : reads) {
     const grid = await readCalendarGrid(img, words, year, month, (p) => onProgress?.(0.5 + p * 0.5));
@@ -493,7 +495,7 @@ export async function readSyncPhoto(file: File, f: Franchise, games: Game[], onP
   if (standings.length >= 4 && standings.length >= roster.length) kind = 'standings';
   else if (results.length >= 2 || (results.length === 1 && roster.length < 3)) kind = 'results';
   else if (roster.length >= 3) kind = 'roster';
-  if (!kind && !sure) {
+  if (!kind && !sure && hasBothLeagues(reads.map((r) => r.words), teams)) {
     const read = await bracketPhoto(false);
     if (read) return read;
   }

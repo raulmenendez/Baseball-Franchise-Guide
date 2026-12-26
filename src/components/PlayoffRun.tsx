@@ -4,7 +4,7 @@ import type { MyPlayoffs, PlayoffRun } from '../myPlayoffs';
 import type { Bracket, Series } from '../playoffs';
 import { gameKey, type Game } from '../schedule';
 import type { Franchise } from '../types';
-import { t } from '../i18n';
+import { t, tx } from '../i18n';
 import { CloseSeasonButton } from './CloseSeason';
 import { BracketPanel, Crest, lineOf, nameOf, titleOf } from './Playoffs';
 
@@ -14,7 +14,7 @@ import { BracketPanel, Crest, lineOf, nameOf, titleOf } from './Playoffs';
 export function PlayoffPath({ franchise, run }: { franchise: Franchise; run: PlayoffRun }) {
   const s0 = run.series!;
   const at = s0.round - 1;
-  const labels = [t('Comodines'), t('Divisional'), t('Final de Liga'), t('Serie Mundial')];
+  const labels = [t('Comodines'), tx('Divisional', 'Division'), t('Final de Liga'), t('Serie Mundial')];
   const steps = labels.map((label, i) => {
     const s = run.path[i];
     const past = i < at;

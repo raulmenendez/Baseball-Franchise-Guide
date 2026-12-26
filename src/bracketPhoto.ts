@@ -188,6 +188,8 @@ function parse(reads: OcrWord[][], teams: LeagueTeam[], known: Record<LeagueKey,
   const shown = byLeague.map((l) => new Set(l.map((h) => h.abbr)).size >= 3);
   // Without a word of the playoffs, only a photo with both leagues will do.
   if (!(sure ? shown.some(Boolean) : shown.every(Boolean))) return null;
+  // More teams than a bracket has: a calendar, a page of logos…
+  if (byLeague.some((l) => new Set(l.map((h) => h.abbr)).size > SEEDS)) return null;
   const width = Math.max(...hits.map((h) => h.box.x1)) - Math.min(...hits.map((h) => h.box.x0));
   const mean = (l: Hit[]) => l.reduce((n, h) => n + centre(h.box).x, 0) / l.length;
   const apart = (mean(byLeague[1]) - mean(byLeague[0])) / width;
@@ -202,13 +204,20 @@ function parse(reads: OcrWord[][], teams: LeagueTeam[], known: Record<LeagueKey,
   const place = (i: number) => sides[i].seedAt && (sides[i].seedAt === isLeft(from(i)) ? 1 : -1);
   if (!one.seedAt && two.seedAt) one.seedAt = isLeft((from(0) * place(1)!) as 1 | -1);
   else if (!two.seedAt && one.seedAt) two.seedAt = isLeft((from(1) * place(0)!) as 1 | -1);
-  const seeds = (i: number) => (shown[i] ? fill(seedsOf(sides[i], known[LEAGUE_KEYS[i]]), known[LEAGUE_KEYS[i]]) : known[LEAGUE_KEYS[i]]);
+  const told = sides.map((s, i) => (shown[i] ? seedsOf(s, known[s.league]) : []));
+  if (!sure && told.some((x) => x.filter(Boolean).length < 4)) return null;
+  const seeds = (i: number) => (shown[i] ? fill(told[i], known[LEAGUE_KEYS[i]]) : known[LEAGUE_KEYS[i]]);
   return { sides, seeds: { A: seeds(0), N: seeds(1) } };
 }
 
 /** Words that only show up in the playoffs. */
 const PLAYOFF_WORDS = /wild ?card|division series|championship series|world series|playoff|post ?season|bracket|\b[AN]L[DC]S\b|comodin|serie mundial|eliminatoria/i;
 export const looksLikeBracket = (text: string) => PLAYOFF_WORDS.test(text);
+/** Whether a first reading already shows several teams of each league, to go on reading. */
+export const hasBothLeagues = (reads: OcrWord[][], teams: LeagueTeam[]) => {
+  const seen = new Set(findTeams(reads, teams).map((h) => h.abbr));
+  return LEAGUE_KEYS.every((k) => teams.filter((x) => x.league === leagueName(k) && seen.has(x.abbr)).length >= 3);
+};
 
 /** The bracket of a photo, reading again on its own each number of wins that is missing. */
 export async function readBracket(img: HTMLImageElement, reads: OcrWord[][], scale: number, teams: LeagueTeam[], known: Record<LeagueKey, string[]>, sure: boolean): Promise<BracketRead | null> {

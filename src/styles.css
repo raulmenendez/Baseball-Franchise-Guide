@@ -1595,7 +1595,7 @@ button.lu-fix span { text-decoration: underline dotted; text-underline-offset: 3
 .gd-step span::first-letter { text-transform: uppercase; }
 .gd-bar .gd-arrow { width: 36px; }
 .gd-bar .gd-cal { justify-self: end; width: 44px; color: var(--muted); }
-@media (max-width: 359px) { .gd-step span { min-width: 0; } .gd-bar .gd-arrow { width: 28px; } }
+@media (max-width: 359px) { .gd-step span { min-width: 0; font-size: 1rem; } .gd-bar .gd-arrow { width: 26px; } .gd-bar .gd-back { font-size: 0.78rem; gap: 0; } }
 
 /* Playoffs in the Agenda: your way through the rounds, your series game by game and the others */
 .pr-path { position: relative; margin-top: 1rem; }
