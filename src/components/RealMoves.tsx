@@ -1,5 +1,6 @@
 import { ArrowRight, Check, ChevronUp, GraduationCap, MoreHorizontal, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { badgeText } from '../badges';
 import { myTeam, nickname, teamByAbbr, teamsOf } from '../league';
 import {
   abbrOf, doMove, headliner, indexMoves, isKeyMove, loadDraft, loadMoves, movedPlayers, moveTitle, signElsewhere, skipMove, teamsIn, undoMove,
@@ -23,7 +24,7 @@ import { hasLiveRumors, readRumors } from '../rumors';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void }
 /** What Traspasos or Fichajes opens on: the whole list, only what is still to be done, the rumors, or the advisor (and what to show in it). */
-export type MovesView = 'done' | 'rumors' | 'pending' | 'advisor' | 'trade' | 'gems';
+export type MovesView = 'done' | 'pending' | 'advisor' | 'trade';
 type StatusFilter = 'all' | 'pending' | 'done' | 'skipped';
 
 const PAGE = 40;
@@ -48,7 +49,7 @@ export function TradesTabs({ view, setView, done, rumors, fresh = 0 }: { view: T
     <SectionTabs active={view}>
       <Pills className="big" label={tx('Traspasos', 'Trades')} value={view} onChange={setView} options={[
         ['done', <>{t('Hechos')}{done > 0 && <small>{done}</small>}</>],
-        ...(rumors === undefined ? [] : [['rumors', <>{t('Rumores')}{view !== 'rumors' && fresh > 0 ? <small className="new">{fresh === 1 ? t('1 nuevo') : t('{n} nuevos', { n: fresh })}</small> : rumors > 0 && <small>{rumors}</small>}</>] as [TradesTab, ReactNode]]),
+        ...(rumors === undefined ? [] : [['rumors', <>{t('Rumores')}{view !== 'rumors' && fresh > 0 ? <small className="new"><span aria-hidden>{badgeText(fresh)}</span><span className="sr-only"> {fresh === 1 ? t('1 nuevo') : t('{n} nuevos', { n: fresh })}</span></small> : rumors > 0 && <small>{rumors}</small>}</>] as [TradesTab, ReactNode]]),
         ['advisor', t('Asesor')],
       ]} />
     </SectionTabs>
@@ -59,7 +60,7 @@ export function TradesTabs({ view, setView, done, rumors, fresh = 0 }: { view: T
 export function Trades({ franchise, onChange, onSelect, onAdd, initialView = 'done', initialSearch = '' }: Props & { onSelect: (p: Player) => void; onAdd: (team: string) => void; initialView?: MovesView; initialSearch?: string }) {
   // Rumors only exist for the season being played now.
   const hasRumors = hasLiveRumors(franchise);
-  const [view, setView] = useState<TradesTab>(initialView === 'advisor' || initialView === 'trade' || initialView === 'gems' ? 'advisor' : initialView === 'rumors' && hasRumors ? 'rumors' : 'done');
+  const [view, setView] = useState<TradesTab>(initialView === 'advisor' || initialView === 'trade' ? 'advisor' : 'done');
   const [team, setTeam] = useState('');
   const [search, setSearch] = useState(initialSearch); // player of a rumor that came true, or who is missing from his real team
   const newRumors = useNewRumors(hasRumors);
@@ -70,7 +71,7 @@ export function Trades({ franchise, onChange, onSelect, onAdd, initialView = 'do
       <PageHead title={tx('Traspasos', 'Trades')} team={view === 'advisor' ? undefined : teamFilterName(franchise, team)} brief
         text={view === 'advisor' ? t('Qué reforzar en tu equipo, a quién fichar y qué ofrecer a cambio.') : t('Los traspasos reales de 2026, con su fecha. Márcalos como hechos para mover a los jugadores en tu liga, u omite los que no quieras copiar.')} />
       <TradesTabs view={view} setView={(v) => { setView(v); if (v === 'done') setSearch(''); }} done={done} rumors={hasRumors ? readRumors()?.items.length ?? 0 : undefined} fresh={newRumors} />
-      {view === 'advisor' && <AdvisorTab franchise={franchise} onChange={onChange} onSelect={onSelect} onAdd={onAdd} open={initialView === 'gems' || initialView === 'trade' ? initialView : undefined} />}
+      {view === 'advisor' && <AdvisorTab franchise={franchise} onChange={onChange} onSelect={onSelect} onAdd={onAdd} open={initialView === 'trade' ? 'trade' : undefined} />}
       {view === 'rumors' && <RumorsView franchise={franchise} moves={file?.moves ?? NO_MOVES} onOpenTrade={(player) => { setSearch(player); setTeam(''); setView('done'); }} />}
       {view === 'done' && <MoveList key={search} view="trades" franchise={franchise} onChange={onChange} team={team} setTeam={setTeam} search={search} pendingOnly={initialView === 'pending'} />}
     </>

@@ -77,7 +77,7 @@ function SignRow({ franchise, onSign }: { franchise: Franchise; onSign: (team?: 
 }
 
 /** Traspasos → Asesor: what to improve and whom to sell, and under it the gems, the players of other teams and a trade of your own. */
-export function AdvisorTab({ franchise, onChange, onSelect, onAdd, open }: Props & { open?: 'gems' | 'trade' }) {
+export function AdvisorTab({ franchise, onChange, onSelect, onAdd, open }: Props & { open?: 'trade' }) {
   const { gems, ids } = useSaveGems(franchise);
   const seen = useGemsSeen(franchise.id);
   const fresh = newGems(franchise, gems, seen).length;
@@ -99,7 +99,7 @@ export function AdvisorTab({ franchise, onChange, onSelect, onAdd, open }: Props
       <StrategyBar franchise={franchise} onChange={onChange} />
       <Advisor franchise={franchise} onChange={onChange} onSelect={onSelect} onSign={sign} onTrade={prepare}>
         {isFirstSeason(franchise) && (
-          <Fold icon={GemIcon} title={t('Gemas y modo scout')} start={open === 'gems'}
+          <Fold icon={GemIcon} title={t('Gemas y modo scout')}
             badge={fresh > 0 ? <em className="new">{fresh === 1 ? t('1 nueva') : t('{n} nuevas', { n: fresh })}</em> : gems.length > 0 && <em>{gems.length}</em>}>
             <Gems franchise={franchise} onChange={onChange} onSelect={onSelect} onTrade={ask} onSign={sign} />
           </Fold>

@@ -31,7 +31,7 @@ const stored = (key: string) => { try { return localStorage.getItem(key); } catc
 const store = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* ignore */ } };
 
 /** Chooses what opens next time (from a notice, for example). */
-export const showStandings = (world: World, tab: Tab) => { store(WORLD_KEY, world); store(TAB_KEY, tab); };
+const showStandings = (world: World, tab: Tab) => { store(WORLD_KEY, world); store(TAB_KEY, tab); };
 
 const OPEN_BRACKET = 'bfg-open-bracket';
 /** Your bracket is what the standings show next, also when they are already on screen (beside the agenda on a PC). */
