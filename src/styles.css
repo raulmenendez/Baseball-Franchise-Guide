@@ -1756,3 +1756,23 @@ button.lu-fix span { text-decoration: underline dotted; text-underline-offset: 3
 .nw-special small { display: flex; align-items: center; gap: 0.35rem; color: var(--sp); font-size: 0.8rem; font-weight: 700; } .nw-special svg { fill: currentColor; }
 .nw-special h4 { margin: 0.25rem 0 0; font-family: var(--f-cond); font-size: 1.35rem; font-weight: 700; line-height: 1.15; } .hw .nw-special p { margin-top: 0.35rem; }
 [data-theme='dark'] .gd-special, [data-theme='dark'] .nw-special { --sp: #f5b301; }
+
+/* Agenda → Tu juego (TeamPlay.tsx) */
+.tp { --tp-w: #15803d; --tp-l: #c0362c; --tp-o: #c98a1b; }
+[data-theme='dark'] .tp { --tp-w: #3fae6b; --tp-l: #e0665c; --tp-o: #d9a441; }
+.tp-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; margin-bottom: 0.8rem; }
+.tp-tiles div { padding: 0.55rem 0.2rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-align: center; }
+.tp-tiles b { display: block; font-family: var(--f-cond); font-size: 1.35rem; line-height: 1; white-space: nowrap; } .tp-tiles small { color: var(--muted); font-size: 0.72rem; }
+.tp-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-bottom: 0.6rem; color: var(--muted); font-size: 0.78rem; }
+.tp-legend span { display: flex; align-items: center; gap: 0.35rem; } .tp-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.tp i.w { background: var(--tp-w); } .tp i.l { background: var(--tp-l); }
+.tp-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 0.8rem; margin-bottom: 0.8rem; }
+.tp-card { display: flex; flex-direction: column; margin: 0; }
+.tp-card h2 { display: flex; align-items: center; gap: 0.55rem; margin: 0 0 0.7rem; font-family: var(--f-cond); font-size: 1.35rem; line-height: 1.1; }
+.tp-card em { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--tp-o); color: #13233f; } .tp-card em.good { background: var(--tp-w); color: #fff; }
+[data-theme='dark'] .tp-card em.good { color: #0e1828; }
+.tp-split { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 0.6rem; margin: 0.4rem 0 0.6rem; font-size: 0.88rem; } .tp-split b { font-family: var(--f-cond); font-size: 1.1rem; line-height: 1.1; }
+.tp-split div { grid-column: 1 / -1; display: flex; gap: 2px; } .tp-split i { flex: 0 1 0; height: 9px; border-radius: 3px; }
+.tp-card p { margin: auto 0 0; padding-top: 0.65rem; font-size: 0.88rem; line-height: 1.4; } .tp-split + p { border-top: 1px solid var(--line); }
+.tp-more p { margin: 0 0 0.8rem; font-size: 0.9rem; line-height: 1.5; }
+.tp-note { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.78rem; line-height: 1.4; text-align: center; }
