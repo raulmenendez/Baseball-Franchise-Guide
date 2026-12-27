@@ -572,10 +572,6 @@ table.standings { width: 100%; border-collapse: collapse; }
 .tug.empty { background: repeating-linear-gradient(90deg, var(--line) 0 4px, transparent 4px 8px); }
 .hw .gd-key { background: var(--soft); border-top-color: var(--line); }
 .hw .gd-next { display: block; padding: 0.55rem 0.9rem; }
-.gd-next ul { list-style: none; display: flex; gap: 0.7rem; overflow-x: auto; padding: 0; margin: 0.3rem 0 0; scrollbar-width: none; }
-.gd-next li { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; flex: none; }
-.gd-next li .mini { font-size: 0.68rem; padding: 0.22rem 0.32rem; }
-.gd-next li small { font-family: var(--f-mono); font-size: 0.62rem; color: var(--muted); white-space: nowrap; }
 .gd-sub { display: block; }
 .gd-go { width: 100%; min-height: 2.6rem; border: none; border-radius: 10px; background: var(--hw-navy); color: #fff; font-weight: 700; font-size: 0.9rem; }
 [data-theme='dark'] .gd-go { background: var(--hw-cream); color: var(--hw-navy); }

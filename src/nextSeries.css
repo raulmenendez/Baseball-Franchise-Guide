@@ -1,0 +1,21 @@
+/* Next series, one row each, in the colours of the rival and with a box for each day. */
+ul.sx-list.sx-list { list-style: none; display: flex; flex-direction: column; gap: 6px; padding: 0; margin: 0.45rem 0 0; }
+.sx { --sx-foot: #3f4654; display: flex; align-items: center; overflow: hidden; border-radius: 10px; background: var(--sx-foot); color: #fff; font-family: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+[data-theme='dark'] .sx { --sx-foot: #4a566d; }
+.sx-art { position: relative; isolation: isolate; flex: none; display: grid; place-items: center; width: 62px; height: 46px; color: var(--on); }
+.sx-art::before, .sx-art::after { content: ''; position: absolute; z-index: -1; inset: 0; }
+.sx-art::before { background: var(--c2); }
+.sx-art::after { background: var(--c1); clip-path: polygon(0 0, 100% 0, 100% 55%, 72% 100%, 0 100%); }
+/* A white edge keeps the logo apart from a background of its own colour. */
+.sx-art > img { display: block; width: 38px; max-width: none; height: 36px; object-fit: contain; filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff); }
+.sx-art > i { font-size: 22px; font-style: normal; font-weight: 800; line-height: 1; }
+.sx-who { flex: 1; min-width: 0; padding: 0 8px; }
+.sx-who > b, .sx-who > small { display: block; overflow: hidden; color: inherit; font-family: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.sx-who > b { font-size: 15px; font-weight: 800; line-height: 1.1; }
+.sx-who > small { font-size: 12.5px; font-weight: 600; line-height: 1.2; }
+.sx-days { display: flex; flex: none; gap: 3px; padding: 4px 6px; }
+.sx-days > span { position: relative; width: 26px; padding: 3px 0; text-align: center; border-radius: 5px; background: rgb(255 255 255 / 0.16); }
+.sx-days i, .sx-days b { display: block; font-style: normal; line-height: 1; }
+.sx-days i { font-size: 11px; font-weight: 600; }
+.sx-days b { margin-top: 2px; font-size: 15px; font-weight: 800; }
+.sx-days em { display: block; font-size: 11px; font-style: normal; font-weight: 700; line-height: 1; }
