@@ -1,11 +1,9 @@
-import { Activity, Check, TriangleAlert } from 'lucide-react';
+import { Check, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
-import { myTeam } from '../league';
 import type { Game } from '../schedule';
 import { playAdvice, playedGames, recordOf, type PlayAdvice, type WL } from '../teamPlay';
 import type { Franchise } from '../types';
 import { t, tx } from '../i18n';
-import PageHead from './PageHead';
 
 interface Text { good?: true; title: string; groups: [string, string]; todo: string }
 
@@ -36,22 +34,28 @@ const Split = ({ label, rec }: { label: string; rec: WL }) => (
   </div>
 );
 
-/** Agenda → Tu juego: what repeats itself in the games of your save, and what to try. `row`: your team in your standings. */
-export default function TeamPlay({ franchise, games, row, onAdd }: { franchise: Franchise; games: Game[]; row?: [number, number]; onAdd: () => void }) {
-  const list = useMemo(() => playedGames(franchise, games), [franchise, games]);
-  const advice = useMemo(() => playAdvice(list), [list]);
-  const total = recordOf(list);
+const useGames = (f: Franchise, games: Game[]) => useMemo(() => playedGames(f, games), [f, games]);
+
+/** Your record: whole, at home, away and lately. `row`: your team in your standings. */
+export function PlayTiles({ franchise, games, row }: { franchise: Franchise; games: Game[]; row?: [number, number] }) {
+  const list = useGames(franchise, games);
   const home = list.filter((g) => g.away === false), away = list.filter((g) => g.away);
   const tiles: [string, string][] = [
-    [row?.some((n) => n > 0) ? row.join('-') : wl(total), t('Balance')],
+    [row?.some((n) => n > 0) ? row.join('-') : wl(recordOf(list)), t('Balance')],
     ...(home.length + away.length ? [[wl(recordOf(home)), t('En casa')], [wl(recordOf(away)), t('Fuera')]] as [string, string][] : []),
     [wl(recordOf(list.slice(-10))), t('Últimos 10')],
   ];
+  if (!list.length) return null;
+  return <div className="tp-tiles">{tiles.map(([value, label]) => <div key={label}><b>{value}</b><small>{label}</small></div>)}</div>;
+}
+
+/** Agenda → Tu equipo → Tu juego: what repeats itself in the games of your save, and what to try. */
+export default function TeamPlay({ franchise, games, onAdd }: { franchise: Franchise; games: Game[]; onAdd: () => void }) {
+  const list = useGames(franchise, games);
+  const advice = useMemo(() => playAdvice(list), [list]);
   const n = list.length;
   return (
-    <div className="ag-full tp">
-      <PageHead icon={Activity} eyebrow={myTeam(franchise)?.name ?? franchise.team} title={t('Cómo juega tu equipo')} text={t('Lo que se repite en tus partidos y qué cambiar.')} />
-      {n > 0 && <div className="tp-tiles">{tiles.map(([value, label]) => <div key={label}><b>{value}</b><small>{label}</small></div>)}</div>}
+    <div className="tp">
       {advice.length > 0 && (
         <>
           <div className="tp-legend" aria-hidden><span><i className="w" />{t('Victorias')}</span><span><i className="l" />{t('Derrotas')}</span></div>

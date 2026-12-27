@@ -1,7 +1,11 @@
 import { ArrowLeftRight, Check, ChevronRight, History, Pencil, Trophy, UserMinus } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { realOutcome, seasonRows, type SeasonRow } from '../history';
+import { verdictOf } from '../board';
+import { asPast, realOutcome, seasonRows, type SeasonRow } from '../history';
+import { ownCalendar, scheduleOf } from '../mySchedule';
+import { saveRows } from '../saveStandings';
+import { seasonView } from '../seasonView';
 import { myTeam, nickname, teamByAbbr } from '../league';
 import { headliner, indexMoves, loadMoves, type Move, type MoveIndex, type MovesFile } from '../moves';
 import { useRealPlayoffs } from '../playoffs';
@@ -13,6 +17,8 @@ import { CloseSeasonSheet } from './CloseSeason';
 import Overlay, { CloseButton } from './Overlay';
 import PageHead from './PageHead';
 import TeamBadge from './TeamBadge';
+import FranchiseTotals from './FranchiseTotals';
+import { VerdictCard } from './Board';
 
 /** Words for how a season ended. */
 export function outcomeText(f: Franchise) {
@@ -64,7 +70,7 @@ export function useSeasonRows(f: Franchise, moves: Move[], index: MoveIndex): Se
   }, [f, schedule, moves, index, day, real]);
 }
 
-/** Agenda → Temporadas: your seasons, latest first, with what happened in real life in the first one. */
+/** Agenda → Historia: what your team has added up and your seasons, latest first, with what happened in real life in the first one. */
 export default function Seasons({ franchise: f, onChange, moves, index, onOpenTrades }: { franchise: Franchise; onChange: (f: Franchise) => void; moves: Move[]; index: MoveIndex; onOpenTrades: () => void }) {
   const rows = useSeasonRows(f, moves, index);
   const [open, setOpen] = useState<number | null>(null);
@@ -73,6 +79,8 @@ export default function Seasons({ franchise: f, onChange, moves, index, onOpenTr
   return (
     <div className="ag-full">
       <PageHead icon={History} eyebrow={myTeam(f)?.name ?? f.team} title={t('Historia de tu partida')} text={t('Lo que pasó en tu liga y lo que pasó de verdad, temporada a temporada.')} />
+      {rows && <FranchiseTotals franchise={f} rows={rows} />}
+      {rows?.some((r) => r.closed) && <h2 className="se-h">{t('Temporada a temporada')}</h2>}
       {!rows ? <p className="muted">{t('Cargando calendario…')}</p> : (
         <ol className="se-list">
           {[...rows].reverse().map((r) => <li key={r.season}><SeasonCard f={f} row={r} onOpen={() => setOpen(r.season)} onClose={() => setClosing(r.season)} /></li>)}
@@ -133,6 +141,21 @@ function Side({ f, label, real, team, o, fallback, hint }: { f: Franchise; label
 
 const Block = ({ title, children }: { title: string; children: ReactNode }) => <section className="se-block"><h3>{title}</h3>{children}</section>;
 
+/** What the board said of a season you closed, if you had set a goal. */
+function useVerdict(f: Franchise, { season, closed, mine }: SeasonRow) {
+  const [real, setReal] = useState<Schedule | null>(null);
+  useEffect(() => { let on = true; loadSchedule().then((s) => on && setReal(s)); return () => { on = false; }; }, []);
+  return useMemo(() => {
+    const past = f.past?.find((p) => p.season === season);
+    if (!past?.goal || !closed || !real) return undefined;
+    const then = asPast(f, past), team = myTeam(then);
+    const schedule = ownCalendar(then) ? scheduleOf(then) : real;
+    const view = team && seasonView(then, schedule, saveRows(then, schedule[team.abbr] ?? []));
+    const rival = mine.rival ? teamByAbbr(f, mine.rival) : undefined;
+    return view && verdictOf(view, past.goal, mine, rival ? nickname(rival) : undefined);
+  }, [f, season, closed, mine, real]);
+}
+
 /** One season in full. */
 function SeasonFile({ f, row, onClose, onTrades, onEdit }: { f: Franchise; row: SeasonRow; onClose: () => void; onTrades: () => void; onEdit: () => void }) {
   const text = outcomeText(f);
@@ -161,6 +184,7 @@ function SeasonFile({ f, row, onClose, onTrades, onEdit }: { f: Franchise; row: 
   const did = [...moveLines({ ...moves, trades: [] }), ...moves.trades];
   const teams = Object.keys(closed?.rosters ?? {}).sort((a, b) => text.name(a).localeCompare(text.name(b)));
   const title = team ? `${season} · ${text.name(team)}` : String(season);
+  const verdict = useVerdict(f, row);
   return createPortal(
     <Overlay className="sheet se-sheet" label={title} onClose={onClose}>
       <div className="mn-head"><h2>{title}</h2><CloseButton onClick={onClose} /></div>
@@ -173,6 +197,7 @@ function SeasonFile({ f, row, onClose, onTrades, onEdit }: { f: Franchise; row: 
           })}
         </tbody>
       </table>
+      {verdict && <VerdictCard season={season} verdict={verdict} />}
       {closed?.note && <Block title={t('Tu nota')}><p className="note">{closed.note}</p></Block>}
       {did.length > 0 && <Block title={t('Lo que hiciste')}><Dots lines={did} /></Block>}
       {!!closed?.starters.length && <Block title={t('Tus titulares al cerrar')}><p>{closed.starters.join(', ')}</p></Block>}

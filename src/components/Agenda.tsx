@@ -20,8 +20,7 @@ import { isKeyMove, moveTitle, undoMove, type MoveIndex, type MovesFile, type Mo
 import { Pills } from './FilterBar';
 import PageHead from './PageHead';
 import Seasons from './Seasons';
-import FranchiseTotals from './FranchiseTotals';
-import TeamPlay from './TeamPlay';
+import YourTeam from './YourTeam';
 import { saveRows } from '../saveStandings';
 import { AdvisorCard } from './Advisor';
 import { showBracket } from './Standings';
@@ -53,7 +52,7 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
   const moveDays = useMemo(() => [...new Set((file?.moves ?? NO_MOVES).filter((m) => m.k !== 'f' && isKeyMove(m, moveIndex, me?.abbr)).map((m) => m.d))].sort(), [file, moveIndex, me]);
   const prevDay = moveDays.length ? [...moveDays].reverse().find((d) => d < day) : addDays(day, -1);
   const nextDay = moveDays.length ? moveDays.find((d) => d > day) : addDays(day, 1);
-  const [mode, setMode] = useState<'date' | 'play' | 'seasons' | 'franchise'>('date');
+  const [mode, setMode] = useState<'date' | 'team' | 'history'>('date');
   const [showDone, setShowDone] = useState(false);
 
   if (!me) return <p className="muted">{t('Elige tu equipo en el menú para ver tu agenda.')}</p>;
@@ -82,10 +81,9 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
   // What you have already decided, latest first, to take it back if needed
   const decided = (file?.moves ?? []).filter((m) => franchise.moves?.[m.id]).reverse();
 
-  const tabs = <Pills className="big ag-tabs" label={t('Agenda de la temporada')} value={mode} onChange={setMode} options={[['date', t('Por fecha')], ['play', t('Tu juego')], ['seasons', t('Temporadas')], ['franchise', t('Franquicia')]]} />;
-  if (mode === 'play') return <>{tabs}<TeamPlay franchise={franchise} games={games} row={saveTable[me.abbr]} onAdd={() => setMode('date')} /></>;
-  if (mode === 'seasons') return <>{tabs}<Seasons franchise={franchise} onChange={onChange} moves={file?.moves ?? NO_MOVES} index={moveIndex} onOpenTrades={() => onOpenMoves('trades', false)} /></>;
-  if (mode === 'franchise') return <>{tabs}<FranchiseTotals franchise={franchise} moves={file?.moves ?? NO_MOVES} index={moveIndex} onOpenSeasons={() => setMode('seasons')} /></>;
+  const tabs = <Pills className="big ag-tabs" label={t('Agenda de la temporada')} value={mode} onChange={setMode} options={[['date', t('Por fecha')], ['team', t('Tu equipo')], ['history', t('Historia')]]} />;
+  if (mode === 'team') return <>{tabs}<YourTeam franchise={franchise} schedule={schedule} rows={rows} games={games} onChange={onChange} onAdd={() => setMode('date')} /></>;
+  if (mode === 'history') return <>{tabs}<Seasons franchise={franchise} onChange={onChange} moves={file?.moves ?? NO_MOVES} index={moveIndex} onOpenTrades={() => onOpenMoves('trades', false)} /></>;
 
   return (
     <>

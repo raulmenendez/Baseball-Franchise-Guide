@@ -17,13 +17,13 @@ const RACES = 2;
 /** Teams named one by one in a note. */
 const NAMED = 6;
 
-/** The front page of your league: its main story, yours, some more, the strongest teams and the closest races. */
+/** The front page of your league: its main story, some more, the strongest teams and the closest races. */
 export default function LeagueStories({ franchise, schedule, rows, ovrs, onPower }: {
   franchise: Franchise; schedule: Schedule; /** Your standings today */ rows?: Record<string, [number, number]>; ovrs: Record<string, number>; onPower: () => void;
 }) {
   const page = useMemo(() => leagueStory(franchise, schedule, rows, ovrs), [franchise, schedule, rows, ovrs]);
   const [open, setOpen] = useState(false);
-  const { lead, mine, more, power, races, since, missing } = page;
+  const { lead, more, power, races, since, missing } = page;
   const date = franchise.saveStandings?.date;
   const me = myTeam(franchise)?.abbr;
   const series = useMemo(() => {
@@ -60,7 +60,6 @@ export default function LeagueStories({ franchise, schedule, rows, ovrs, onPower
         </section>
       )}
       {lead && <Lead franchise={franchise} story={lead} />}
-      {mine && <section className="st-card ls-mine"><h2 className="sectiontitle">{t('Tu equipo')}</h2><Item franchise={franchise} story={mine} /></section>}
       {more.length > 0 && (
         <section className="st-card"><h2 className="sectiontitle">{t('Más historias')}</h2>{more.map((s) => <Item key={s.abbr} franchise={franchise} story={s} />)}</section>
       )}
@@ -120,7 +119,7 @@ function Lead({ franchise, story, label }: { franchise: Franchise; story: Story;
   );
 }
 
-function Item({ franchise, story, teams = [story.abbr] }: { franchise: Franchise; story: Story; teams?: string[] }) {
+export function Item({ franchise, story, teams = [story.abbr] }: { franchise: Franchise; story: Story; teams?: string[] }) {
   return (
     <div className="ls-item"><div className="ls-crests">{teams.map((abbr) => <TeamBadge key={abbr} team={teamByAbbr(franchise, abbr)} size="sm" />)}</div><div><h3>{story.title}</h3>{story.text && <p>{story.text}</p>}</div></div>
   );

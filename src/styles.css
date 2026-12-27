@@ -638,7 +638,7 @@ table.standings { width: 100%; border-collapse: collapse; }
 .st-views { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); margin-bottom: 0.75rem; }
 .st-views button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; margin-bottom: -1px; padding: 0.5rem 0.75rem; font-size: 0.88rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .st-views button.on { border-bottom-color: var(--hw-orange); color: var(--text); }
-@media (max-width: 420px) { .st-views button { flex: 1 1 auto; padding: 0.5rem 0.2rem; font-size: min(0.8rem, 3.35vw); } }
+@media (max-width: 420px) { .st-views button { flex: 1 1 auto; padding: 0.5rem 0.2rem; font-size: min(0.8rem, 3.1vw); } }
 .st-modes { display: flex; padding: 0.25rem; border-radius: 12px; background: var(--bg); margin-bottom: 0.75rem; }
 .st-modes button { flex: 1; border: none; background: none; height: 2rem; padding: 0; border-radius: 9px; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
 .st-modes button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
@@ -721,6 +721,10 @@ table.standings { width: 100%; border-collapse: collapse; }
 .st-link { border: none; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); text-decoration: underline; }
 .st-card { overflow-x: auto; }
 @media (max-width: 420px) { .st-card { padding: 0.3rem 0.45rem; } .st-table { font-size: 0.8rem; } .st-table th, .st-table td { padding-left: 0.18rem; padding-right: 0.18rem; } .st-table .badge.sm { width: 1.7rem; margin-right: 0.2rem; } }
+/* A long name («Golden Knights») or heading takes two lines before the table is wider than the phone. */
+@media (max-width: 420px) { .st-team > div { display: flex; align-items: center; } .st-team > div > .badge { flex: none; } .st-team > div > :is(button, .badge + span) { line-height: 1.1; text-align: left; white-space: normal; } .st-table th { white-space: normal; letter-spacing: 0.04em; } }
+@media (max-width: 390px) { .st-table { font-size: 0.77rem; } }
+@media (max-width: 374px) { .st-table { font-size: 0.735rem; } .st-table th { font-size: 0.6rem; } .st-table th, .st-table td { padding-left: 0.13rem; padding-right: 0.13rem; } }
 
 /* Team logos imported by the player (kept on the device only) */
 .badge.logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -1518,7 +1522,6 @@ button.lu-fix span { text-decoration: underline dotted; text-underline-offset: 3
 .se-table thead th { border: none; color: var(--muted); font-size: 0.76rem; font-weight: 600; } .se-table tbody th { padding-left: 0; color: var(--muted); font-weight: 500; text-align: left; } .se-table td { font-variant-numeric: tabular-nums; } .se-table td.b { font-weight: 700; }
 .se-block { margin-top: 1rem; } .se-block p { margin: 0; font-size: 0.86rem; line-height: 1.5; } .se-block .note { white-space: pre-wrap; } .se-block select { margin-bottom: 0.5rem; }
 .se-end { position: sticky; bottom: calc(-1rem - env(safe-area-inset-bottom)); margin: 1rem 0 calc(-1rem - env(safe-area-inset-bottom)); padding: 0.5rem 0 calc(env(safe-area-inset-bottom) + 1rem); background: var(--card); }
-.fr-empty p { margin: 0 0 0.8rem; font-size: 0.9rem; line-height: 1.5; }
 .fr-cols { display: flex; justify-content: flex-end; color: var(--muted); font-size: 0.76rem; font-weight: 600; } .fr-cols span { width: 2.6rem; text-align: center; }
 .fr-list { list-style: none; margin: 0; padding: 0; font-size: 0.88rem; } .fr-list li { display: flex; align-items: center; gap: 0.6rem; min-height: 2.9rem; padding: 0.4rem 0; border-top: 1px solid var(--line); } .fr-list li:first-child { border: none; }
 .fr-list i { display: grid; place-items: center; flex: none; width: 2.2rem; height: 2.2rem; border-radius: 10px; background: var(--track); color: var(--muted); } .fr-list i.on { background: #fef3c7; color: #b45309; } [data-theme='dark'] .fr-list i.on { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
@@ -1782,3 +1785,41 @@ button.lu-fix span { text-decoration: underline dotted; text-underline-offset: 3
 .tp-card p { margin: auto 0 0; padding-top: 0.65rem; font-size: 0.88rem; line-height: 1.4; } .tp-split + p { border-top: 1px solid var(--line); }
 .tp-more p { margin: 0 0 0.8rem; font-size: 0.9rem; line-height: 1.5; }
 .tp-note { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.78rem; line-height: 1.4; text-align: center; }
+
+/* The board, the goal of the season and the stories that go on (Liga → Historias) */
+.bd-card, .bd-page, .sl-story, .nw-part { --ok: #15803d; --mid: #8a5a00; --bad: #b91c1c; --tint: #f5b301; }
+[data-theme='dark'] :is(.bd-card, .bd-page, .sl-story, .nw-part) { --ok: #4ade80; --mid: #f5b301; --bad: #ff8a80; }
+.hw .bd-card p, .hw.bd-page p { margin: 0; font-size: 0.95rem; line-height: 1.5; text-wrap: pretty; }
+.hw .bd-card h3:not(.sectiontitle), .hw.bd-page h1, .hw .sl-chapters h4 { margin: 0; font-family: var(--f-cond); font-size: 1.25rem; font-weight: 700; line-height: 1.12; letter-spacing: 0; text-transform: none; text-wrap: balance; }
+.bd-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; } .bd-top small { color: var(--muted); font-size: 0.82rem; text-align: right; }
+.hw .bd-card h3.bd-name { font-size: 1.6rem; color: var(--c); } .bd-name.ok, .bd-mood.ok, .bd-exams .ok { --c: var(--ok); } .bd-name.mid, .bd-mood.mid, .bd-exams .mid { --c: var(--mid); } .bd-name.bad, .bd-mood.bad, .bd-exams .bad { --c: var(--bad); }
+.bd-mood { margin: 0.6rem 0 0.75rem; } .bd-mood div { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; } .bd-mood i { height: 10px; border-radius: 3px; background: var(--line); } .bd-mood i.on { background: var(--c); }
+.hw .bd-mood p { display: flex; justify-content: space-between; margin: 0.25rem 0 0; color: var(--muted); } .bd-mood small { font-size: 0.8rem; font-weight: 400; }
+.bd-signs { list-style: none; margin: 0.7rem 0 0; padding: 0; } .bd-signs li { display: grid; grid-template-columns: 1.4rem 1fr; padding: 0.3rem 0; font-size: 0.92rem; line-height: 1.4; } .bd-signs .up b { color: var(--ok); } .bd-signs .down b { color: var(--bad); }
+.bd-ask { margin-top: 0.8rem; padding: 0.8rem 0.9rem; border-radius: 12px; background: color-mix(in srgb, var(--tint) 16%, var(--card)); } .bd-ask small { color: var(--mid); font-size: 0.8rem; font-weight: 700; } .hw .bd-card .bd-ask h3:not(.sectiontitle) { margin: 0.15rem 0 0.25rem; }
+.bd-change { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 40px; margin-top: 0.4rem; }
+.bd-empty .se-cta { margin-top: 0.8rem; } .hw .bd-empty h3:not(.sectiontitle) { margin-bottom: 0.3rem; }
+.bd-page > small { display: block; color: var(--muted); font-size: 0.85rem; } .hw.bd-page h1 { margin: 0.15rem 0 0.5rem; font-size: 1.95rem; } .hw.bd-page .gd-back { display: inline-flex; align-items: center; gap: 0.15rem; min-height: 40px; margin: 0 0 0.3rem; padding: 0; border: none; background: none; color: var(--muted); font-size: 0.92rem; } .hw.bd-page > p:not(.bd-hint) { margin-bottom: 1rem; } .bd-page .st-card { padding: 0.85rem 1rem; } .hw.bd-page .sectiontitle { margin: 0 0 0.3rem; } .hw.bd-page p.st-note { margin-top: 0.5rem; font-size: 0.82rem; }
+.hw.bd-page p.bd-hint { margin: 0.9rem 0; color: var(--muted); font-size: 0.86rem; }
+.hw .bd-goal { display: flex; align-items: flex-start; gap: 0.8rem; width: 100%; margin-bottom: 0.55rem; padding: 0.85rem 0.95rem; border: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); background: var(--card); color: var(--text); text-align: left; }
+.hw .bd-goal.on { box-shadow: inset 0 0 0 2px var(--pick); } .bd-goal { --pick: var(--hw-navy); } [data-theme='dark'] .bd-goal { --pick: var(--hw-orange); }
+.bd-goal > i { flex: none; width: 22px; height: 22px; border: 2px solid var(--muted); border-radius: 50%; } .bd-goal.on > i { border: 7px solid var(--pick); }
+.bd-goal b { display: block; font-family: var(--f-cond); font-size: 1.22rem; line-height: 1.15; } .bd-goal small { display: block; margin-top: 0.2rem; color: var(--muted); font-size: 0.84rem; font-weight: 400; line-height: 1.4; }
+.bd-goal em { display: inline-block; margin-top: 0.45rem; padding: 0.12rem 0.5rem; border-radius: 6px; background: color-mix(in srgb, var(--tint) 18%, var(--card)); color: var(--mid); font-size: 0.78rem; font-style: normal; font-weight: 700; }
+.se-sheet .bd-verdict { margin: 1rem 0; padding: 0.85rem 1rem; } .bd-verdict header { margin: -0.85rem -1rem 0.9rem; padding: 1rem; border-radius: 15px 15px 0 0; background: var(--hw-navy); color: #fff; } .bd-verdict header small { font-size: 0.82rem; font-weight: 600; } .hw .bd-verdict header h2 { margin: 0.3rem 0 0; font-family: var(--f-cond); font-size: 1.9rem; font-weight: 700; line-height: 1.08; color: #fff; }
+.hw .bd-verdict h3.sectiontitle { margin: 1.1rem 0 0.5rem; } .bd-exams { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; } .bd-exams li { padding-top: 0.35rem; border-top: 6px solid var(--c); } .bd-exams b { display: block; font-size: 0.78rem; letter-spacing: -0.01em; } .bd-exams small { color: var(--muted); font-size: 0.76rem; }
+.hw .bd-verdict p.bd-next { display: flex; gap: 0.5rem; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--line); } .bd-next svg { flex: none; margin-top: 0.2rem; }
+.hw .sl-row { display: block; width: 100%; padding: 0.85rem 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); text-align: left; } .hw .sectiontitle + .sl-row { padding-top: 0.4rem; border-top: 0; } .hw .sl-row:last-child { padding-bottom: 0.1rem; }
+.sl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.7rem; } .sl-head b { font-family: var(--f-cond); font-size: 1.25rem; line-height: 1.15; } .sl-head small { display: inline-flex; align-items: center; gap: 0.15rem; padding-top: 0.15rem; color: var(--muted); font-size: 0.8rem; font-weight: 400; white-space: nowrap; }
+.sl-text { display: block; margin-top: 0.25rem; font-size: 0.93rem; font-weight: 400; line-height: 1.5; } .sl-next { display: block; margin-top: 0.2rem; color: var(--muted); font-size: 0.85rem; font-weight: 400; line-height: 1.4; }
+.sl-story .sl-chapters, .sl-place { margin-top: 0.9rem; } .hw .sl-chapters h4 { font-size: 1.1rem; } .hw .ls .sl-chapters + .sectiontitle { margin: 1.1rem 0 0; } .hw .sl-story .sl-chapters p { font-size: 0.9rem; }
+.sl-closed + .sl-closed { border-top: 1px solid var(--line); } .hw .sl-closed .sl-row:last-child { padding-bottom: 0.85rem; } .hw .sl-closed .sl-row { border-top: 0; } .sl-closed .sl-chapters { padding-bottom: 0.9rem; } .sl-row svg { transition: transform 0.15s; } .sl-row.open svg { transform: rotate(180deg); }
+.sl-chapters { margin: 0; padding: 0; list-style: none; } .sl-chapters li { position: relative; padding: 0 0 1.05rem 1.5rem; } .sl-chapters li:last-child { padding-bottom: 0; } .sl-chapters small { color: var(--muted); font-size: 0.82rem; }
+.sl-chapters li::before { content: ''; position: absolute; left: 0; top: 0.3rem; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); } .sl-chapters .ok::before { background: var(--ok); } .sl-chapters .bad::before { background: var(--bad); } .sl-chapters .next::before { box-sizing: border-box; border: 2px solid var(--muted); background: var(--card); }
+.sl-chapters li:not(:last-child)::after { content: ''; position: absolute; left: 5px; top: 1.4rem; bottom: 0; width: 2px; background: var(--line); }
+.sl-chart { display: block; width: 100%; max-width: 560px; } .sl-chart text { fill: var(--muted); font-size: 12px; } .sl-chart .now { fill: var(--text); font-weight: 700; } .sl-chart polyline { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linejoin: round; } .sl-chart line { stroke: var(--muted); stroke-dasharray: 4 4; } .sl-chart .in { fill: var(--text); } .sl-chart .out { fill: var(--bad); }
+.nw-part { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); } .nw-fold + .nw-part { margin-top: 0.3rem; padding-top: 0; border-top: 0; } .nw-part > small { color: var(--muted); font-size: 0.82rem; font-weight: 700; } .nw-part h4 { margin: 0.15rem 0 0.3rem; font-family: var(--f-cond); font-size: 1.25rem; font-weight: 700; line-height: 1.15; }
+
+/* Agenda → Tu equipo (YourTeam.tsx) and Historia */
+.yt { scroll-margin-top: calc(var(--bar-h) + 0.5rem); } .agendacol .yt { scroll-margin-top: 0.5rem; }
+.hw .se-h { margin: 1.1rem 0 0.6rem; font-size: 1.1rem; }
