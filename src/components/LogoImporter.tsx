@@ -1,16 +1,17 @@
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { clearLogos, importLogosFromZip, saveLogos, useLogos, type LogoImportResult } from '../logos';
+import { clearLogos, importLogosFromZip, saveLogos, useLogoIsSmall, useLogos, type LogoImportResult } from '../logos';
 import { t } from '../i18n';
 import { Ic } from './Icon';
 
 /** Optional: each player can add the team logos they have on their device, from a zip. */
-export default function LogoImporter() {
+export default function LogoImporter({ myAbbr }: { /** Your team, whose logo goes in the header */ myAbbr?: string }) {
   const logos = useLogos();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<LogoImportResult | null>(null);
   const [removing, setRemoving] = useState(false);
+  const small = useLogoIsSmall(myAbbr);
   const count = Object.keys(logos).length;
 
   const onFile = async (file?: File) => {
@@ -19,8 +20,8 @@ export default function LogoImporter() {
     setResult(null);
     setRemoving(false);
     try {
-      const { logos: found, result: r } = await importLogosFromZip(file);
-      if (r.imported > 0 && !(await saveLogos(found))) setResult({ ...r, imported: 0, error: t('Este navegador no pudo guardar las imágenes.') });
+      const { logos: found, big, result: r } = await importLogosFromZip(file);
+      if (r.imported > 0 && !(await saveLogos(found, big))) setResult({ ...r, imported: 0, error: t('Este navegador no pudo guardar las imágenes.') });
       else setResult(r);
     } catch (e) {
       setResult({ imported: 0, skipped: [], error: String(e) });
@@ -46,6 +47,7 @@ export default function LogoImporter() {
           </>
         )}
       </div>
+      {small && !removing && <p className="muted">{t('Importa tu ZIP otra vez para ver el logo de la cabecera más nítido.')}</p>}
       {removing && count > 0 && (
         <div className="dt-ask" role="alert">
           <span>{t('¿Eliminar los logos de este dispositivo? Desaparecen de todas tus partidas.')}</span>

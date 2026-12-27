@@ -2,6 +2,7 @@ import { Database, FolderOpen, ImagePlus, Images, SlidersHorizontal, type Lucide
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
 import { useSchedule } from '../mySchedule';
+import { myTeam } from '../league';
 import type { Franchise } from '../types';
 import { BackupButtons, BackupNote } from './Backup';
 import { Ic } from './Icon';
@@ -32,7 +33,7 @@ export default function DataView({ franchise, onChange, onOpenSetup }: { franchi
       <PageHead title={t('Datos y liga')} text={t('Importa logos, fotos y copias, y ajusta los equipos de tu liga.')} />
 
       <Card icon={ImagePlus} title={t('Logos de los equipos')} aside={t('Se guardan en este dispositivo')}>
-        <LogoImporter />
+        <LogoImporter myAbbr={myTeam(franchise)?.abbr} />
       </Card>
 
       {schedule && (
