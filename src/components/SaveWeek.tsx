@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { myTeam, nickname, teamByAbbr } from '../league';
 import { savedResult } from '../gameday';
 import { isKeyMove, type MoveIndex, type MovesFile } from '../moves';
@@ -12,7 +12,7 @@ import { useLogos } from '../logos';
 import { t } from '../i18n';
 import { Ic } from './Icon';
 import { playoffSteps } from './PlayoffRun';
-import TeamBadge from './TeamBadge';
+import { inkOn, isHex } from './SeasonMonth';
 
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 /** Monday of that day's week. */
@@ -63,19 +63,30 @@ export default function SaveWeek({ franchise, schedule, shown, onShow, onOpenCal
     const mine = own[0];
     const scores = own.flatMap((x) => (x.result ? [x.result] : []));
     const wins = scores.filter(([a, b]) => a > b).length;
-    const rival = mine && teamByAbbr(franchise, mine.game.rival);
-    const place = mine && (own.length > 1 ? t('{n} partidos', { n: own.length }) : mine.game.away ? t('Fuera') : t('Casa'));
+    // A playoff game to come, on its proposed day; its rival may still be unknown.
+    const coming = playoffs?.upcoming.find((g) => g.date === d && (!mine || mine.game === playoffs.next));
+    const against = mine?.game.rival ?? coming?.rival;
+    const rival = against ? teamByAbbr(franchise, against) : undefined;
+    const away = mine ? mine.game.away : coming?.away;
+    const place = own.length > 1 ? t('{n} partidos', { n: own.length }) : !against || away === undefined ? undefined : away ? t('Fuera') : t('Casa');
     const note = own.length > 1 ? `×${own.length}` : place;
-    const score = scores.length > 1 ? `${wins}-${scores.length - wins}` : scores.length === 1 && own.length === 1 ? `${wins ? t('G') : t('P')} ${scores[0].join('-')}` : undefined;
+    const score = scores.length > 1 ? `${wins}-${scores.length - wins}` : scores.length === 1 && own.length === 1 ? scores[0].join('-') : undefined;
+    const letter = scores.length === 1 && own.length === 1 ? (wins ? t('G') : t('P')) : undefined;
+    // Neither won nor lost when two games were split.
+    const tone = !score || wins * 2 === scores.length ? '' : wins * 2 > scores.length ? 'w' : 'l';
+    const c1 = isHex(rival?.color) ? rival.color : '#334155';
+    const style = (against || coming) && ({ '--c1': c1, '--c2': isHex(rival?.color2) ? rival.color2 : '#64748b', '--ink': inkOn(c1) } as CSSProperties) || undefined;
+    const logo = against && logos[against];
     const moves = moveDays.has(d);
-    const label = [d === today && t('Hoy'), longDate(d), mine && `${place}, ${rival ? nickname(rival) : mine.game.rival}`, score, moves && t('Movimientos reales')].filter(Boolean).join(' · ');
+    const label = [d === today && t('Hoy'), longDate(d), against && [place, rival ? nickname(rival) : against].filter(Boolean).join(', '), score && [letter, score].filter(Boolean).join(' '),
+      coming && !against && `${t('Playoffs')}, ${t('Por decidir')}`, coming && !coming.sure && t('Si hace falta'), moves && t('Movimientos reales')].filter(Boolean).join(' · ');
     return (
-      <button key={d} className={`wk-day ${d === shown ? 'on' : ''} ${d === today ? 'today' : ''}`} aria-pressed={d === shown} aria-label={label} onClick={() => onShow(d)}>
-        {/* The word only where it fits: on a phone, your day is the one with the ring */}
+      <button key={d} className={`wk-day ${against || coming ? 'game' : ''} ${coming && !coming.sure ? 'maybe' : ''} ${d === shown ? 'on' : ''} ${d === today ? 'today' : ''}`} style={style} aria-pressed={d === shown} aria-label={label} onClick={() => onShow(d)}>
+        {/* The word only where it fits: on a phone, your day is the one with its number on white */}
         <small>{d === today && <span className="wk-word">{t('Hoy')}</span>}<span className="wk-letter">{weekdayInitial(d)}</span></small>
         <b>{Number(d.slice(8))}</b>
-        {mine && <span className={`wk-rival ${logos[mine.game.rival] ? 'logo' : ''}`}><TeamBadge team={rival} size="sm" /></span>}
-        {mine && <span className="wk-note">{score ?? note}</span>}
+        {logo ? <img className="wk-logo" src={logo} alt="" draggable={false} /> : (against || coming) && <span className="wk-abbr">{against ?? '?'}</span>}
+        {(score ?? note) && <span className={`wk-note ${tone}`}>{score ? <>{letter}<i> {score}</i></> : note}</span>}
         {moves && <i className="wk-moves" title={t('Movimientos reales')} />}
       </button>
     );

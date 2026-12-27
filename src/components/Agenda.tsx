@@ -10,6 +10,7 @@ import TeamBadge from './TeamBadge';
 import SaveWeek from './SaveWeek';
 import { LeagueDay } from './StandingsResults';
 import { DayGameCard, GameDayCard, PlayoffCard } from './GameDay';
+import { ComingGame } from './PlayoffRun';
 import SyncPhotos from './SyncPhotos';
 import UploadSchedule from './UploadSchedule';
 import PendingTasks from './PendingTasks';
@@ -88,7 +89,8 @@ export default function Agenda({ franchise, onChange, mode, onModeChange, shown,
     const own = playoffs?.games.filter((g) => g.date === shown) ?? [];
     // A doubleheader has a card for each game.
     const mine = own.length ? own : games.filter((g) => g.date === shown);
-    const idle = !mine.length && (first || isWhole(games));
+    const coming = mine.length ? undefined : playoffs?.upcoming.find((g) => g.date === shown);
+    const idle = !mine.length && !coming && (first || isWhole(games));
     return (
       <>
         {top}
@@ -100,6 +102,7 @@ export default function Agenda({ franchise, onChange, mode, onModeChange, shown,
           {shown > day ? <button className="ag-go" onClick={() => onAdvance(shown)}>{t('Avanzar aquí')}</button> : <button onClick={() => onShow(null)}>{t('Volver a hoy')}</button>}
         </section>
         {mine.map((game) => <DayGameCard key={gameKey(game)} franchise={franchise} schedule={schedule} rows={rows} playoffs={own.length ? playoffs : null} game={game} onChange={onChange} onOpen={() => onOpenGameDay(gameKey(game))} />)}
+        {coming && <section className="card"><ComingGame franchise={franchise} game={coming} /></section>}
         {league}
       </>
     );

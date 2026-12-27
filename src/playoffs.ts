@@ -88,6 +88,24 @@ export function nextGameDay(p: SavePlayoffs, season: number, team: string, rival
   return next;
 }
 
+/**
+ * Days of the games left of a series, from the first of them on: one a day, with a day off when they travel.
+ * `from`: its place in the series (0 = the first game). `taken`: days you already played on.
+ */
+export function daysToCome(first: string, season: number, round: number, from: number, taken: Set<string>): string[] {
+  const pattern = homePattern(round);
+  const end = playoffsEnd(season);
+  const days: string[] = [];
+  let day = first;
+  for (let i = from; i < pattern.length; i++) {
+    if (i > from) day = addDays(day, pattern[i] !== pattern[i - 1] ? 2 : 1);
+    while (taken.has(day)) day = addDays(day, 1);
+    if (day > end) break;
+    days.push(day);
+  }
+  return days;
+}
+
 /* The bracket ---------------------------------------------------------------- */
 
 export interface Series {

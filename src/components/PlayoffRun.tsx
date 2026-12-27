@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import type { MyPlayoffs, PlayoffRun } from '../myPlayoffs';
+import type { MyPlayoffs, PlayoffRun, UpcomingGame } from '../myPlayoffs';
 import type { Bracket, Series } from '../playoffs';
 import { gameKey, type Game } from '../schedule';
 import type { Franchise } from '../types';
@@ -63,6 +63,16 @@ export function SeriesStrip({ playoffs, series: s, dayLabel, onOpen, onPick, sel
         </button>
       )}
     </div>
+  );
+}
+
+/** A game to come of your series, on the day it would be played. */
+export function ComingGame({ franchise, game: { n, rival, away, sure } }: { franchise: Franchise; game: UpcomingGame }) {
+  return (
+    <p className="pr-coming">
+      <b>{t('Playoffs')} · {t('Partido {n}', { n })}</b>
+      {[rival ? nameOf(franchise, rival) : t('Por decidir'), away === undefined ? '' : away ? t('Fuera') : t('En casa'), !sure && t('Si hace falta')].filter(Boolean).map((x) => ` · ${x}`).join('')}
+    </p>
   );
 }
 
