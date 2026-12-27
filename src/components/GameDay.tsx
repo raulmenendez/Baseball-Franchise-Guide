@@ -20,6 +20,7 @@ import { FranchiseBadge } from './Stars';
 import { leagueStars } from '../stars';
 import { isInjured, setStartersOf } from '../starters';
 import { saveRows } from '../saveStandings';
+import { playoffsStart } from '../playoffs';
 import { myPlayoffs, playoffHeadline, type MyPlayoffs } from '../myPlayoffs';
 import { MySeriesSheet, titleOf } from './Playoffs';
 import { OtherSeries, RunCard, SeriesStrip } from './PlayoffRun';
@@ -131,7 +132,7 @@ function SpecialStrip({ labels }: { labels: string[] }) {
 
 /** The header of a game, shared with the other sports: here goes what baseball puts in it. */
 function MatchHeader({ franchise, m, label, action, below, seriesScore, onScore }: {
-  franchise: Franchise; m: Matchup; /** Line over the headline; without it, the headline goes first. Who won is said by the headline and the score */ label?: string; action?: ReactNode; /** Under the score: the games of the series */ below?: ReactNode;
+  franchise: Franchise; m: Matchup; /** Line over the headline; without it, the headline goes first; empty, it only counts the games of a playoff series. Who won is said by the headline and the score */ label?: string; action?: ReactNode; /** Under the score: the games of the series */ below?: ReactNode;
   /** The next game of a series shows its wins as the score, and no more facts */ seriesScore?: boolean; onScore?: () => void;
 }) {
   const logos = useLogos();
@@ -161,7 +162,7 @@ function MatchHeader({ franchise, m, label, action, below, seriesScore, onScore 
   return (
     <GameHeader
       icon={<Ic as={Baseball} />}
-      when={label ? (spot ? `${t('Partido {n}', { n: spot.n })} · ${label}` : label) : ''}
+      when={label === undefined ? '' : [spot && t('Partido {n}', { n: spot.n }), label].filter(Boolean).join(' · ')}
       headline={headline}
       action={action}
       me={{ name: nickname(m.me), abbr: m.me.abbr, logo: logos[m.me.abbr], color: m.me.color ?? '', color2: m.me.color2, home: !g.away, record: recordOf(m.me.abbr, mine), average: myAvg ?? undefined }}
@@ -658,9 +659,28 @@ export function PlayoffCard({ franchise, schedule, playoffs, rows, onChange, onO
   );
 }
 
+/** Your game on a day you are only looking at (Agenda): its headline, the score and what to read of it. */
+export function DayGameCard({ franchise, schedule, rows, playoffs, game, onChange, onOpen }: {
+  franchise: Franchise; schedule: Schedule; rows?: Record<string, [number, number]>; /** When the game is one of them */ playoffs?: MyPlayoffs | null; game: Game; onChange: (f: Franchise) => void; onOpen: () => void;
+}) {
+  const m = useMatchup(franchise, schedule, gameKey(game), playoffs);
+  const [scoring, setScoring] = useState(false);
+  if (!m.me || !m.game) return null;
+  const r = m.resultOf(m.game);
+  return (
+    <section className="gdcard gd-bare" aria-label="Game Day">
+      <MatchHeader franchise={franchise} m={m} label={game.n > 1 ? t('2º partido') : ''} />
+      <CardActions onPreview={onOpen} report={!!r} onNote={() => setScoring(true)} note={<><Ic as={PenLine} />{r ? t('Cambiar') : t('Resultado')}</>} />
+      {scoring && m.spot && <MySeriesSheet franchise={franchise} seriesKey={m.spot.series.key} rows={rows} onChange={onChange} onClose={() => setScoring(false)} />}
+      {scoring && !m.spot && <ScoreSheet franchise={franchise} games={m.games} game={m.game} onChange={onChange} onClose={() => setScoring(false)} />}
+    </section>
+  );
+}
+
 /** The game in the Agenda: header, the duels at a glance, a key and the next games. */
-export function GameDayCard({ franchise, schedule, onChange, onOpen }: {
+export function GameDayCard({ franchise, schedule, onChange, onOpen, onAdvance, between }: {
   franchise: Franchise; schedule: Schedule; onChange: (f: Franchise) => void; onOpen: () => void;
+  /** Moves the save to the day of the game */ onAdvance: (day: string) => void; /** The rest of the league that day (phones): after the game and before its details */ between?: ReactNode;
 }) {
   const m = useMatchup(franchise, schedule);
   const logos = useLogos();
@@ -668,13 +688,13 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen }: {
   const stars = useFranchiseIds(franchise);
   const [scoring, setScoring] = useState(false);
   if (!m.me) return null;
-  if (!m.game) return <section className="card"><h2 style={{ marginTop: 0 }}>{t('Temporada regular terminada')}</h2><p className="muted">{t('Tu equipo ya ha jugado sus 162 partidos.')}</p></section>;
+  if (!m.game) return <><section className="card"><h2 style={{ marginTop: 0 }}>{t('Temporada regular terminada')}</h2><p className="muted">{t('Tu equipo ya ha jugado sus 162 partidos.')}</p></section>{between}</>;
   const { ca, cb } = sideColors(m.me, m.rival);
+  const { date, n } = m.game;
   const shown = m.duels!.filter((d) => d.mine || d.theirs);
-  return (
-    <section className="gdcard gd-bare" aria-label="Game Day">
-      <MatchHeader franchise={franchise} m={m} label={m.game.date === m.day && m.game.n === 1 ? undefined : gameLabel(m.game, m.day)} />
-      <CardActions report={!!m.resultOf(m.game)} onPreview={onOpen} onNote={() => setScoring(true)} note={<><PenLine size={16} aria-hidden />{m.resultOf(m.game) ? t('Cambiar') : t('Resultado')}</>} />
+  const today = date === m.day;
+  const details = (
+    <>
       {(m.sp!.mine || m.sp!.theirs) && (
         <div className="gd-sp">
           <Starters franchise={franchise} m={m} ca={ca} cb={cb} stars={stars} onChange={onChange}>
@@ -705,8 +725,21 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen }: {
           </ul>
         </div>
       )}
+    </>
+  );
+  return (
+    <>
+    {/* The day is right above, so the card opens with the headline: only a game of another day, or the second of the day, says when it is. */}
+    <section className="gdcard gd-bare" aria-label="Game Day">
+      <MatchHeader franchise={franchise} m={m} label={today && n === 1 ? undefined : gameLabel(m.game, m.day)}
+        action={!today && <button type="button" onClick={() => onAdvance(date)}>{t('Avanzar a ese día')}<ChevronRight aria-hidden /></button>} />
+      <CardActions onPreview={onOpen} report={!!m.resultOf(m.game)} onNote={() => setScoring(true)} note={<><Ic as={PenLine} />{m.resultOf(m.game) ? t('Cambiar') : t('Resultado')}</>} />
+      {!between && details}
       {scoring && <ScoreSheet franchise={franchise} games={m.games} game={m.game} onChange={onChange} onClose={() => setScoring(false)} />}
     </section>
+    {between}
+    {between && <section className="gdcard" aria-label={t('Previa del partido')}>{details}</section>}
+    </>
   );
 }
 
@@ -720,15 +753,17 @@ function seasonNews(f: Franchise, schedule: Schedule, rows: Record<string, [numb
 }
 
 /** Full preview of a game (Game Day page). */
-export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBracket }: { franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; showBack: boolean; onOpenBracket: () => void }) {
+export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBracket, focus }: { /** Game to open on; the next one if not given */ focus?: string; franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; showBack: boolean; onOpenBracket: () => void }) {
   const schedule = useSchedule(franchise);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(focus ?? null);
   // The save moved to another day (from the agenda column or the calendar): follow the next game again.
   const [shownDay, setShownDay] = useState(franchise.currentDate);
   if (shownDay !== franchise.currentDate) { setShownDay(franchise.currentDate); setPicked(null); }
   const me = myTeam(franchise)?.abbr;
   const rows = useMemo(() => (schedule ? saveRows(franchise, (me && schedule[me]) || []) : undefined), [franchise, schedule, me]);
-  const playoffs = useMemo(() => (schedule ? myPlayoffs(franchise, rows, (me && schedule[me]) || []) : null), [franchise, schedule, rows, me]);
+  // A game of the regular season opened during the playoffs goes through its own calendar.
+  const regular = !!picked && picked.slice(0, 10) < playoffsStart(franchise.season);
+  const playoffs = useMemo(() => (schedule && !regular ? myPlayoffs(franchise, rows, (me && schedule[me]) || []) : null), [franchise, schedule, rows, me, regular]);
   const m = useMatchup(franchise, schedule, picked, playoffs);
   const stars = useFranchiseIds(franchise);
   const [scoring, setScoring] = useState(false);

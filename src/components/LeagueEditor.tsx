@@ -2,7 +2,7 @@ import { ImagePlus, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Franchise } from '../types';
 import { defaultTeams, switchTeam, teamsOf, type LeagueTeam } from '../league';
-import { blobToLogoDataUrl, removeLogo, saveLogos, useLogos } from '../logos';
+import { blobToLogos, removeLogo, saveLogos, useLogos } from '../logos';
 import { t } from '../i18n';
 import { Ic } from './Icon';
 import TeamBadge from './TeamBadge';
@@ -80,7 +80,8 @@ function TeamEditor({ team, onRename }: { team: LeagueTeam; onRename: (name: str
     if (!file) return;
     setError('');
     try {
-      if (!(await saveLogos({ [team.abbr]: await blobToLogoDataUrl(file) }))) setError(t('Este navegador no pudo guardar las imágenes.'));
+      const { small, big } = await blobToLogos(file);
+      if (!(await saveLogos({ [team.abbr]: small }, { [team.abbr]: big }))) setError(t('Este navegador no pudo guardar las imágenes.'));
     } catch {
       setError(t('No he podido abrir esa imagen.'));
     }
