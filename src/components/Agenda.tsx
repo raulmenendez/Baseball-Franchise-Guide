@@ -129,7 +129,7 @@ export default function Agenda({ franchise, onChange, mode, onModeChange, wide, 
       </section>
 
       {playoffs && <PlayoffCard franchise={franchise} schedule={schedule} playoffs={playoffs} rows={rows} onChange={onChange} onOpen={onOpenGameDay} onBracket={onOpenBracket} />}
-      {(first || next || isWhole(games)) && !playoffs && <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />}
+      {(first || next || isWhole(games)) && !playoffs && <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} />}
       {!first && !playoffs && <UploadSchedule franchise={franchise} schedule={schedule} onChange={onChange} onOpenCalendar={() => setCalOpen(true)} />}
 
       {pending && <PendingTasks franchise={franchise} onChange={onChange} day={day} pending={pending} index={moveIndex} hasGame={!!next} onOpen={onOpenMoves} />}

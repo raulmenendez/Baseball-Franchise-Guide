@@ -509,6 +509,10 @@ table.standings { width: 100%; border-collapse: collapse; }
 
 /* Game Day card and header, NBA style */
 .hw .gdcard { border-radius: 18px; }
+/* Card of a game: the headline comes first. No icon, and no line over it when there is nothing to say (the day is right above) */
+.gd-bare .gh .gh-top { min-height: 0; padding-top: 0.75rem; }
+.gd-bare .gh-when > svg, .gd-bare .gh .gh-top:has(.gh-when > span:empty) { display: none; }
+.gd-bare .gh .gh-top:has(.gh-when > span:empty) + .gh-head { padding-top: 0.9rem; }
 .hw .gd-sp { background: linear-gradient(90deg, color-mix(in srgb, var(--red) 6%, transparent), transparent 50%, color-mix(in srgb, var(--hw-navy) 6%, transparent)); }
 .mstrip { display: block; width: 100%; border: none; border-top: 1px solid var(--line); border-radius: 0; background: none; padding: 0.55rem 0.9rem 0.7rem; text-align: left; }
 .ms-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.3rem; }
