@@ -442,6 +442,8 @@ export const EN: Record<string, string> = {
   'Ranking propio de la app: la media de titulares, rotación y bullpen, hasta que leas tu clasificación.': 'The app’s own ranking: average OVR of lineup, rotation and bullpen, until you read your standings.',
   'No hay partidos.': 'No games.',
   '1 partido': '1 game',
+  '1 part.': '1 gm',
+  '{n} part.': '{n} gms',
   'por jugar': 'to be played',
   'Últimos resultados': 'Latest results',
   'Volver a tu día': 'Back to your day',

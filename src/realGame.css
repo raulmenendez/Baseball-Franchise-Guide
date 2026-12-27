@@ -54,33 +54,3 @@
   .rg-line { margin: 0 0.6rem; font-size: 0.78rem; } .rg-line th, .rg-line td { min-width: 0; padding-left: 0; padding-right: 0; } .rg-line .sum { padding-left: 0.2rem; }
   .rg-lead > div:first-child { gap: 0.3rem; } .rg-lead span { font-size: 0.75rem; } .rg-lead b { min-width: 1.2rem; }
 }
-
-/* The week above the results of a day */
-.rwk { margin: 0.2rem 0 0.7rem; }
-.rwk-head { display: flex; align-items: center; justify-content: center; gap: 0.25rem; }
-.rwk-head b { min-width: 9rem; font-size: 0.92rem; font-weight: 600; text-align: center; }
-.rwk-head .arrow { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: none; background: none; color: var(--text); } .rwk-head .arrow:disabled { opacity: 0.3; }
-.rwk-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.rwk-days button { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; min-width: 0; padding: 0 0 0.15rem; border: none; background: none; color: var(--text); }
-.rwk-days button:disabled { opacity: 1; }
-.rwk-days small { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; }
-.rwk-days b { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.rwk-days .todo b { color: var(--muted); font-weight: 400; } .rwk-days :disabled b { opacity: 0.45; }
-.rwk-days button:not(:disabled):hover b { background: var(--bg); }
-.rwk-days button.on b, .rwk-days button.on:hover b { background: var(--text); color: var(--card); font-weight: 700; }
-
-/* A real result in the list */
-.rs { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; gap: 0.6rem; }
-.rs > b { font-family: var(--f-cond); font-size: 2rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: var(--muted); } .rs > b.won { color: var(--text); }
-.rs-team { display: flex; flex-direction: column; align-items: center; min-width: 0; line-height: 1.15; text-align: center; } 
-.rs-team .badge.sm { margin: 0 0 0.15rem; }
-.rs-team strong { font-family: var(--f-cond); font-size: 0.98rem; white-space: nowrap; } .rs-team small { color: var(--muted); font-size: 0.76rem; font-variant-numeric: tabular-nums; }
-.rs-mid { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--muted); font-size: 0.76rem; font-weight: 500; } .rs-mid svg { color: var(--text); fill: currentColor; } .rs-mid .flip { transform: rotate(180deg); }
-@media (max-width: 359px) { .rs { gap: 0.35rem; } .rs > b { font-size: 1.7rem; } .rs-team strong { font-size: 0.85rem; } .rs-mid > span { display: none; } }
-/* The whole card opens the game; the video link stays on top. */
-.rc.opens { position: relative; padding: 0.4rem 0.7rem 0; } .rc.opens:hover { border-color: var(--muted); }
-.rc-links { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: -0.15rem; }
-.rc-hl { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2rem; color: var(--ink); font-size: 0.8rem; font-weight: 600; text-decoration: none; } .rc-hl:hover { text-decoration: underline; }
-.rc-links button { display: inline-flex; align-items: center; gap: 0.15rem; min-height: 2rem; padding: 0; border: none; background: none; color: var(--text); font-size: 0.8rem; font-weight: 600; }
-.rc-links button::after { content: ''; position: absolute; inset: 0; border-radius: 12px; }
-.rc.opens .rc-mine { margin: 0 0 0.4rem; }
