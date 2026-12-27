@@ -1907,3 +1907,14 @@ button.lu-fix span { text-decoration: underline dotted; text-underline-offset: 3
 .sy-day { display: flex; align-items: center; gap: 0.5rem; margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--muted); } .sy-day input { width: auto; padding: 0.25rem 0.4rem; }
 .sy-rows.sy-league .sy-team { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; text-align: right; } .sy-rows.sy-league .sy-team:last-child { text-align: left; } .sy-league .sy-team.me { font-weight: 700; }
 .sy-rows.sy-league input[inputmode='numeric'] { flex: none; width: 2.4rem; } .sy-rows.sy-league select { flex: 1 1 0; min-width: 0; padding: 0.25rem; }
+
+/* Box score of a game (BoxScore.tsx, BoxReview.tsx) */
+.bx { width: 100%; margin-top: 0.9rem; border-collapse: collapse; table-layout: fixed; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.bx th, .bx td { padding: 0.4rem 0.1rem; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: center; } .bx th:first-child { width: 48%; padding-left: 0; text-align: left; font-weight: 600; overflow-wrap: break-word; }
+.bx thead th { color: var(--muted); font-size: 0.76rem; font-weight: 700; text-transform: none; letter-spacing: 0; } .bx tbody small { color: var(--muted); font-weight: 400; } .bx em { display: block; color: var(--muted); font-size: 0.78rem; font-style: normal; font-weight: 700; }
+.bx .zero { color: var(--muted); } .bx tfoot :is(th, td) { border-bottom: 0; font-weight: 700; } .bx-seg { margin-top: 0.6rem; }
+.hw .bx-del { display: grid; place-items: center; width: 44px; height: 44px; margin: -0.6rem -0.6rem -0.6rem auto; padding: 0; border: 0; background: none; color: var(--muted); }
+.sy-box select { width: auto; max-width: 100%; padding: 0.3rem 0.4rem; } .sy-sheet { margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+.sy-boxhead { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; } .sy-boxhead span { color: var(--muted); } .hw .sy-boxhead button { min-height: 40px; margin-left: auto; padding: 0 0.3rem; border: 0; background: none; color: var(--text); font-size: 0.84rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.hw p.sy-boxwarn { margin: 0.35rem 0 0; font-size: 0.82rem; line-height: 1.45; }
+.bx-edit { margin-top: 0.4rem; } .bx-edit th:first-child { width: 40%; } .bx-edit :is(td, th) { padding: 0.12rem 0.08rem; } .hw .bx-edit input { width: 100%; min-width: 0; min-height: 34px; padding: 0.2rem 0.1rem; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font-size: 0.84rem; text-align: center; } .hw .bx-edit th input { text-align: left; } .hw .bx-edit .check input { border-color: #d97706; background: color-mix(in srgb, #f5b301 22%, var(--card)); }

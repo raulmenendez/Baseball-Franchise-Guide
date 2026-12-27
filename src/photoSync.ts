@@ -7,6 +7,7 @@ import { hasBothLeagues, looksLikeBracket, readBracket, type BracketRead } from 
 import { playoffsOf, saveSeeds } from './playoffs';
 import { saveRows } from './saveStandings';
 import { looksLikeGames, readDayGames, type DayGames } from './gamesScreen';
+import { looksLikeBox, readBoxScore, type BoxRead } from './boxScorePhoto';
 import { readRoster, type OcrRow } from './rosterOcr';
 import { readLineupsScreen, type LineupsScreen } from './lineupsScreen';
 import { matchPlayer, teamOfNames } from './players';
@@ -16,7 +17,7 @@ import { gameKey, type Game } from './schedule';
 import { FREE_AGENT, type Franchise } from './types';
 import { t } from './i18n';
 
-export type PhotoKind = 'standings' | 'results' | 'calendar' | 'roster' | 'playoffs' | 'league';
+export type PhotoKind = 'standings' | 'results' | 'calendar' | 'roster' | 'playoffs' | 'league' | 'box';
 
 /** ok: the W-L agrees with the PCT read beside it · unchecked: no PCT, but the games played look right · check: something doesn't add up. */
 export type ReadStatus = 'ok' | 'unchecked' | 'check';
@@ -44,6 +45,8 @@ export interface PhotoRead {
   bracket?: BracketRead;
   /** Every game of a day */
   league?: DayGames;
+  /** Batters or pitchers of a team in a game */
+  box?: BoxRead;
 }
 
 const letters = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ');
@@ -503,6 +506,11 @@ export async function readSyncPhoto(file: File, f: Franchise, games: Game[], onP
   if (looksLikeGames(reads.map((r) => r.text))) {
     const league = await readDayGames(img, reads, teams, (p) => onProgress?.(0.5 + p * 0.5));
     if (league) return { kind: 'league', text: reads[0].text, standings: [], results: [], roster: [], league };
+  }
+  // The batters or the pitchers of a team in a game.
+  if (looksLikeBox(reads.map((r) => r.text))) {
+    const box = await readBoxScore(img, reads, teams, (p) => onProgress?.(0.5 + p * 0.5));
+    if (box) return { kind: 'box', text: reads[0].text, standings: [], results: [], roster: [], box };
   }
   // The game's Lineups / Starting Rotation screen (PLAYER · POS · BATS · OVR or STARTERS · HAND · OVR).
   for (const { text, words } of reads) if (/\b(BAT[S8]|HAND)\b/i.test(text) && /[O0]VR|ENERGY/i.test(text)) {

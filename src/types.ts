@@ -170,6 +170,13 @@ export interface SeasonGoal {
   young?: number;
 }
 
+/** What a batter did in a game: at-bats, runs, hits, runs batted in, walks and strikeouts; the rest only when there are any. */
+export interface BoxBatter { name: string; pos?: string; ab: number; r: number; h: number; rbi: number; bb: number; so: number; d2?: number; d3?: number; hr?: number; sb?: number }
+/** What a pitcher did in a game. `outs`: three an inning. `dec`: win, loss, save or hold. */
+export interface BoxPitcher { name: string; dec?: 'W' | 'L' | 'SV' | 'HLD'; outs: number; h: number; r: number; er: number; bb: number; so: number }
+export interface TeamBox { bat?: BoxBatter[]; pitch?: BoxPitcher[] }
+export interface GameBox { mine?: TeamBox; theirs?: TeamBox }
+
 export interface Franchise {
   id: string;
   name: string;
@@ -187,6 +194,8 @@ export interface Franchise {
   schedule?: Record<string, Record<string, string>>;
   /** Results in your save, keyed by gameKey(): [your runs, rival runs] */
   results?: Record<string, [number, number]>;
+  /** Batters and pitchers of your games, read from «Box Score», keyed by gameKey(). Only the ones of this season: they take room. */
+  boxScores?: Record<string, GameBox>;
   /** Results of the other teams in your save, keyed by leagueKey(): [visitor's runs, home runs] */
   leagueResults?: Record<string, [number, number]>;
   /** Standings of your save, read from a photo or typed: W-L by team abbreviation */

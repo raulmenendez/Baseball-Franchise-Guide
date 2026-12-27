@@ -257,6 +257,14 @@ export async function recognizeNumber(img: HTMLImageElement, rect: { x: number; 
     from = -1;
   }
   if (!figures.length || figures.length > 3) return { sure: false };
+  /** A bar from side to side low in the figure and, under it, only a stem on the right. */
+  const openFour = (x0: number, x1: number) => {
+    const rows = Array.from({ length: H }, (_, y) => { const xs = Array.from({ length: x1 - x0 }, (_, i) => i).filter((i) => ink(x0 + i, y)); return xs.length ? [xs[0] / (x1 - x0), (xs[xs.length - 1] + 1) / (x1 - x0)] : null; });
+    const top = rows.findIndex(Boolean), bottom = H - 1 - [...rows].reverse().findIndex(Boolean), tall = bottom - top + 1;
+    const at = (part: number) => rows[Math.round(top + part * (tall - 1))];
+    const foot = at(0.94);
+    return x1 - x0 > tall * 0.45 && !!foot && foot[0] > 0.4 && [0.6, 0.65, 0.7, 0.75, 0.8].some((k) => { const r = at(k); return !!r && r[1] - r[0] > 0.85; });
+  };
   const w = await getWorker();
   await w.setParameters({ tessedit_pageseg_mode: '7' as never, tessedit_char_whitelist: '0123456789' });
   let text = '';
@@ -283,6 +291,8 @@ export async function recognizeNumber(img: HTMLImageElement, rect: { x: number; 
         if (/^\d$/.test(read)) votes.set(read, (votes.get(read) ?? 0) + 1);
       }
       const best = [...votes].sort((a, b) => b[1] - a[1])[0];
+      // The open «4» of the game means nothing to the reader, but its shape is like no other's.
+      if (!best && openFour(x0, x1)) { text += '4'; continue; }
       if (!best) return { sure: false };
       text += best[0];
       sure &&= best[1] >= 2 && votes.size === 1;
@@ -323,6 +333,35 @@ export async function recognizeLine(img: HTMLImageElement, rect: { x: number; y:
     await w.setParameters({ tessedit_pageseg_mode: '6' as never, tessedit_char_whitelist: '' });
   }
   return out;
+}
+
+/**
+ * The middle, from top to bottom, of the line of light text nearest to the centre of a piece of the
+ * photo; null when it has none. `figure`: height of its capitals. Rules and borders do not count.
+ */
+export function inkBand(img: HTMLImageElement, rect: { x: number; y: number; w: number; h: number }, figure: number): number | null {
+  const c = document.createElement('canvas');
+  const W = (c.width = Math.max(1, Math.round(rect.w)));
+  const H = (c.height = Math.max(1, Math.round(rect.h)));
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, W, H);
+  const px = ctx.getImageData(0, 0, W, H).data;
+  const light = Array.from({ length: W * H }, (_, i) => 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]);
+  const sorted = [...light].sort((a, b) => a - b);
+  const lo = sorted[Math.floor(sorted.length * 0.5)], hi = sorted[Math.floor(sorted.length * 0.985)];
+  if (hi - lo < 40) return null;
+  const bands: { y0: number; y1: number }[] = [];
+  for (let y = 0, from = -1; y <= H; y++) {
+    let count = 0;
+    if (y < H) for (let x = 0; x < W; x++) if (light[y * W + x] > (lo + hi) / 2) count++;
+    const text = count >= 2 && count < W * 0.7;
+    if (text && from < 0) from = y;
+    if (text || from < 0) continue;
+    if (y - from >= figure * 0.6 && y - from <= figure * 2) bands.push({ y0: from, y1: y });
+    from = -1;
+  }
+  const mid = bands.map((b) => (b.y0 + b.y1) / 2).sort((a, b) => Math.abs(a - H / 2) - Math.abs(b - H / 2))[0];
+  return mid === undefined ? null : rect.y + mid;
 }
 
 /** How light a piece of the photo is, from 0 (black) to 255. */

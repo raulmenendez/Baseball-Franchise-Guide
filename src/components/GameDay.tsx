@@ -33,6 +33,8 @@ import { gameReport } from '../gameReport';
 import { splitSeries, tally } from '../gameSeries';
 import { seriesNews } from '../seriesStory';
 import { specialGame } from '../special';
+import { boxParts } from '../boxScore';
+import BoxScore from './BoxScore';
 import ScoreSheet from './ScoreSheet';
 import SeasonCalendar from './SeasonCalendar';
 import SyncPhotos from './SyncPhotos';
@@ -802,9 +804,14 @@ export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBrack
   };
   const input = { f: franchise, schedule, game: m.game, me: m.me, rival: m.rival, teams: teamsOf(franchise), games: m.games, resultOf: m.resultOf, rows, pitchers: spWho, duelsTold: m.special?.series };
   const season = playoffs ? undefined : seasonNews(franchise, schedule, rows, at, !!result);
+  const box = result ? franchise.boxScores?.[gameKey(m.game)] : undefined;
+  // Who hit and who pitched goes first in the report.
+  const told = result ? boxParts(franchise, m.game, result, m.me) : [];
+  const withBox = <T extends { parts: { title: string; text: string }[] }>(x: T): T => ({ ...x, parts: [...told, ...x.parts] });
+  const deleteBox = () => { const { [gameKey(m.game!)]: _, ...boxScores } = franchise.boxScores ?? {}; onChange({ ...franchise, boxScores }); };
   const news = playoffs
-    ? m.spot && <SeriesNewsCard franchise={franchise} report={!!result} news={seriesNews(franchise, playoffs, { game: m.game, spot: m.spot, result, me: m.me, rows, schedule })} />
-    : result ? <GameReportCard news={season} franchise={franchise} special={m.special} report={gameReport({ ...input, result })} onPick={setPicked} />
+    ? m.spot && <SeriesNewsCard franchise={franchise} report={!!result} news={withBox(seriesNews(franchise, playoffs, { game: m.game, spot: m.spot, result, me: m.me, rows, schedule }))} />
+    : result ? <GameReportCard news={season} franchise={franchise} special={m.special} report={withBox(gameReport({ ...input, result }))} onPick={setPicked} />
     : <GameStoryCard news={season} franchise={franchise} special={m.special} story={gameStory(input)} onPick={setPicked} />;
   return (
     <div className="gdpage hw">
@@ -827,6 +834,9 @@ export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBrack
       </section>
 
       {news}
+
+      {box ? <BoxScore key={gameKey(m.game)} box={box} me={m.me} rival={m.rival} rivalName={m.game.rival} onDelete={deleteBox} />
+        : result && <SyncPhotos franchise={franchise} schedule={schedule} onChange={onChange} ask={{ title: t('Añade el box score'), text: t('Haz una foto a los bateadores y otra a los lanzadores de cada equipo: la crónica contará quién bateó y quién lanzó.') }} />}
 
       <section className="card">
         <Starters franchise={franchise} m={m} ca={ca} cb={cb} stars={stars} onChange={onChange}>
