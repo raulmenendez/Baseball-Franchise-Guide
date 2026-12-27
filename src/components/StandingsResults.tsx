@@ -1,15 +1,15 @@
-import { ChevronLeft, ChevronRight, Play, PlayCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Franchise } from '../types';
 import { myTeam, nickname, teamByAbbr } from '../league';
 import { leagueGames, leagueKey, leagueResult } from '../leagueResults';
 import { fixturesOn, gameDays, gamesOn, realLines, type Fixture, type RealGame } from '../realLeague';
 import { OPENING_DAY, addDays, gameKey, longDate, monthName, weekdayInitial, type Schedule } from '../schedule';
+import { useTableTeam } from '../tableTeam';
 import { t } from '../i18n';
 import { mondayOf } from './SaveWeek';
+import { ResultTile, ResultsDay, ResultsGrid, ResultsWeek } from './ResultsArt';
 import SyncPhotos from './SyncPhotos';
 import TeamBadge from './TeamBadge';
-import '../realGame.css';
 
 /** Liga → Resultados: one day at a time, the games played and, further on, those still to play. */
 
@@ -20,8 +20,9 @@ type Rows = Record<string, [number, number]>;
  * The whole week of the day shown, Monday to Sunday, with arrows to the weeks before and after. Days
  * with no games cannot be picked and days still to play are lighter. Shared by your save and the real league.
  */
-function WeekStrip({ days, day, onPick, isPlayed }: {
+function WeekStrip({ days, day, onPick, isPlayed, count }: {
   /** Days with games, oldest first */ days: string[]; day: string; onPick: (day: string) => void; isPlayed: (day: string) => boolean;
+  /** How many games a day has */ count: (day: string) => number;
 }) {
   const monday = mondayOf(day);
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -33,47 +34,17 @@ function WeekStrip({ days, day, onPick, isPlayed }: {
     const distance = (d: string) => Math.abs(there.indexOf(d) - week.indexOf(day));
     return there.filter((d) => days.includes(d)).sort((x, y) => distance(x) - distance(y))[0];
   };
-  const arrow = (step: 1 | -1) => {
-    const to = target(step);
-    const Icon = step < 0 ? ChevronLeft : ChevronRight;
-    return <button type="button" className="arrow" disabled={!to} onClick={() => to && onPick(to)} aria-label={t(step < 0 ? 'Semana anterior' : 'Semana siguiente')}><Icon size={20} aria-hidden /></button>;
-  };
   return (
-    <div className="rwk">
-      <div className="rwk-head">{arrow(-1)}<b>{monthName(Number(day.slice(5, 7)))} {day.slice(0, 4)}</b>{arrow(1)}</div>
-      <div className="rwk-days">
-        {week.map((d) => (
-          <button key={d} type="button" disabled={!days.includes(d)} className={`${d === day ? 'on' : ''} ${isPlayed(d) ? '' : 'todo'}`} aria-pressed={d === day} aria-label={longDate(d)} onClick={() => onPick(d)}>
-            <small>{weekdayInitial(d)}</small><b>{Number(d.slice(8))}</b>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** The day shown, what it has and the way back to where you came in. */
-function DayHeading({ day, note, back }: { day: string; note: string; back?: { label: string; go: () => void } }) {
-  return (
-    <div className="st-dayhead">
-      <div><b>{longDate(day)}</b><small>{note}</small></div>
-      {back && <button className="st-link" onClick={back.go}>{back.label}</button>}
-    </div>
+    <ResultsWeek month={`${monthName(Number(day.slice(5, 7)))} ${day.slice(0, 4)}`} day={day} onPick={onPick} prev={target(-1)} next={target(1)}
+      labels={{ prev: t('Semana anterior'), next: t('Semana siguiente') }}
+      days={week.map((d) => {
+        const n = count(d);
+        return { id: d, letter: weekdayInitial(d), number: Number(d.slice(8)), label: longDate(d), note: n ? (n === 1 ? t('1 part.') : t('{n} part.', { n })) : undefined, off: !n, todo: !isPlayed(d) };
+      })} />
   );
 }
 
 const nameOf = (f: Franchise, abbr: string) => { const tm = teamByAbbr(f, abbr); return tm ? nickname(tm) : abbr; };
-
-/** A game still to play, with both teams side by side and their record. */
-function FixtureCard({ franchise, g, mine, records }: { franchise: Franchise; g: Fixture; mine?: boolean; records?: Rows }) {
-  const side = (abbr: string, right = false) => (
-    <span className={`fx-side ${right ? 'right' : ''}`}>
-      <TeamBadge team={teamByAbbr(franchise, abbr)} size="sm" />
-      <span><b>{nameOf(franchise, abbr)}</b><small>{records?.[abbr] ? records[abbr].join('-') : ''}</small></span>
-    </span>
-  );
-  return <div className={`rc ${mine ? 'mine' : ''}`}><div className="fx">{side(g.away)}<span className="fx-at">@</span>{side(g.home, true)}</div></div>;
-}
 
 /** Real games of a day: the results up to the day of your save and, from then on, the games still to play. */
 export function RealResults({ franchise, schedule, today, lastDay, records, from, onOpen }: {
@@ -81,6 +52,7 @@ export function RealResults({ franchise, schedule, today, lastDay, records, from
   /** Game you come back from: its day shows again */ from: RealGame | null; onOpen: (g: RealGame) => void;
 }) {
   const me = myTeam(franchise)?.abbr;
+  const team = useTableTeam(franchise);
   const days = useMemo(() => gameDays(schedule), [schedule]);
   const home = lastDay ?? days[0];
   // The day you pick holds until your save moves on.
@@ -98,13 +70,13 @@ export function RealResults({ franchise, schedule, today, lastDay, records, from
   const n = results.length + pending.length;
   return (
     <>
-      <WeekStrip days={days} day={day} onPick={setDay} isPlayed={(d) => d < today} />
-      <DayHeading day={day} note={`${n === 1 ? t('1 partido') : t('{n} partidos', { n })}${past ? '' : ` · ${t('por jugar')}`}`}
+      <WeekStrip days={days} day={day} onPick={setDay} isPlayed={(d) => d < today} count={(d) => fixturesOn(schedule, d).length} />
+      <ResultsDay title={longDate(day)} note={`${n === 1 ? t('1 partido') : t('{n} partidos', { n })}${past ? '' : ` · ${t('por jugar')}`}`}
         back={day !== home ? { label: lastDay ? t('Últimos resultados') : t('Volver a tu día'), go: () => setDay(home) } : undefined} />
-      <div className="st-results">
+      <ResultsGrid>
         {results.map((g) => <ResultCard key={g.home + g.n} franchise={franchise} g={g} mine={isMine(g)} records={dayRecords} onOpen={() => onOpen(g)} />)}
-        {pending.map((g) => <FixtureCard key={g.home + g.n} franchise={franchise} g={g} mine={isMine(g)} records={records} />)}
-      </div>
+        {pending.map((g) => <ResultTile key={g.home + g.n} away={{ team: team(g.away), record: records[g.away]?.join('-') }} home={{ team: team(g.home), record: records[g.home]?.join('-') }} me={me} />)}
+      </ResultsGrid>
     </>
   );
 }
@@ -120,6 +92,7 @@ function ResultCard({ franchise, g, mine, records, onOpen }: {
   franchise: Franchise; g: RealGame; mine: boolean; records: Rows; onOpen: () => void;
 }) {
   const me = myTeam(franchise);
+  const team = useTableTeam(franchise);
   // Your result of the same game, when you noted it.
   let noted: [number, number] | null = null;
   let realWon = false;
@@ -128,31 +101,14 @@ function ResultCard({ franchise, g, mine, records, onOpen }: {
     noted = franchise.results?.[key] ?? null;
     realWon = g.away === me.abbr ? g.awayRuns > g.homeRuns : g.homeRuns > g.awayRuns;
   }
-  const away = nameOf(franchise, g.away), home = nameOf(franchise, g.home);
-  const awayWon = g.awayRuns > g.homeRuns;
-  const team = (abbr: string) => (
-    <span className="rs-team"><TeamBadge team={teamByAbbr(franchise, abbr)} size="sm" /><strong>{nameOf(franchise, abbr)}</strong><small>{records[abbr]?.join('-')}</small></span>
-  );
+  const same = !!noted && (noted[0] > noted[1]) === realWon;
   return (
-    <div className={`rc opens ${mine ? 'mine' : ''}`}>
-      <div className="rs">
-        {team(g.away)}
-        <b className={awayWon ? 'won' : ''}>{g.awayRuns}</b>
-        <span className="rs-mid">{awayWon && <Play size={10} className="flip" aria-hidden />}<span>{t('Final')}</span>{!awayWon && <Play size={10} aria-hidden />}</span>
-        <b className={awayWon ? '' : 'won'}>{g.homeRuns}</b>
-        {team(g.home)}
-      </div>
-      <div className="rc-links">
-        <a className="rc-hl" href={highlightsUrl(away, home, g.date)} target="_blank" rel="noopener noreferrer"><PlayCircle size={15} aria-hidden />{t('Resumen')}<span className="sr-only"> ({t('abre una búsqueda de vídeos en Google')})</span></a>
-        <button type="button" onClick={onOpen}>{t('Ver partido')}<span className="sr-only">: {away} - {home}</span><ChevronRight size={15} aria-hidden /></button>
-      </div>
-      {noted && (
-        <p className={`rc-mine ${(noted[0] > noted[1]) === realWon ? 'same' : ''}`}>
-          {t('En tu partida: {r}', { r: `${noted[0] > noted[1] ? t('Victoria') : t('Derrota')} ${noted[0]}-${noted[1]}` })}
-          {' · '}{(noted[0] > noted[1]) === realWon ? t('igual que en la realidad') : t('distinto a la realidad')}
-        </p>
-      )}
-    </div>
+    <ResultTile me={me?.abbr} status={t('Final')}
+      away={{ team: team(g.away), record: records[g.away]?.join('-'), score: g.awayRuns }}
+      home={{ team: team(g.home), record: records[g.home]?.join('-'), score: g.homeRuns }}
+      note={noted ? { same, text: `${t('En tu partida: {r}', { r: `${noted[0] > noted[1] ? t('Victoria') : t('Derrota')} ${noted[0]}-${noted[1]}` })} · ${same ? t('igual que en la realidad') : t('distinto a la realidad')}` } : undefined}
+      video={{ href: highlightsUrl(nameOf(franchise, g.away), nameOf(franchise, g.home), g.date), label: t('Resumen'), hint: t('abre una búsqueda de vídeos en Google') }}
+      open={{ go: onOpen, label: t('Ver partido') }} />
   );
 }
 
