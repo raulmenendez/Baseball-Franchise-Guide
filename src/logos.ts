@@ -90,6 +90,22 @@ export async function saveLogos(add: Record<string, string>): Promise<boolean> {
   return true;
 }
 
+/** Back to the team's colours and abbreviation. */
+export async function removeLogo(abbr: string): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).delete(abbr);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch { /* nothing stored */ }
+  logos = Object.fromEntries(Object.entries(logos).filter(([k]) => k !== abbr));
+  emit();
+}
+
 export async function clearLogos(): Promise<void> {
   await write({}, true);
   logos = {};
@@ -132,7 +148,8 @@ export function teamFromFilename(name: string): string | null {
   return idx[trimmed] ?? null;
 }
 
-function blobToLogoDataUrl(blob: Blob): Promise<string> {
+/** An image as the app stores it: a small square PNG. */
+export function blobToLogoDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
     const img = new Image();

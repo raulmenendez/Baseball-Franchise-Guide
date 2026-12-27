@@ -1,11 +1,12 @@
+import { FileSpreadsheet } from 'lucide-react';
 import { useState } from 'react';
 import { levelLabel, type Franchise, type Player } from '../types';
 import { parseRosterCsv, CSV_TEMPLATE, type CsvResult } from '../csv';
 import { mergeByName } from '../players';
-import LeagueEditor from './LeagueEditor';
 import { t } from '../i18n';
 import { CloseSeasonButton } from './CloseSeason';
 import { notify } from '../notices';
+import { Fold } from './Advisor';
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void }
 
@@ -28,8 +29,7 @@ export default function ImportExport({ franchise, onChange }: Props) {
 
   return (
     <>
-      <section className="card">
-        <h2>{t('Importar plantilla (CSV)')}</h2>
+      <Fold icon={FileSpreadsheet} title={t('Importar plantilla (CSV)')}>
         <p className="muted">
           {t('Pega una tabla copiada de una hoja de cálculo o sube un CSV. Columnas mínimas: Nombre y Pos. Opcionales: Secundarias, Edad, OVR, Pot, Batea, Lanza, Nivel, Salario, Años, Contrato y ratings (Con R, Pow L, Vis, Velo…). También puedes hacerlo con una foto de la pantalla en la pestaña Foto.')}
         </p>
@@ -58,9 +58,7 @@ export default function ImportExport({ franchise, onChange }: Props) {
             )}
           </div>
         )}
-      </section>
-
-      <LeagueEditor franchise={franchise} onChange={onChange} />
+      </Fold>
 
       <section className="card">
         <h2>{t('Ajustes de la franquicia')}</h2>

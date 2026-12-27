@@ -1,9 +1,11 @@
+import { Database } from 'lucide-react';
 import { useState } from 'react';
 import { SETUP_GROUPS, SETUP_SOURCES, SLIDER_GROUPS } from '../data/gameSetup';
 import { t, tx } from '../i18n';
+import { Ic } from './Icon';
 
 /** Recommended game settings and sliders so the simulation stays close to real baseball. */
-export default function GameSetup() {
+export default function GameSetup({ onOpenData }: { onOpenData: () => void }) {
   const [tab, setTab] = useState<'settings' | 'sliders'>('settings');
   return (
     <>
@@ -59,6 +61,7 @@ export default function GameSetup() {
         </>
       )}
 
+      <button className="dt-link" onClick={onOpenData}><Ic as={Database} />{t('Importar o eliminar logos en Datos y liga')}</button>
       <p className="muted small-print">
         {t('Los nombres de los menús pueden cambiar un poco entre versiones del juego. Fuentes:')}{' '}
         {SETUP_SOURCES.map((s, i) => <span key={s.url}>{i ? ' · ' : ''}<a href={s.url} target="_blank" rel="noreferrer">{s.label}</a></span>)}
