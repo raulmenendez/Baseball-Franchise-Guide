@@ -7,6 +7,8 @@ import { myTeam, nickname, teamByAbbr } from '../league';
 import { OPENING_DAY, gameKey, keyDates, keyText, longDate, monthName, monthShort, realResult, record, shortDate, type Game, type KeyDate, type Schedule } from '../schedule';
 import { resultsText, savedResult } from '../gameday';
 import { ownCalendar } from '../mySchedule';
+import { myPlayoffs } from '../myPlayoffs';
+import { saveRows } from '../saveStandings';
 import { DayGame } from './MatchupPick';
 import ScoreSheet from './ScoreSheet';
 import SyncPhotos from './SyncPhotos';
@@ -54,6 +56,9 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
   }, [all]);
   // Your playoff games, noted in the bracket.
   const playoffs = useMemo(() => new Map((franchise.playoffs?.games ?? []).filter((g) => g.team === me.abbr).map((g) => [g.date, g])), [franchise.playoffs, me.abbr]);
+  // The ones still to come, on their proposed days
+  const upcoming = useMemo(() => myPlayoffs(franchise, saveRows(franchise, all), all)?.upcoming ?? [], [franchise, all]);
+  const comingOn = (d: string) => (byDay.has(d) || playoffs.has(d) ? undefined : upcoming.find((g) => g.date === d));
   const dates = useMemo(() => keyDates(franchise.season), [franchise.season]);
   const keyByDay = useMemo(() => new Map<string, KeyDate>(dates.map((k) => [k.date, k])), [dates]);
 
@@ -75,6 +80,7 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
   const mine = record(all, (g) => savedResult(franchise, g));
   const dayGames = byDay.get(sel) ?? [];
   const dayPlayoff = playoffs.get(sel);
+  const dayComing = comingOn(sel);
   const dayKey = keyByDay.get(sel);
 
   /* With logos: the month in the rivals' colours */
@@ -97,7 +103,8 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
       const d = iso(year, month, i + 1);
       const games = byDay.get(d) ?? [];
       const po = playoffs.get(d);
-      const g = games[0] ?? po;
+      const coming = comingOn(d);
+      const g = games[0] ?? po ?? coming?.game;
       // Two games in a doubleheader: the day has the W-L of both.
       const scores: [number, number][] = po ? [[po.runs, po.rivalRuns]] : games.flatMap((x) => { const r = savedResult(franchise, x); return r ? [r] : []; });
       const wins = scores.filter(([a, b]) => a > b).length;
@@ -109,8 +116,8 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
       const place = g?.away ? t('Fuera') : t('Casa');
       return {
         id: d, number: i + 1, selected: d === sel, save: d === saved, key: !!k,
-        label: [longDate(d), d === saved && t('día de tu partida'), g && `${place}, ${rival ? nickname(rival) : g.rival}${games.length > 1 ? ' ×2' : ''}`, scores.length ? (both ? `${wins}-${scores.length - wins}` : `${letter} ${scores[0].join('-')}`) : '', k && keyText(k).label].filter(Boolean).join(' · '),
-        game: g && { ...teamLook(g.rival), away: g.away, twice: games.length > 1, place, result: scores.length ? (both ? { won, score: `${wins}-${scores.length - wins}` } : { won, letter, score: scores[0].join('-') }) : undefined },
+        label: [longDate(d), d === saved && t('día de tu partida'), g && `${place}, ${rival ? nickname(rival) : g.rival}${games.length > 1 ? ' ×2' : ''}`, scores.length ? (both ? `${wins}-${scores.length - wins}` : `${letter} ${scores[0].join('-')}`) : '', coming && !coming.game && `${t('Playoffs')}, ${t('Por decidir')}`, coming && !coming.sure && t('Si hace falta'), k && keyText(k).label].filter(Boolean).join(' · '),
+        game: !g ? coming && { abbr: '?', away: false, place: '' } : { ...teamLook(g.rival), away: g.away, twice: games.length > 1, place, result: scores.length ? (both ? { won, score: `${wins}-${scores.length - wins}` } : { won, letter, score: scores[0].join('-') }) : undefined },
       };
     });
 
@@ -169,12 +176,13 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
                 const d = iso(year, month, i + 1);
                 const games = byDay.get(d) ?? [];
                 const po = playoffs.get(d);
-                const g = games[0] ?? po;
+                const coming = comingOn(d);
+                const g = games[0] ?? po ?? coming?.game;
                 const rival = g ? teamByAbbr(franchise, g.rival) : undefined;
                 const r: [number, number] | null = po ? [po.runs, po.rivalRuns] : games[0] ? savedResult(franchise, games[games.length - 1]) ?? savedResult(franchise, games[0]) : null;
                 const k = keyByDay.get(d);
                 const past = d < sel;
-                const label = [shortDate(d), g ? `${g.away ? '@' : ''}${g.rival}${games.length > 1 ? ' ×2' : ''}` : '', r ? `${r[0] > r[1] ? t('G') : t('P')} ${r[0]}-${r[1]}` : '', k ? keyText(k).label : ''].filter(Boolean).join(' · ');
+                const label = [shortDate(d), g ? `${g.away ? '@' : ''}${g.rival}${games.length > 1 ? ' ×2' : ''}` : '', r ? `${r[0] > r[1] ? t('G') : t('P')} ${r[0]}-${r[1]}` : '', coming && !coming.game ? `${t('Playoffs')}, ${t('Por decidir')}` : '', coming && !coming.sure ? t('Si hace falta') : '', k ? keyText(k).label : ''].filter(Boolean).join(' · ');
                 return (
                   <button key={d} aria-pressed={d === sel} aria-label={label} onClick={() => setSel(d)}
                     className={`day ${d === sel ? 'sel' : ''} ${d === saved ? 'save' : ''} ${k ? 'key' : ''} ${past ? 'past' : ''}`}>
@@ -184,6 +192,7 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
                         {g.away && <i>@</i>}{g.rival}
                       </span>
                     )}
+                    {coming && !g && <span className="mini" style={{ background: '#334155' }}>?</span>}
                     <span className="marks">
                       {r && <b className={r[0] > r[1] ? 'w' : 'l'}>{r[0] > r[1] ? t('G') : t('P')}</b>}
                       {games.length > 1 && <small>×2</small>}
@@ -204,7 +213,7 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
         </div>
 
         <div>
-        {(dayGames.length > 0 || dayKey || dayPlayoff || own) && (
+        {(dayGames.length > 0 || dayKey || dayPlayoff || dayComing || own) && (
           <div className="daypanel">
             <div className="dp-date">{longDate(sel)}</div>
             {dayKey && <p className="keyinfo"><i className="dot" /> <b>{keyText(dayKey).long}.</b> {keyText(dayKey).tip}</p>}
@@ -218,6 +227,21 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
                   <span className="dp-text">
                     {g.away ? t('Fuera, en') : t('En casa contra')} <b>{rival ? nickname(rival) : g.rival}</b> · {t('Playoffs')}
                     <small>{t('Tu partida')}: <b className={won ? 'w' : 'l'}>{won ? t('G') : t('P')} {g.runs}-{g.rivalRuns}</b></small>
+                  </span>
+                </div>
+                </>
+              );
+            })()}
+            {dayComing && (() => {
+              const { n, sure, game: g } = dayComing, rival = g && teamByAbbr(franchise, g.rival);
+              return (
+                <>
+                {poster && g && <MonthMatch me={teamLook(me.abbr)} rival={teamLook(g.rival)} away={g.away} />}
+                <div className="dp-game">
+                  {!poster && g && <span className="mini" style={{ background: rival?.color, boxShadow: `inset 0 -2px 0 ${rival?.color2}` }}>{g.away && <i>@</i>}{g.rival}</span>}
+                  <span className="dp-text">
+                    {g ? <>{g.away ? t('Fuera, en') : t('En casa contra')} <b>{rival ? nickname(rival) : g.rival}</b></> : <b>{t('Por decidir')}</b>} · {t('Playoffs')}
+                    <small>{t('Partido {n}', { n })}{!sure && ` · ${t('Si hace falta')}`}</small>
                   </span>
                 </div>
                 </>
@@ -244,7 +268,7 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
                 </Fragment>
               );
             })}
-            {own && !dayPlayoff && <DayGame key={sel} franchise={franchise} date={sel} games={dayGames} onChange={onChange} />}
+            {own && !dayPlayoff && !dayComing && <DayGame key={sel} franchise={franchise} date={sel} games={dayGames} onChange={onChange} />}
           </div>
         )}
 

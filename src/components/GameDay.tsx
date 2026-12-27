@@ -21,7 +21,7 @@ import { leagueStars } from '../stars';
 import { isInjured, setStartersOf } from '../starters';
 import { saveRows } from '../saveStandings';
 import { playoffsStart } from '../playoffs';
-import { myPlayoffs, playoffHeadline, type MyPlayoffs } from '../myPlayoffs';
+import { myPlayoffs, playoffHeadline, type MyPlayoffs, type PlayoffSpot } from '../myPlayoffs';
 import { MySeriesSheet, titleOf } from './Playoffs';
 import { OtherSeries, RunCard, SeriesStrip } from './PlayoffRun';
 import { boardAfter, boardBefore } from '../board';
@@ -58,16 +58,21 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
     const me = myTeam(franchise);
     const day = franchise.currentDate ?? OPENING_DAY;
     const games = playoffs ? playoffs.games : schedule && me ? schedule[me.abbr] ?? [] : [];
+    // A later game of your series, on its proposed day: it is not one of your games yet.
+    const later = (playoffs?.upcoming ?? []).filter((x) => x.game && x.game !== playoffs!.next);
+    const ahead = later.find((x) => gameKey(x.game!) === focusKey);
     const resultOf = (g: Game) => (playoffs ? playoffs.results[gameKey(g)] ?? null : savedResult(franchise, g));
-    const game = (focusKey && games.find((g) => gameKey(g) === focusKey)) || (playoffs ? playoffs.next ?? games[games.length - 1] : games.find((g) => g.date >= day));
+    const game = (focusKey && games.find((g) => gameKey(g) === focusKey)) || ahead?.game || (playoffs ? playoffs.next ?? games[games.length - 1] : games.find((g) => g.date >= day));
     if (!schedule || !me || !game) return { me, day, games, resultOf, playoffs, game: undefined } as const;
+    const spot: PlayoffSpot | undefined = ahead ? { series: playoffs!.run.series!, n: ahead.n, before: [0, 0], ahead: ahead.sure ? 'sure' : 'maybe' } : playoffs?.spots[gameKey(game)];
+    const turns = playoffs ? [...games, ...later.map((x) => x.game!)] : games;
     const rival = teamByAbbr(franchise, game.rival);
     const real = file ? realLineup(file, game, me.abbr) : null;
     const saved = franchise.lineups?.[lineupKey(game)];
     // What you note in the rosters (injuries, starters) is about today: games already played stay as they were.
     const open = game.date >= day && !resultOf(game);
     // In the playoffs both rotations go on game by game.
-    const rot = probableStarters(franchise, playoffs ? { [me.abbr]: games, [game.rival]: games } : schedule, game, rival, open);
+    const rot = probableStarters(franchise, playoffs ? { [me.abbr]: turns, [game.rival]: turns } : schedule, game, rival, open);
     // Your batting order: the photo of this game, else the one you set in the game against the
     // rival starter's hand (photo of the Lineups screen).
     const hand = rot.theirs?.throws === 'L' ? 'LHP' : 'RHP';
@@ -102,7 +107,7 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
     const upTo = visit && tally(visit.games.slice(0, visit.games.indexOf(game)), resultOf);
     const inSeries = visit?.sure && upTo?.known ? { w: upTo.w, l: upTo.l, n: visit.games.length, left: visit.games.length - 1 - visit.games.indexOf(game) } : undefined;
     return {
-      me, day, games, resultOf, playoffs, special, inSeries, spot: playoffs?.spots[gameKey(game)], game, before, rival, duels, sp, auto: rot.auto, covers: rot.covers, picked: rot.picked, real, source, myOrder: order.ids, myOrderPos: order.spots, myOrderFrom,
+      me, day, games, resultOf, playoffs, special, inSeries, spot, game, before, rival, duels, sp, auto: rot.auto, covers: rot.covers, picked: rot.picked, real, source, myOrder: order.ids, myOrderPos: order.spots, myOrderFrom,
       keys: gameKeys(franchise, playoffs ? NO_SCHEDULE : schedule, game, duels, sp),
       myRecord: record(before, resultOf),
       rivalForm: realForm(schedule, game.rival, game.date),
@@ -164,7 +169,7 @@ function MatchHeader({ franchise, m, label, action, below, seriesScore, onScore 
   return (
     <GameHeader
       icon={<Ic as={Baseball} />}
-      when={label === undefined ? '' : [spot && t('Partido {n}', { n: spot.n }), label].filter(Boolean).join(' · ')}
+      when={spot?.ahead ? titleOf(spot.series) : label === undefined ? '' : [spot && t('Partido {n}', { n: spot.n }), label].filter(Boolean).join(' · ')}
       headline={headline}
       action={action}
       me={{ name: nickname(m.me), abbr: m.me.abbr, logo: myLogo, color: m.me.color ?? '', color2: m.me.color2, home: !g.away, record: recordOf(m.me.abbr, mine), average: myAvg ?? undefined }}
@@ -672,7 +677,8 @@ export function DayGameCard({ franchise, schedule, rows, playoffs, game, onChang
   return (
     <section className="gdcard gd-bare" aria-label="Game Day">
       <MatchHeader franchise={franchise} m={m} label={game.n > 1 ? t('2º partido') : ''} />
-      <CardActions onPreview={onOpen} report={!!r} onNote={() => setScoring(true)} note={<><Ic as={PenLine} />{r ? t('Cambiar') : t('Resultado')}</>} />
+      {/* A later game of the series cannot be noted before the ones that go first */}
+      {!m.spot?.ahead && <CardActions onPreview={onOpen} report={!!r} onNote={() => setScoring(true)} note={<><Ic as={PenLine} />{r ? t('Cambiar') : t('Resultado')}</>} />}
       {scoring && m.spot && <MySeriesSheet franchise={franchise} seriesKey={m.spot.series.key} rows={rows} onChange={onChange} onClose={() => setScoring(false)} />}
       {scoring && !m.spot && <ScoreSheet franchise={franchise} games={m.games} game={m.game} onChange={onChange} onClose={() => setScoring(false)} />}
     </section>
