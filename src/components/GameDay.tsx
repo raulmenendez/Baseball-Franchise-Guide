@@ -7,12 +7,12 @@ import { myTeam, nickname, teamByAbbr, teamsOf, type LeagueTeam } from '../leagu
 import { MIN_GAMES, gameHeadline, type Standing } from '../headline';
 import { linesOf, playoffsOf, type Series } from '../playoffs';
 import { byPct } from '../realLeague';
-import { OPENING_DAY, gameKey, realResult, record, shortDate, weekday, type Game, type Schedule } from '../schedule';
+import { OPENING_DAY, gameKey, realResult, record, shortDate, weekday, weekdayInitial, type Game, type Schedule } from '../schedule';
 import { isWhole, ownCalendar, useSchedule } from '../mySchedule';
 import { applyRoster, battingOrder, gameKeys, orderAfter, lineupDuels, namedOnly, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type DuelSource, type Key } from '../gameday';
 import { isGuestId, playerOf } from '../players';
 import PlayerPicker, { type PickerOption } from './PlayerPicker';
-import NextGame from './NextGame';
+import NextSeries from './NextSeries';
 import TeamBadge from './TeamBadge';
 import GameHeader from './GameHeader';
 import { useBigLogo, useLogos } from '../logos';
@@ -103,16 +103,20 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
     const before = games.filter((g) => gameKey(g) !== gameKey(game) && (g.date < game.date || (g.date === game.date && g.n < game.n)));
     const special = playoffs || !rival ? undefined : specialGame(franchise, { game, me, rival, games, resultOf, rows: saveRows(franchise, games) });
     // The visit this game belongs to, and how it stands before it.
-    const visit = playoffs ? undefined : splitSeries(games, !ownCalendar(franchise) || isWhole(games)).find((x) => x.games.includes(game));
+    const visits = playoffs ? [] : splitSeries(games, !ownCalendar(franchise) || isWhole(games));
+    const visit = visits.find((x) => x.games.includes(game));
     const upTo = visit && tally(visit.games.slice(0, visit.games.indexOf(game)), resultOf);
     const inSeries = visit?.sure && upTo?.known ? { w: upTo.w, l: upTo.l, n: visit.games.length, left: visit.games.length - 1 - visit.games.indexOf(game) } : undefined;
+    // What is left of this series, and the next four.
+    const rest = visit?.games.slice(visit.games.indexOf(game) + 1) ?? [];
+    const upcoming = visit ? [...(rest.length ? [{ ...visit, games: rest, now: true }] : []), ...visits.slice(visits.indexOf(visit) + 1, visits.indexOf(visit) + 5).map((x) => ({ ...x, now: false }))] : [];
     return {
       me, day, games, resultOf, playoffs, special, inSeries, spot, game, before, rival, duels, sp, auto: rot.auto, covers: rot.covers, picked: rot.picked, real, source, myOrder: order.ids, myOrderPos: order.spots, myOrderFrom,
       keys: gameKeys(franchise, playoffs ? NO_SCHEDULE : schedule, game, duels, sp),
       myRecord: record(before, resultOf),
       rivalForm: realForm(schedule, game.rival, game.date),
       series: { i: series.findIndex((g) => gameKey(g) === gameKey(game)) + 1, n: series.length, real: record(series, realResult), mine: record(series, resultOf) },
-      upcoming: games.filter((g) => g.date > game.date || (g.date === game.date && g.n > game.n)).slice(0, 6),
+      upcoming,
     } as const;
   }, [franchise, schedule, focusKey, file, playoffs]);
 }
@@ -692,7 +696,6 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen, onAdvance, 
 }) {
   const m = useMatchup(franchise, schedule);
   const logos = useLogos();
-  const withLogos = !!m.upcoming?.some((g) => logos[g.rival]);
   const stars = useFranchiseIds(franchise);
   const [scoring, setScoring] = useState(false);
   if (!m.me) return null;
@@ -715,18 +718,17 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen, onAdvance, 
       {m.keys![0] && <div className="gd-key"><KeyLine k={m.keys![0]} /></div>}
       {m.upcoming!.length > 0 && (
         <div className="gd-next">
-          <span className="gd-sub">{t('Próximos rivales')}</span>
-          <ul className={withLogos ? 'nx-list' : undefined}>
-            {m.upcoming!.map((g) => {
-              const r = teamByAbbr(franchise, g.rival);
+          <span className="gd-sub">{t('Próximas series')}</span>
+          <ul className="sx-list">
+            {m.upcoming!.map((s) => {
+              const r = teamByAbbr(franchise, s.rival);
+              const days = [...new Set(s.games.map((g) => g.date))];
+              const count = s.games.length === 1 ? t('1 partido') : t('{n} partidos', { n: s.games.length });
               return (
-                <li key={gameKey(g)}>
-                  {withLogos
-                    ? <NextGame abbr={g.rival} name={r?.name} color={r?.color} color2={r?.color2} logo={logos[g.rival]} away={g.away} date={shortDate(g.date)} />
-                    : <>
-                      <span className="mini" style={{ background: r?.color, boxShadow: `inset 0 -2px 0 ${r?.color2}` }}>{g.away && <i>@</i>}{g.rival}</span>
-                      <small>{shortDate(g.date)}</small>
-                    </>}
+                <li key={gameKey(s.games[0])}>
+                  <NextSeries abbr={s.rival} name={r ? nickname(r) : s.rival} color={r?.color} color2={r?.color2} logo={logos[s.rival]} away={s.away}
+                    note={s.now ? t('Resto de esta serie') : `${s.away ? t('fuera') : t('casa')}${s.sure ? ` · ${count}` : ''}`}
+                    days={days.map((d) => ({ date: d, initial: weekdayInitial(d), label: `${weekday(d)} ${shortDate(d)}`, games: s.games.filter((g) => g.date === d).length }))} />
                 </li>
               );
             })}
