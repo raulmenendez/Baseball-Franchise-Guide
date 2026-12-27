@@ -1753,7 +1753,7 @@ button.lu-fix span { text-decoration: underline dotted; text-underline-offset: 3
 .dt-card .mn-two { max-width: 24rem; margin: 0; } .dt-card .mn-two > * { display: flex; align-items: center; justify-content: center; min-height: 2.6rem; font-size: 0.86rem; }
 .dt-card button:not(.sb-main, .sb-gallery) { min-height: 2.6rem; font-size: 0.86rem; } .dt-card button.danger { font-weight: 600; }
 .dt-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.6rem 0; padding: 0.7rem 0.8rem; border: 1px solid #c01c28; border-radius: 12px; font-size: 0.86rem; }
-.dt-ask span { flex: 1 1 16rem; } 
+.dt-ask span { flex: 1 1 16rem; }
 .dt-mine { display: block; max-width: 24rem; margin-bottom: 0.8rem; } .dt-mine span, .dt-edit label span { display: block; margin-bottom: 0.25rem; font-size: 0.8rem; color: var(--muted); }
 .dt-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.6rem, 1fr)); gap: 0.4rem; margin: 0 0 0.8rem; padding: 0; list-style: none; }
 .dt-teams button { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 0.3rem; width: 100%; min-height: 4rem; padding: 0.5rem 0.2rem; }
@@ -1762,3 +1762,23 @@ button.lu-fix span { text-decoration: underline dotted; text-underline-offset: 3
 .dt-edit { margin-bottom: 0.8rem; scroll-margin: calc(var(--bar-h) + 1rem) 0 9.5rem; padding: 0.8rem; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
 .dt-edit .row { margin-bottom: 0; }
 .dt-link { min-height: 2.6rem; padding: 0.4rem 0.2rem; border: none; background: none; color: var(--muted); font-size: 0.82rem; font-weight: 600; text-align: left; }
+
+/* Agenda → Tu juego (TeamPlay.tsx) */
+.tp { --tp-w: #15803d; --tp-l: #c0362c; --tp-o: #c98a1b; }
+[data-theme='dark'] .tp { --tp-w: #3fae6b; --tp-l: #e0665c; --tp-o: #d9a441; }
+.tp-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; margin-bottom: 0.8rem; }
+.tp-tiles div { padding: 0.55rem 0.2rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-align: center; }
+.tp-tiles b { display: block; font-family: var(--f-cond); font-size: 1.35rem; line-height: 1; white-space: nowrap; } .tp-tiles small { color: var(--muted); font-size: 0.72rem; }
+.tp-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-bottom: 0.6rem; color: var(--muted); font-size: 0.78rem; }
+.tp-legend span { display: flex; align-items: center; gap: 0.35rem; } .tp-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.tp i.w { background: var(--tp-w); } .tp i.l { background: var(--tp-l); }
+.tp-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 0.8rem; margin-bottom: 0.8rem; }
+.tp-card { display: flex; flex-direction: column; margin: 0; }
+.tp-card h2 { display: flex; align-items: center; gap: 0.55rem; margin: 0 0 0.7rem; font-family: var(--f-cond); font-size: 1.35rem; line-height: 1.1; }
+.tp-card em { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--tp-o); color: #13233f; } .tp-card em.good { background: var(--tp-w); color: #fff; }
+[data-theme='dark'] .tp-card em.good { color: #0e1828; }
+.tp-split { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 0.6rem; margin: 0.4rem 0 0.6rem; font-size: 0.88rem; } .tp-split b { font-family: var(--f-cond); font-size: 1.1rem; line-height: 1.1; }
+.tp-split div { grid-column: 1 / -1; display: flex; gap: 2px; } .tp-split i { flex: 0 1 0; height: 9px; border-radius: 3px; }
+.tp-card p { margin: auto 0 0; padding-top: 0.65rem; font-size: 0.88rem; line-height: 1.4; } .tp-split + p { border-top: 1px solid var(--line); }
+.tp-more p { margin: 0 0 0.8rem; font-size: 0.9rem; line-height: 1.5; }
+.tp-note { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.78rem; line-height: 1.4; text-align: center; }
