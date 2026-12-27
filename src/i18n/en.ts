@@ -1540,4 +1540,6 @@ export const EN: Record<string, string> = {
   'La serie, empatada {w}-{l}': 'The series is level at {w}-{l}',
   'Los {me} mandan {w}-{l}': 'The {me} lead {w}-{l}',
   'Los {me} pierden {w}-{l}': 'The {me} trail {w}-{l}',
+  '{r} en el mes': '{r} this month',
+  '{r} en total': '{r} overall',
 };
