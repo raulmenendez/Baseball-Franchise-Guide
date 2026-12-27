@@ -14,7 +14,7 @@ type Rows = Record<string, [number, number]>;
 type Kind = 'clinch' | 'eliminated' | 'in' | 'out' | 'first' | 'dethroned' | 'leaders' | 'direct' | 'race' | 'rematch' | 'rivalry' | 'decider' | 'revenge';
 /** What a result changes in the standings. */
 const STRONG: Kind[] = ['clinch', 'eliminated', 'in', 'out', 'first', 'dethroned'];
-interface Reason { kind: Kind; /** On the strip of the game */ label: string; title: string; text: string; /** The headline of the game */ headline?: string }
+interface Reason { kind: Kind; /** On the strip of the game */ label: string; title: string; text: string; /** The headline of the game: one line, without the teams, which are named under it */ headline?: string }
 export interface SpecialGame {
   labels: string[];
   title: string;
@@ -54,6 +54,8 @@ const slot = (r: Result) => (won(r) ? 0 : 1);
 const lineOf = (rows: Rows, abbr: string) => ({ w: rows[abbr][0], l: rows[abbr][1] });
 /** The rows with one more result of a team, or one fewer. */
 const add = (rows: Rows, abbr: string, i: 0 | 1, by = 1): Rows => ({ ...rows, [abbr]: rows[abbr].map((n, k) => (k === i ? n + by : n)) as [number, number] });
+
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 /** What the standings of a day say about a league. In a tie `edge` goes ahead (1) or behind (−1). */
 function tableOf(rows: Rows, teams: LeagueTeam[], me: LeagueTeam, edge: 0 | 1 | -1 = 0) {
@@ -129,7 +131,6 @@ function duels(f: Franchise, { game, games, resultOf }: Input, mine: string, the
 
 /** What a game changes in the standings, before it is played or once it is. */
 function stakes(before: Rows, teams: LeagueTeam[], me: LeagueTeam, rival: LeagueTeam, result: Result | null): Reason[] {
-  const [mine, them] = [nickname(me), nickname(rival)];
   const win = add(add(before, me.abbr, 0), rival.abbr, 1);
   const loss = add(add(before, me.abbr, 1), rival.abbr, 0);
   const real = result && add(add(before, me.abbr, slot(result)), rival.abbr, slot([result[1], result[0]]));
@@ -145,33 +146,33 @@ function stakes(before: Rows, teams: LeagueTeam[], me: LeagueTeam, rival: League
 
   if (!place && settledPlace(win, teams, me) === 'in') {
     const did = real && settledPlace(real, teams, me) === 'in';
-    if (!real) out.push({ kind: 'clinch', label, title: tx('Una victoria vale los playoffs', 'A win is worth the playoffs'), text: tx('Si ganan, se clasifican matemáticamente para los playoffs.', 'If they win, they clinch a playoff spot.'), headline: tx(`Los ${mine}, a una victoria de los playoffs`, `The ${mine} are one win away from the playoffs`) });
-    else if (did) out.push({ kind: 'clinch', label, title: tx('Clasificados para los playoffs', 'Into the playoffs'), text: tx('Ya nadie puede quitarles su plaza de playoffs.', 'Nobody can take their playoff spot away now.'), headline: goal ? tx(`Los ${mine} ganan a los ${them} y ya están en los playoffs`, `The ${mine} beat the ${them} and clinch a playoff spot`) : undefined });
+    if (!real) out.push({ kind: 'clinch', label, title: tx('Una victoria vale los playoffs', 'A win is worth the playoffs'), text: tx('Si ganan, se clasifican matemáticamente para los playoffs.', 'If they win, they clinch a playoff spot.'), headline: tx('A una victoria de los playoffs', 'One win away from the playoffs') });
+    else if (did) out.push({ kind: 'clinch', label, title: tx('Clasificados para los playoffs', 'Into the playoffs'), text: tx('Ya nadie puede quitarles su plaza de playoffs.', 'Nobody can take their playoff spot away now.'), headline: goal ? tx('Ya están en los playoffs', 'Into the playoffs') : undefined });
     else out.push({ kind: 'clinch', label, title: tx('La clasificación tendrá que esperar', 'The playoffs will have to wait'), text: tx('Una victoria les habría asegurado los playoffs.', 'A win would have clinched a playoff spot.') });
   } else if (!place && settledPlace(loss, teams, me) === 'out') {
-    if (!real) out.push({ kind: 'eliminated', label, title: tx('Ganar o despedirse de los playoffs', 'Win or say goodbye to the playoffs'), text: tx('Si pierden, se quedan matemáticamente fuera de los playoffs.', 'If they lose, they are out of the playoffs for good.'), headline: tx(`Los ${mine} se juegan ante los ${them} seguir vivos`, `The ${mine} play the ${them} to stay alive`) });
-    else if (settledPlace(real, teams, me) === 'out') out.push({ kind: 'eliminated', label, title: tx('Adiós a los playoffs', 'No playoffs this year'), text: tx('Ya no pueden alcanzar los puestos de playoffs.', 'They can no longer reach a playoff spot.'), headline: tx(`Los ${mine} caen ante los ${them} y se quedan sin playoffs`, `The ${mine} lose to the ${them} and miss the playoffs`) });
-    else out.push({ kind: 'eliminated', label, title: tx('Siguen vivos', 'Still alive'), text: tx('Una derrota los habría dejado fuera de los playoffs.', 'A loss would have knocked them out of the playoffs.'), headline: goal ? tx(`Los ${mine} ganan a los ${them} y siguen vivos`, `The ${mine} beat the ${them} and stay alive`) : undefined });
+    if (!real) out.push({ kind: 'eliminated', label, title: tx('Ganar o despedirse de los playoffs', 'Win or say goodbye to the playoffs'), text: tx('Si pierden, se quedan matemáticamente fuera de los playoffs.', 'If they lose, they are out of the playoffs for good.'), headline: tx('Ganar para seguir vivos', 'Win to stay alive') });
+    else if (settledPlace(real, teams, me) === 'out') out.push({ kind: 'eliminated', label, title: tx('Adiós a los playoffs', 'No playoffs this year'), text: tx('Ya no pueden alcanzar los puestos de playoffs.', 'They can no longer reach a playoff spot.'), headline: tx('Se quedan sin playoffs', 'No playoffs this year') });
+    else out.push({ kind: 'eliminated', label, title: tx('Siguen vivos', 'Still alive'), text: tx('Una derrota los habría dejado fuera de los playoffs.', 'A loss would have knocked them out of the playoffs.'), headline: goal ? tx('Siguen vivos', 'Still alive') : undefined });
   }
 
   if (!out.length && place !== 'in' && !now.inside && up.inside) {
-    if (!after) out.push({ kind: 'in', label, title: tx('Una victoria los mete en playoffs', 'A win puts them in a playoff spot'), text: tx(`Están fuera de los puestos de playoffs, con ${have}, y ganando entrarían, a falta de los demás resultados del día.`, `They are out of the playoff places, with ${have}, and a win would put them in, pending the other results of the day.`), headline: tx(`Los ${mine} pueden meterse en playoffs si ganan a los ${them}`, `The ${mine} can move into a playoff spot by beating the ${them}`) });
-    else if (after.inside) out.push({ kind: 'in', label, title: tx('Se meten en puestos de playoffs', 'Into a playoff spot'), text: tx('Llegaban fuera de los puestos de playoffs y con este resultado entran.', 'They came in out of the playoff places and this result puts them in.'), headline: goal ? tx(`Los ${mine} ganan a los ${them} y se meten en puestos de playoffs`, `The ${mine} beat the ${them} and move into a playoff spot`) : undefined });
-    else out.push({ kind: 'in', label, title: tx('Se quedan a las puertas', 'So close to a playoff spot'), text: tx('Una victoria los habría metido en puestos de playoffs; siguen fuera.', 'A win would have put them in a playoff spot; they stay out.'), headline: tx(`Los ${mine} caen ante los ${them} y siguen fuera de los playoffs`, `The ${mine} lose to the ${them} and stay out of the playoff places`) });
+    if (!after) out.push({ kind: 'in', label, title: tx('Una victoria los mete en playoffs', 'A win puts them in a playoff spot'), text: tx(`Están fuera de los puestos de playoffs, con ${have}, y ganando entrarían, a falta de los demás resultados del día.`, `They are out of the playoff places, with ${have}, and a win would put them in, pending the other results of the day.`), headline: tx('Ganar para entrar en playoffs', 'A win puts them in a playoff spot') });
+    else if (after.inside) out.push({ kind: 'in', label, title: tx('Se meten en puestos de playoffs', 'Into a playoff spot'), text: tx('Llegaban fuera de los puestos de playoffs y con este resultado entran.', 'They came in out of the playoff places and this result puts them in.'), headline: goal ? tx('Se meten en puestos de playoffs', 'Into a playoff spot') : undefined });
+    else out.push({ kind: 'in', label, title: tx('Se quedan a las puertas', 'So close to a playoff spot'), text: tx('Una victoria los habría metido en puestos de playoffs; siguen fuera.', 'A win would have put them in a playoff spot; they stay out.'), headline: tx('Siguen fuera de los playoffs', 'Still out of the playoff places') });
   } else if (!out.length && place !== 'in' && now.inside && !down.inside) {
-    if (!after) out.push({ kind: 'out', label, title: tx('Una derrota los saca de los playoffs', 'A loss drops them out of the playoffs'), text: tx(`Están en puestos de playoffs, con ${have}, pero perdiendo saldrían, a falta de los demás resultados del día.`, `They are in a playoff spot, with ${have}, but a loss would drop them out, pending the other results of the day.`), headline: tx(`Los ${mine} defienden ante los ${them} su plaza de playoffs`, `The ${mine} defend their playoff spot against the ${them}`) });
-    else if (!after.inside) out.push({ kind: 'out', label, title: tx('Salen de los puestos de playoffs', 'Out of the playoff places'), text: tx('Llegaban en puestos de playoffs y con este resultado salen.', 'They came in holding a playoff spot and this result drops them out.'), headline: tx(`Los ${mine} caen ante los ${them} y salen de los puestos de playoffs`, `The ${mine} lose to the ${them} and drop out of the playoff places`) });
-    else out.push({ kind: 'out', label, title: tx('Salvan su plaza de playoffs', 'They keep their playoff spot'), text: tx('Una derrota los habría sacado de los puestos de playoffs.', 'A loss would have dropped them out of the playoff places.'), headline: goal ? tx(`Los ${mine} ganan a los ${them} y conservan su plaza de playoffs`, `The ${mine} beat the ${them} and hold on to their playoff spot`) : undefined });
+    if (!after) out.push({ kind: 'out', label, title: tx('Una derrota los saca de los playoffs', 'A loss drops them out of the playoffs'), text: tx(`Están en puestos de playoffs, con ${have}, pero perdiendo saldrían, a falta de los demás resultados del día.`, `They are in a playoff spot, with ${have}, but a loss would drop them out, pending the other results of the day.`), headline: tx('A defender su plaza de playoffs', 'Defending their playoff spot') });
+    else if (!after.inside) out.push({ kind: 'out', label, title: tx('Salen de los puestos de playoffs', 'Out of the playoff places'), text: tx('Llegaban en puestos de playoffs y con este resultado salen.', 'They came in holding a playoff spot and this result drops them out.'), headline: tx('Salen de los puestos de playoffs', 'Out of the playoff places') });
+    else out.push({ kind: 'out', label, title: tx('Salvan su plaza de playoffs', 'They keep their playoff spot'), text: tx('Una derrota los habría sacado de los puestos de playoffs.', 'A loss would have dropped them out of the playoff places.'), headline: goal ? tx('Conservan su plaza de playoffs', 'They keep their playoff spot') : undefined });
   }
 
   const top = tx('Liderato en juego', 'First place at stake');
   if (now.rank > 1 && up.rank === 1) {
-    if (!after) out.push({ kind: 'first', label: top, title: tx('A una victoria del liderato', 'One win away from first place'), text: tx(`Si ganan, se ponen líderes de la ${div}, a falta de los demás resultados del día.`, `If they win, they take first place in the ${div}, pending the other results of the day.`), headline: tx(`Los ${mine} buscan ante los ${them} el liderato de la ${div}`, `The ${mine} play the ${them} for first place in the ${div}`) });
-    else if (after.rank === 1) out.push({ kind: 'first', label: top, title: tx(`Nuevos líderes de la ${div}`, `New leaders of the ${div}`), text: tx(`Con este resultado se ponen líderes de la ${div}.`, `This result puts them first in the ${div}.`), headline: goal ? tx(`Los ${mine} ganan a los ${them} y se ponen líderes de la ${div}`, `The ${mine} beat the ${them} and take first place in the ${div}`) : undefined });
+    if (!after) out.push({ kind: 'first', label: top, title: tx('A una victoria del liderato', 'One win away from first place'), text: tx(`Si ganan, se ponen líderes de la ${div}, a falta de los demás resultados del día.`, `If they win, they take first place in the ${div}, pending the other results of the day.`), headline: tx('A una victoria del liderato', 'One win away from first place') });
+    else if (after.rank === 1) out.push({ kind: 'first', label: top, title: tx(`Nuevos líderes de la ${div}`, `New leaders of the ${div}`), text: tx(`Con este resultado se ponen líderes de la ${div}.`, `This result puts them first in the ${div}.`), headline: goal ? tx('Nuevos líderes de su división', 'New leaders of their division') : undefined });
     else out.push({ kind: 'first', label: top, title: tx('El liderato se escapa', 'First place slips away'), text: tx(`Una victoria los habría puesto líderes de la ${div}.`, `A win would have put them first in the ${div}.`) });
   } else if (now.rank === 1 && down.rank > 1) {
-    if (!after) out.push({ kind: 'dethroned', label: top, title: tx('El liderato está en juego', 'First place is at stake'), text: tx(`Son líderes de la ${div}, pero perdiendo dejarían de serlo.`, `They lead the ${div}, but a loss would cost them first place.`), headline: tx(`Los ${mine} defienden ante los ${them} el liderato de la ${div}`, `The ${mine} defend first place in the ${div} against the ${them}`) });
-    else if (after.rank > 1) out.push({ kind: 'dethroned', label: top, title: tx('Pierden el liderato', 'First place is gone'), text: tx(`Con este resultado dejan de ser líderes de la ${div}.`, `This result costs them first place in the ${div}.`), headline: tx(`Los ${mine} caen ante los ${them} y pierden el liderato de la ${div}`, `The ${mine} lose to the ${them} and drop from first place in the ${div}`) });
+    if (!after) out.push({ kind: 'dethroned', label: top, title: tx('El liderato está en juego', 'First place is at stake'), text: tx(`Son líderes de la ${div}, pero perdiendo dejarían de serlo.`, `They lead the ${div}, but a loss would cost them first place.`), headline: tx('A defender el liderato', 'Defending first place') });
+    else if (after.rank > 1) out.push({ kind: 'dethroned', label: top, title: tx('Pierden el liderato', 'First place is gone'), text: tx(`Con este resultado dejan de ser líderes de la ${div}.`, `This result costs them first place in the ${div}.`), headline: tx('Pierden el liderato', 'First place is gone') });
     else out.push({ kind: 'dethroned', label: top, title: tx('Conservan el liderato', 'Still in first place'), text: tx(`Una derrota les habría costado el liderato de la ${div}.`, `A loss would have cost them first place in the ${div}.`) });
   }
   return out;
@@ -198,11 +199,11 @@ export function specialGame(f: Franchise, x: Input): SpecialGame | undefined {
     const apart = n ? tx(`${past ? 'Llegaban' : 'Llegan'} separados por ${gapText(n)}, con los ${gap > 0 ? mine : them} por delante.`, `They ${past ? 'came' : 'come'} in ${gapText(n)} apart, with the ${gap > 0 ? mine : them} ahead.`) : tx(`${past ? 'Llegaban' : 'Llegan'} empatados.`, `They ${past ? 'came' : 'come'} in level.`);
     if (me.league === rival.league && me.division === rival.division) {
       const div = divisionName(me);
-      if (n <= CLOSE) reasons.push({ kind: 'direct', label: tx('Rival directo', 'Direct rival'), title: tx(`Duelo directo en la ${div}`, `A direct duel in the ${div}`), text: tx(`Son rivales directos en la ${div}. ${apart}`, `They are direct rivals in the ${div}. ${apart}`), headline: tx(`Los ${mine} y los ${them}, cara a cara en la ${div}`, `The ${mine} and the ${them}, face to face in the ${div}`) });
+      if (n <= CLOSE) reasons.push({ kind: 'direct', label: tx('Rival directo', 'Direct rival'), title: tx(`Duelo directo en la ${div}`, `A direct duel in the ${div}`), text: tx(`Son rivales directos en la ${div}. ${apart}`, `They are direct rivals in the ${div}. ${apart}`), headline: tx('Rivales directos en su división', 'Direct rivals in their division') });
     } else if (a.rank === 1 && b.rank === 1) {
       reasons.push({ kind: 'leaders', label: tx('Duelo de líderes', 'Leaders meet'), title: tx('Duelo entre líderes', 'The leaders meet'), text: tx(past ? 'Los dos llegaban como líderes de su división.' : 'Los dos son líderes de su división.', past ? 'Both came in leading their division.' : 'Both lead their division.') });
     } else if (me.league === rival.league && n <= CLOSE && a.wild && b.wild && (a.inside || b.inside)) {
-      reasons.push({ kind: 'race', label: tx('Rival directo', 'Direct rival'), title: tx('Rivales por la misma plaza', 'After the same spot'), text: tx(`Los dos pelean por un comodín. ${apart}`, `Both are after a wild card. ${apart}`), headline: tx(`Los ${mine} y los ${them}, a por la misma plaza de playoffs`, `The ${mine} and the ${them} are after the same playoff spot`) });
+      reasons.push({ kind: 'race', label: tx('Rival directo', 'Direct rival'), title: tx('Rivales por la misma plaza', 'After the same spot'), text: tx(`Los dos pelean por un comodín. ${apart}`, `Both are after a wild card. ${apart}`), headline: tx('A por la misma plaza de playoffs', 'After the same playoff spot') });
     }
     dated = reasons.length > 0 && !result && table.date < addDays(game.date, -1);
   }
@@ -215,18 +216,18 @@ export function specialGame(f: Franchise, x: Input): SpecialGame | undefined {
     const through = met.winner === me.abbr;
     const sc = `${Math.max(met.x, met.y)}\u2011${Math.min(met.x, met.y)}`;
     const [w, l] = through ? [mine, them] : [them, mine];
-    reasons.push({ kind: 'rematch', label: tx('Reencuentro de playoffs', 'Playoff rematch'), title: tx('Se vieron en los últimos playoffs', 'They met in the last playoffs'), text: tx(`Los ${w} eliminaron a los ${l} en los últimos playoffs (${sc}).`, `The ${w} knocked the ${l} out of the last playoffs (${sc}).`), headline: tx(`Los ${mine} y los ${them} se reencuentran tras los últimos playoffs`, `The ${mine} and the ${them} meet again after the last playoffs`) });
+    reasons.push({ kind: 'rematch', label: tx('Reencuentro de playoffs', 'Playoff rematch'), title: tx('Se vieron en los últimos playoffs', 'They met in the last playoffs'), text: tx(`Los ${w} eliminaron a los ${l} en los últimos playoffs (${sc}).`, `The ${w} knocked the ${l} out of the last playoffs (${sc}).`), headline: tx('Se repite el duelo de playoffs', 'A rematch of the last playoffs') });
   }
   const classic = RIVALRIES.find((r) => r.includes(me.abbr) && r.includes(game.rival));
   if (classic) {
     const [, , es, en] = classic;
     reasons.push(es && en
-      ? { kind: 'rivalry', label: tx(es.replace(/^(la|el) /, ''), en.replace(/^the /, '')), title: tx(`Es ${es}`, `It is ${en}`), text: tx(`Es ${es}, una de las rivalidades con nombre propio de la liga.`, `It is ${en}, one of the rivalries of the league with a name of its own.`), headline: tx(`Los ${mine} y los ${them} juegan ${es}`, `The ${mine} and the ${them} play ${en}`) }
-      : { kind: 'rivalry', label: tx('Rivalidad', 'Rivalry'), title: tx('Una rivalidad de siempre', 'An old rivalry'), text: tx(`El duelo entre los ${mine} y los ${them} es una de las rivalidades de la liga.`, `The ${mine} against the ${them} is one of the rivalries of the league.`), headline: tx(`Los ${mine} y los ${them} reviven su rivalidad`, `The ${mine} and the ${them} renew their rivalry`) });
+      ? { kind: 'rivalry', label: tx(es.replace(/^(la|el) /, ''), en.replace(/^the /, '')), title: tx(`Es ${es}`, `It is ${en}`), text: tx(`Es ${es}, una de las rivalidades con nombre propio de la liga.`, `It is ${en}, one of the rivalries of the league with a name of its own.`), headline: tx(capital(es), capital(en)) }
+      : { kind: 'rivalry', label: tx('Rivalidad', 'Rivalry'), title: tx('Una rivalidad de siempre', 'An old rivalry'), text: tx(`El duelo entre los ${mine} y los ${them} es una de las rivalidades de la liga.`, `The ${mine} against the ${them} is one of the rivalries of the league.`), headline: tx('Una rivalidad de siempre', 'An old rivalry') });
   }
   if (series.lost >= GRUDGE) {
     const n = series.lost;
-    reasons.push({ kind: 'revenge', label: tx('Cuentas pendientes', 'A score to settle'), title: result && won(result) ? tx('Cuenta saldada', 'The score is settled') : tx('Hay cuentas pendientes', 'A score to settle'), text: result ? tx(`Los ${mine} llegaron a esta serie sin haber ganado a los ${them} esta temporada, tras ${word(n)} derrotas.`, `The ${mine} came into this series without a win over the ${them} this season, after ${word(n)} losses.`) : tx(`Los ${mine} no han ganado todavía a los ${them} esta temporada: perdieron los ${word(n)} partidos de antes de esta serie.`, `The ${mine} have yet to beat the ${them} this season: they lost the ${word(n)} games before this series.`), headline: tx(`Los ${mine} tienen cuentas pendientes con los ${them}`, `The ${mine} have a score to settle with the ${them}`) });
+    reasons.push({ kind: 'revenge', label: tx('Cuentas pendientes', 'A score to settle'), title: result && won(result) ? tx('Cuenta saldada', 'The score is settled') : tx('Hay cuentas pendientes', 'A score to settle'), text: result ? tx(`Los ${mine} llegaron a esta serie sin haber ganado a los ${them} esta temporada, tras ${word(n)} derrotas.`, `The ${mine} came into this series without a win over the ${them} this season, after ${word(n)} losses.`) : tx(`Los ${mine} no han ganado todavía a los ${them} esta temporada: perdieron los ${word(n)} partidos de antes de esta serie.`, `The ${mine} have yet to beat the ${them} this season: they lost the ${word(n)} games before this series.`), headline: tx('Hay cuentas pendientes', 'A score to settle') });
   }
   if (series.decides) reasons.push({ kind: 'decider', label: tx('Decide la serie', 'Series decider'), title: tx('El partido que decide la serie', 'The game that decides the series'), text: '' });
   const changes = reasons.some((r) => STRONG.includes(r.kind));

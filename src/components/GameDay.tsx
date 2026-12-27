@@ -152,8 +152,8 @@ function MatchHeader({ franchise, m, label, action, below, seriesScore, onScore 
   const mine = m.myRecord!.w + m.myRecord!.l ? [m.myRecord!.w, m.myRecord!.l] as [number, number] : undefined;
   const next = m.games[m.games.indexOf(g) + 1];
   const [meName, themName] = [nickname(m.me), m.rival ? nickname(m.rival) : g.rival];
-  const headline = spot ? playoffHeadline({ me: meName, them: themName, spot, result: r, away: g.away }) : gameHeadline({
-    me: meName, them: themName, game: g, result: r,
+  const headline = spot ? playoffHeadline({ me: meName, them: themName, spot, result: r, away: g.away, short: true }) : gameHeadline({
+    me: meName, game: g, result: r,
     before: m.before!.map((x) => ({ game: x, result: m.resultOf(x) })),
     last: next?.rival !== g.rival || next.away !== g.away,
     mySp: m.sp!.mine, theirSp: m.sp!.theirs,
