@@ -23,6 +23,7 @@ import { findGems, newGems, useGems, useGemsSeen } from '../gems';
 import { leagueStars, pendingStarMoves } from '../stars';
 import { myTeam, rivalTeams, teamColors } from '../league';
 import Agenda, { type HomeMode } from './Agenda';
+import HomeTabs from './HomeTabs';
 import AgendaResizer from './AgendaResizer';
 import GameSetup from './GameSetup';
 import { GameDayPage } from './GameDay';
@@ -51,6 +52,7 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
   // The home screen has four options on a phone; on a wide screen your league is a section of its own.
   const [home, setHome] = useState<HomeMode>('date');
   const go = (x: Tab) => { if (x !== 'gameday' && tab !== 'gameday') setLook(null); setFocusGame(undefined); if (!wide) setHome(x === 'league' ? 'league' : 'date'); if (!wide && x === 'league') x = 'agenda'; setPlace(wide && x === 'agenda' ? LANDING : { tab: x, landed: false }); setRequest((r) => (r.view === 'done' && !r.search ? r : { view: 'done', n: r.n + 1 })); window.scrollTo(0, 0); };
+  const openHome = (m: HomeMode) => { setHome(m); if (!wide) window.scrollTo(0, 0); };
   const first = isFirstSeason(franchise);
   // Turning the tablet: your league goes from an option of the home screen to its own section, and back.
   useEffect(() => {
@@ -137,7 +139,8 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
   const line = useMemo(() => teamLine(franchise, (me && calendar?.[me.abbr]) || []), [franchise, calendar, me?.abbr]);
   const [savesOpen, setSavesOpen] = useState(false);
 
-  const agendaEl = <Agenda franchise={franchise} onChange={onChange} mode={home} onModeChange={setHome} shown={shown} onShow={showDay} onAdvance={advance} onOpenCalendar={openCalendar} weekAbove={wide && tab === 'league'} wide={wide} goTo={go} onOpenBracket={openBracket} pending={follows && real?.moves ? pending : null} file={follows ? real?.moves ?? null : null} moveIndex={index} onOpenMoves={(section, pendingOnly) => openMoves(section, pendingOnly ? 'pending' : 'done')} onEvaluateTrade={() => openMoves('trades', 'trade')} onOpenAdvisor={() => openMoves('trades', 'advisor')} onOpenGameDay={(key) => { go('gameday'); setFocusGame(key); }} />;
+  const agendaEl = <Agenda franchise={franchise} onChange={onChange} mode={home} onModeChange={openHome} shown={shown} onShow={showDay} onAdvance={advance} onOpenCalendar={openCalendar} weekAbove={wide && tab === 'league'} wide={wide} goTo={go} onOpenBracket={openBracket} pending={follows && real?.moves ? pending : null} file={follows ? real?.moves ?? null : null} moveIndex={index} onOpenMoves={(section, pendingOnly) => openMoves(section, pendingOnly ? 'pending' : 'done')} onEvaluateTrade={() => openMoves('trades', 'trade')} onOpenAdvisor={() => openMoves('trades', 'advisor')} onOpenGameDay={(key) => { go('gameday'); setFocusGame(key); }}
+    tabs={<HomeTabs mode={home} wide={wide} onMode={openHome} onReal={first ? () => go('standings') : undefined} badge={badges.standings} />} />;
 
   const navBtn = ({ id, short, icon }: (typeof BOTTOM)[number]) => (
     <NavBtn key={id} icon={icon!} label={short()} on={tab === id} onClick={() => go(id)} badge={badges[id]} />
@@ -221,7 +224,7 @@ const SECTIONS: (Section & { icon?: LucideIcon })[] = [
   { id: 'league', label: () => t('Tu liga'), short: () => t('Liga') },
   { id: 'standings', label: () => t('Liga real'), short: () => t('Real') },
 ];
-/** The bottom bar has the agenda in the middle; your league is one of its options and the real one is behind the cup of the header. */
+/** The bottom bar has the agenda in the middle; your league is one of the options of the home screen and the real one is after them, behind its logo. */
 const BOTTOM = SECTIONS.filter((x) => x.icon);
 
 function NavBtn({ icon: Icon, label, on, onClick, badge }: { icon: LucideIcon; label: string; on: boolean; onClick: () => void; badge?: NavBadge }) {

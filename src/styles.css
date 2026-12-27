@@ -597,7 +597,7 @@ table.standings { width: 100%; border-collapse: collapse; }
 .modal.hw .iamon { background: var(--hw-orange); color: var(--hw-on-accent); }
 .modal.hw .daypanel { background: var(--soft); }
 
-/* Header like the basketball app's: menu, season pill and cup on phones; sections as text tabs on PC.
+/* Header like the basketball app's: menu, season pill on phones; sections as text tabs on PC.
    Sizes in px, so the text size setting doesn't push anything out of the bar. */
 .topbar { position: sticky; top: 0; z-index: 6; overflow-x: clip; padding-top: env(safe-area-inset-top); background: var(--team-bg, var(--navy)); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
 .topbar-in { position: relative; max-width: 1440px; height: 60px; margin: 0 auto; padding: 0 12px; display: flex; align-items: center; gap: 8px; }
@@ -764,7 +764,7 @@ table.standings { width: 100%; border-collapse: collapse; }
 @media (max-width: 639px) { .st-real { margin: 0 -0.35rem; padding: 0 0.35rem 0.1rem; } }
 .st-more { width: 100%; margin-top: 0.6rem; border: none; background: none; color: var(--ink); font-weight: 700; font-size: 0.85rem; text-align: left; padding: 0.2rem 0; }
 /* your league (simulated), as in the basketball app */
-.st-tools { display: flex; gap: 0.4rem; flex: none; } .standings-page.ag-full { margin-top: -0.75rem; } .ag-full .st-tools { flex-direction: row; justify-content: flex-end; margin-bottom: 0.75rem; }
+.st-tools { display: flex; gap: 0.4rem; flex: none; } .ag-full .st-tools { flex-direction: row; justify-content: flex-end; margin-bottom: 0.75rem; }
 .st-card.st-empty { padding: 0.9rem 1rem 1rem; font-size: 0.88rem; line-height: 1.4; }
 .st-empty h2 { font-size: 0.98rem; margin: 0 0 0.4rem; }
 .st-empty ol { margin: 0; padding-left: 1.2rem; }
@@ -1109,8 +1109,7 @@ table.standings { width: 100%; border-collapse: collapse; }
 .bottomnav .nbadge.dot { width: 17px; padding: 0; }
 .bottomnav .navcenter .nbadge { top: -26px; left: calc(50% + 14px); min-width: 20px; height: 20px; line-height: 20px; }
 .topnav button .nbadge { margin-left: 6px; box-shadow: 0 0 0 1.5px #fff; }
-.tb-round { position: relative; }
-.tb-round .nbadge { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 10.5px; line-height: 17px; box-shadow: 0 0 0 1.5px #fff; }
+.ag-real .nbadge { position: absolute; top: -6px; right: -6px; }
 .st-views button { position: relative; }
 .st-views .nbadge { margin-left: 6px; }
 @media (max-width: 420px) { .st-views .nbadge { margin-left: 4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; } }
@@ -1314,8 +1313,14 @@ table.standings { width: 100%; border-collapse: collapse; }
 .pills .on small { background: var(--hw-navy); }
 .pills small.new, .pills .on small.new { background: #dc2626; font-weight: 700; }
 .pillrow { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.hw .ag-tabs { margin-bottom: 1rem; border-radius: 12px; }
-.hw .ag-tabs button { min-height: 2.25rem; border-radius: 9px; font-size: 0.82rem; }
+.ag-tabs { display: flex; gap: 10px; margin-bottom: 1rem; }
+.hw .ag-tabs .pills { flex: 1; min-width: 0; border-radius: 12px; }
+.ag-real { position: relative; flex: none; display: grid; place-items: center; width: 54px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); }
+.ag-real img { width: 42px; height: 38px; object-fit: contain; }
+.ag-real b { font-family: var(--f-cond); font-size: 20px; font-weight: 800; line-height: 1; }
+.hw.layout-narrow .ag-tabs .pills button { min-height: 42px; }
+@media (max-width: 374px) { .ag-tabs { gap: 6px; } .ag-real { width: 46px; } }
+.hw .ag-tabs .pills button { min-height: 2.25rem; border-radius: 9px; font-size: 0.82rem; }
 @media (max-width: 639px) { .pills button { padding-left: 0.4rem; padding-right: 0.4rem; } .pillrow .pills { flex: 1 1 100%; } }
 .hw .segmented { padding: 0.25rem; border: none; border-radius: 9px; background: var(--track); }
 .hw .segmented button { border-radius: 6px; background: none; font-weight: 500; color: var(--muted); }
