@@ -183,20 +183,20 @@ export function surname(name: string): string {
 export function realHeadline(g: RealGame, info: GameInfo, nameOf: (abbr: string) => string, detail?: GameDetail | null): string {
   const awayWon = g.awayRuns > g.homeRuns;
   const [w, l] = awayWon ? [info.away, info.home] : [info.home, info.away];
-  const me = nameOf(w.abbr), them = nameOf(l.abbr);
+  const me = nameOf(w.abbr);
   const margin = Math.abs(g.awayRuns - g.homeRuns);
   const top = detail?.[awayWon ? 'away' : 'home'].leaders;
   const hr = top?.hr?.names.length === 1 && top.hr.value >= 2 ? top.hr : null;
   const rbi = top?.rbi?.names.length === 1 && top.rbi.value >= 5 ? top.rbi : null;
   const ended = l.streakBefore[0] === 'W' ? Number(l.streakBefore.slice(1)) : 0;
   const run = Number(w.line.streak.slice(1));
-  if (hr) return t('{p} pega {n} jonrones y los {me} ganan a los {them}', { p: surname(hr.names[0]), n: hr.value, me, them });
-  if (rbi) return t('{p} impulsa {n} carreras y los {me} ganan a los {them}', { p: surname(rbi.names[0]), n: rbi.value, me, them });
+  if (hr) return t('{p} pega {n} jonrones', { p: surname(hr.names[0]), n: hr.value });
+  if (rbi) return t('{p} impulsa {n} carreras', { p: surname(rbi.names[0]), n: rbi.value });
   // Same lines as the games of your save.
-  if (ended >= 5) return t('Los {them} cortan la racha de {n} victorias de los {me}', { me: them, them: me, n: ended });
-  if (margin >= 8) return t('Los {me} arrollan a los {them} por {n} carreras', { me, them, n: margin });
-  if (Math.min(g.awayRuns, g.homeRuns) === 0) return t('Los {me} dejan a cero a los {them}', { me, them });
-  if (run >= 5) return t('Los {me} ganan a los {them} y suman {n} victorias seguidas', { me, them, n: run });
-  if (margin === 1) return t('Los {me} ganan a los {them} por una sola carrera', { me, them });
-  return awayWon ? t('Los {me} ganan en el campo de los {them}', { me, them }) : t('Los {me} ganan en casa a los {them}', { me, them });
+  if (ended >= 5) return t('Se acaba una racha de {n} victorias', { n: ended });
+  if (margin >= 8) return t('Los {me} ganan por {n} carreras', { me, n: margin });
+  if (Math.min(g.awayRuns, g.homeRuns) === 0) return t('Los {me} dejan a cero al rival', { me });
+  if (run >= 5) return t('{n} victorias seguidas', { n: run });
+  if (margin === 1) return t('Los {me} ganan por una carrera', { me });
+  return awayWon ? t('Los {me} ganan fuera de casa', { me }) : t('Los {me} ganan en casa', { me });
 }

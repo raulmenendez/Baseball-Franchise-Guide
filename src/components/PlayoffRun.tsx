@@ -10,36 +10,14 @@ import { BracketPanel, Crest, lineOf, nameOf, titleOf } from './Playoffs';
 
 /** Pieces of the Agenda during the playoffs, as in the basketball app: your way through the rounds, your series and the others. */
 
-/** Your rounds on a line, on the dark card with the day: the score of each series and its rival. */
-export function PlayoffPath({ franchise, run }: { franchise: Franchise; run: PlayoffRun }) {
-  const s0 = run.series!;
-  const at = s0.round - 1;
-  const labels = [t('Comodines'), tx('Divisional', 'Division'), t('Final de Liga'), t('Serie Mundial')];
-  const steps = labels.map((label, i) => {
-    const s = run.path[i];
-    const past = i < at;
-    const lost = i === at && run.stage === 'out';
-    if (past && !s) return { label, lost, now: false, reached: true, score: '✓', rival: t('Descansa') };
-    const known = !!s?.a && !!s.b;
-    const mine = s && known && (i === at ? run.score : s.winner === s.a ? [s.x, s.y] : [s.y, s.x]);
-    return {
-      label, lost, now: i === at && !lost, reached: i <= at,
-      score: mine ? mine.join('-') : run.stage === 'out' ? '–' : '?',
-      rival: known ? nameOf(franchise, i === at ? run.rival : s!.winner === s!.a ? s!.b : s!.a) : i === at ? t('Por decidir') : '',
-    };
-  });
-  return (
-    <div className="pr-path">
-      <i className="pr-track" aria-hidden /><i className="pr-track fill" style={{ width: `${at * 25}%` }} aria-hidden />
-      <ol>
-        {steps.map((s) => (
-          <li key={s.label} aria-current={s.now ? 'step' : undefined} className={`${s.reached ? 'reached' : ''} ${s.now ? 'now' : ''} ${s.lost ? 'lost' : ''}`}>
-            <b>{s.score}</b><span>{s.label}</span><small>{s.rival || '\u00a0'}</small>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
+/** Your rounds, for the line over the week: which ones you have reached and the score of the current one. */
+export function playoffSteps(franchise: Franchise, run: PlayoffRun) {
+  const at = run.series!.round - 1;
+  return [t('Comodines'), tx('Divisional', 'Division'), t('Final de Liga'), t('Serie Mundial')].map((label, i) => ({
+    label, current: i === at, reached: i <= at, lost: i === at && run.stage === 'out',
+    // Without a rival yet there is no series to count.
+    score: run.rival ? run.score.join('-') : '?', rival: run.rival && nameOf(franchise, run.rival),
+  }));
 }
 
 /**
