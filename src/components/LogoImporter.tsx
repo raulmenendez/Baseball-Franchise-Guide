@@ -1,6 +1,8 @@
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { clearLogos, importLogosFromZip, saveLogos, useLogoIsSmall, useLogos, type LogoImportResult } from '../logos';
+import { LEAGUE } from '../leagueLogo';
+import LeagueLogoImporter from './LeagueLogoImporter';
 import { t } from '../i18n';
 import { Ic } from './Icon';
 
@@ -59,7 +61,7 @@ export default function LogoImporter({ myAbbr }: { /** Your team, whose logo goe
         <p className={result.error ? 'error' : 'muted'}>
           {result.error
             ? t('Error al importar: {msg}', { msg: result.error })
-            : <>✓ {t('{n} logos importados.', { n: result.imported })}{result.skipped.length > 0 && ' ' + t('{n} archivos ignorados (no se reconoce el equipo): {list}', { n: result.skipped.length, list: result.skipped.slice(0, 5).join(', ') + (result.skipped.length > 5 ? '…' : '') })}</>}
+            : <>✓ {(result.imported > 0 || !result.league) && t('{n} logos importados.', { n: result.imported })}{result.league && `${result.imported > 0 ? ' ' : ''}${t('Logo de la {league} guardado.', { league: LEAGUE.name })}`}{result.skipped.length > 0 && ' ' + t('{n} archivos ignorados (no se reconoce el equipo): {list}', { n: result.skipped.length, list: result.skipped.slice(0, 5).join(', ') + (result.skipped.length > 5 ? '…' : '') })}</>}
         </p>
       )}
       {count < 30 && (
@@ -72,6 +74,7 @@ export default function LogoImporter({ myAbbr }: { /** Your team, whose logo goe
           </ul>
         </>
       )}
+      <LeagueLogoImporter />
     </>
   );
 }
