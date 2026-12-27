@@ -29,7 +29,7 @@ import { t } from '../i18n';
 /** What the standings show: a league, the divisions or the power ranking. */
 type Mode = 'Liga Americana' | 'Liga Nacional' | 'div' | 'power';
 const MODE_LABEL: Record<Mode, string> = { 'Liga Americana': 'Americana', 'Liga Nacional': 'Nacional', div: 'Divisiones', power: 'Power' };
-/** Your league, one of the options of the home screen, or the real one, behind the cup of the header. */
+/** Your league, one of the options of the home screen, or the real one, behind its logo. */
 type World = 'mine' | 'real';
 type Tab = 'stories' | 'table' | 'results' | 'playoffs';
 const TABS: Record<World, Tab[]> = { mine: ['results', 'stories', 'table', 'playoffs'], real: ['table', 'results', 'playoffs'] };
@@ -92,7 +92,7 @@ export default function Standings({ franchise, onChange, world, inHome = false, 
     return days[days.length - 1] ?? null;
   }, [schedule, day]);
 
-  // What is new since your last look: opening this screen marks it as seen (the cup's badge clears),
+  // What is new since your last look: opening this screen marks it as seen (its badge clears),
   // but the strip, the counter and the arrows stay for this visit.
   const [seenBefore] = useState(() => readRealSeen(franchise.id));
   const places = useMemo(() => (schedule ? leaguePlaces(franchise, schedule, day) : {}), [franchise.teams, schedule, day]);
@@ -112,7 +112,14 @@ export default function Standings({ franchise, onChange, world, inHome = false, 
       <SyncPhotos franchise={franchise} schedule={schedule} onChange={onChange} compact />
     </div>
   );
-  const head = useLeagueLogo() ? !inHome && (
+  const logo = useLeagueLogo();
+  // On a wide screen the band of your team is right above your league: a cover would say it twice.
+  const head = !inReal && me ? !inHome && (
+    <>
+      <h1 className="sr-only">{t('Tu liga')}</h1>
+      {tools && <div className="lgh-tools">{tools}</div>}
+    </>
+  ) : logo ? !inHome && (
     <>
       <LeagueHead franchise={franchise} world={world} />
       {tools && <div className="lgh-tools">{tools}</div>}

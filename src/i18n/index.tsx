@@ -54,9 +54,12 @@ export const tx = (es: string, en: string) => (current === 'en' ? en : es);
 interface Prefs { lang: Lang; setLang: (l: Lang) => void; theme: Theme; setTheme: (t: Theme) => void; textSize: TextSize; setTextSize: (s: TextSize) => void }
 const Ctx = createContext<Prefs | null>(null);
 
+/** Colour of the status bar of the phone. */
+export const themeColor = (theme: Theme) => (theme === 'dark' ? '#0e141c' : '#0b1f3a');
+
 function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0e141c' : '#0b1f3a');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor(theme));
 }
 
 export function PrefsProvider({ children }: { children: ReactNode }) {

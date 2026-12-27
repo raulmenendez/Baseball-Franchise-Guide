@@ -12,6 +12,7 @@ import { storylines } from '../storylines';
 import type { Franchise } from '../types';
 import { BoardCard, GoalPage, VerdictCard } from './Board';
 import { Item } from './LeagueStories';
+import PageHead from './PageHead';
 import { StorylineCards } from './Storylines';
 import TeamPlay, { PlayTiles } from './TeamPlay';
 
@@ -20,8 +21,8 @@ const PARTS: Part[] = ['goal', 'stories', 'play'];
 const PART_LABEL: Record<Part, string> = { goal: 'Objetivo', stories: 'Tramas', play: 'Tu juego' };
 
 /** Agenda → Tu equipo: your own season, apart from the news of the league. What the board thinks of it, the stories that go on and how you play. */
-export default function YourTeam({ franchise, schedule, rows, games, onChange, onAdd }: {
-  franchise: Franchise; schedule: Schedule; /** Your standings today */ rows?: Record<string, [number, number]>; /** Your schedule */ games: Game[]; onChange: (f: Franchise) => void; /** Goes to where games are noted */ onAdd: () => void;
+export default function YourTeam({ franchise, schedule, rows, games, onChange, onAdd, title }: {
+  franchise: Franchise; schedule: Schedule; /** Your standings today */ rows?: Record<string, [number, number]>; /** Your schedule */ games: Game[]; onChange: (f: Franchise) => void; /** Goes to where games are noted */ onAdd: () => void; /** On phones no options over it say what this is */ title: boolean;
 }) {
   const [part, setPart] = useState<Part>('goal');
   // Choosing the goal opens in place of the rest.
@@ -48,6 +49,7 @@ export default function YourTeam({ franchise, schedule, rows, games, onChange, o
   const tiles = <PlayTiles franchise={franchise} games={games} row={rows?.[me.abbr]} />;
   return (
     <div className="ag-full yt" ref={top}>
+      {title && <PageHead title={t('Tu equipo')} />}
       <div className="st-modes" role="tablist" aria-label={t('Tu equipo')}>
         {PARTS.map((x) => <button key={x} role="tab" aria-selected={part === x} className={part === x ? 'on' : ''} onClick={() => setPart(x)}>{t(PART_LABEL[x])}</button>)}
       </div>

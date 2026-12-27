@@ -1,6 +1,6 @@
 import { Ic } from './Icon';
 import { CalendarDays, Check, ChevronDown, RefreshCw, RotateCcw, SlidersHorizontal } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { Franchise } from '../types';
 import { myTeam, teamByAbbr, teamsOf, nickname } from '../league';
 import {
@@ -15,7 +15,6 @@ import UploadSchedule from './UploadSchedule';
 import PendingTasks from './PendingTasks';
 import type { PendingMoves } from '../badges';
 import { moveTitle, undoMove, type MoveIndex, type MovesFile, type MovesSection } from '../moves';
-import { Pills } from './FilterBar';
 import PageHead from './PageHead';
 import TeamHero from './TeamHero';
 import { teamLine } from '../teamLine';
@@ -32,11 +31,11 @@ import { t } from '../i18n';
 
 export type HomeMode = 'date' | 'team' | 'league' | 'history';
 
-interface Props { franchise: Franchise; onChange: (f: Franchise) => void; /** Which of its options is open */ mode: HomeMode; onModeChange: (m: HomeMode) => void; /** Day on screen, which may not be the one of your save */ shown: string; /** Null goes back to the day of the save */ onShow: (day: string | null) => void; onAdvance: (day: string) => void; onOpenCalendar: (day?: string) => void; /** The week is over both columns, not here */ weekAbove: boolean; /** Your league opens in the main column, not here */ wide: boolean; goTo: (tab: 'setup' | 'league') => void; onOpenBracket: () => void; pending: PendingMoves | null; /** Real moves of the season, when your save follows them */ file: MovesFile | null; moveIndex: MoveIndex; onOpenMoves: (section: MovesSection, pendingOnly: boolean) => void; onEvaluateTrade: () => void; /** A game of yours, or the next one */ onOpenGameDay: (key?: string) => void; onOpenAdvisor: () => void }
+interface Props { franchise: Franchise; onChange: (f: Franchise) => void; /** Which of its options is open */ mode: HomeMode; /** The options of this page */ tabs: ReactNode; onModeChange: (m: HomeMode) => void; /** Day on screen, which may not be the one of your save */ shown: string; /** Null goes back to the day of the save */ onShow: (day: string | null) => void; onAdvance: (day: string) => void; onOpenCalendar: (day?: string) => void; /** The week is over both columns, not here */ weekAbove: boolean; /** Your league opens in the main column, not here */ wide: boolean; goTo: (tab: 'setup' | 'league') => void; onOpenBracket: () => void; pending: PendingMoves | null; /** Real moves of the season, when your save follows them */ file: MovesFile | null; moveIndex: MoveIndex; onOpenMoves: (section: MovesSection, pendingOnly: boolean) => void; onEvaluateTrade: () => void; /** A game of yours, or the next one */ onOpenGameDay: (key?: string) => void; onOpenAdvisor: () => void }
 
 const NO_MOVES: MovesFile['moves'] = [];
 
-export default function Agenda({ franchise, onChange, mode, onModeChange, shown, onShow, onAdvance, onOpenCalendar, weekAbove, wide, goTo, onOpenBracket, pending, file, moveIndex, onOpenMoves, onEvaluateTrade, onOpenGameDay, onOpenAdvisor }: Props) {
+export default function Agenda({ franchise, onChange, mode, tabs, onModeChange, shown, onShow, onAdvance, onOpenCalendar, weekAbove, wide, goTo, onOpenBracket, pending, file, moveIndex, onOpenMoves, onEvaluateTrade, onOpenGameDay, onOpenAdvisor }: Props) {
   const schedule = useSchedule(franchise);
   const me = myTeam(franchise);
   const day = franchise.currentDate ?? OPENING_DAY;
@@ -64,11 +63,11 @@ export default function Agenda({ franchise, onChange, mode, onModeChange, shown,
   // What you have already decided, latest first, to take it back if needed
   const decided = (file?.moves ?? []).filter((m) => franchise.moves?.[m.id]).reverse();
 
-  const options: [HomeMode, string][] = [['date', wide ? t('Tu día') : t('Día')], ['team', t('Tu equipo')], ['league', t('Liga')], ['history', t('Historia')]];
-  const tabs = <Pills key="options" className="big ag-tabs" label={t('Agenda de la temporada')} value={mode} onChange={onModeChange} options={options.filter(([x]) => x !== 'league' || !wide)} />;
-  if (mode === 'league') return <><LeagueHead franchise={franchise} world="mine" />{tabs}<Standings world="mine" inHome franchise={franchise} onChange={onChange} /></>;
-  if (mode === 'team') return <>{tabs}<YourTeam franchise={franchise} schedule={schedule} rows={rows} games={games} onChange={onChange} onAdd={() => onModeChange('date')} /></>;
-  if (mode === 'history') return <>{tabs}<Seasons franchise={franchise} onChange={onChange} moves={file?.moves ?? NO_MOVES} index={moveIndex} onOpenTrades={() => onOpenMoves('trades', false)} /></>;
+  // On phones only the home screen has the options, so the other pages do not pile up bars: the calendar button comes back here.
+  const above = wide && tabs;
+  if (mode === 'league') return <><LeagueHead franchise={franchise} world="mine" /><Standings world="mine" inHome franchise={franchise} onChange={onChange} /></>;
+  if (mode === 'team') return <>{above}<YourTeam title={!wide} franchise={franchise} schedule={schedule} rows={rows} games={games} onChange={onChange} onAdd={() => onModeChange('date')} /></>;
+  if (mode === 'history') return <>{above}<Seasons franchise={franchise} onChange={onChange} moves={file?.moves ?? NO_MOVES} index={moveIndex} onOpenTrades={() => onOpenMoves('trades', false)} /></>;
 
   const synced = file && <span className="ag-sync"><RefreshCw size={12} aria-hidden />{t('Al día con la liga real · datos del {d} (MLB Stats API)', { d: shortDate(file.built) })}</span>;
   const week = <SaveWeek franchise={franchise} schedule={schedule} shown={shown} onShow={onShow} onOpenCalendar={onOpenCalendar} onOpenBracket={onOpenBracket} file={file} moveIndex={moveIndex} />;
