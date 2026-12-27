@@ -424,6 +424,7 @@ export const EN: Record<string, string> = {
   'Tu liga': 'Your league',
   'Líder de división': 'Division leader',
   'Comodín': 'Wild card',
+  'Corte de playoffs': 'Playoff cut',
   'Entran 6 por liga en los playoffs': '6 per league make the playoffs',
   'Ver solo los 10 primeros': 'Show only the top 10',
   'Ver los otros {n} equipos': 'See the other {n} teams',

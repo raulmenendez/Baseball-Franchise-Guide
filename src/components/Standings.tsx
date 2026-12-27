@@ -1,6 +1,6 @@
 import { Ic } from './Icon';
 import { ArrowDown, ArrowUp, BellRing, ChevronDown, PenLine, Trophy } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Franchise } from '../types';
 import { myTeam, nickname, teamByAbbr, teamsOf, type LeagueTeam } from '../league';
 import { OPENING_DAY, longDate, shortDate, type Schedule } from '../schedule';
@@ -8,6 +8,8 @@ import { useSchedule } from '../mySchedule';
 import { byPct, gamesBehind, placesOf, playoffPlaces, realLines, realPower, resultDays, savePower, type PowerLine, type RealGame, type RealLine } from '../realLeague';
 import { teamOvrs } from '../advisor';
 import TeamBadge from './TeamBadge';
+import TableArt, { TableDiff, type TableTeam } from './TableArt';
+import { useLogos } from '../logos';
 import SectionTabs from './SectionTabs';
 import LeagueHead from './LeagueHead';
 import { useLeagueLogo } from '../leagueLogo';
@@ -138,9 +140,9 @@ export default function Standings({ franchise, onChange, world, inHome = false, 
     </div>
   );
 
-  const table = (abbrs: string[], league: string) => {
+  const table = (abbrs: string[], league: string, title?: string) => {
     const rows = lines.filter((x) => abbrs.includes(x.abbr)).sort(byPct);
-    return <StandingsTable franchise={franchise} rows={rows} places={playoffPlaces(lines, teams, league)} cut={mode !== 'div'} changes={mode !== 'div' ? changes : {}} mine={save} />;
+    return <StandingsTable franchise={franchise} title={title} rows={rows} places={playoffPlaces(lines, teams, league)} cut={mode !== 'div'} changes={mode !== 'div' ? changes : {}} mine={save} />;
   };
   const leagues = ['Liga Americana', 'Liga Nacional'];
   const divisions = leagues.flatMap((lg) => [...new Set(teams.filter((x) => x.league === lg).map((x) => x.division))].map((d) => ({ lg, d })));
@@ -175,23 +177,12 @@ export default function Standings({ franchise, onChange, world, inHome = false, 
         {tab === 'table' && mode !== 'power' && !inReal && (
           <MyLeague franchise={franchise} schedule={schedule} save={save} mode={mode} divisions={divisions} onEdit={(only) => setEditing({ only })} />
         )}
-        {tab === 'table' && mode !== 'power' && inReal && (mode !== 'div' ? (
-          <section className="st-card">{table(teams.filter((x) => x.league === mode).map((x) => x.abbr), mode)}</section>
-        ) : (
-          divisions.map(({ lg, d }) => (
-            <section key={lg + d} className="st-card">
-              <h2 className="st-div">{t(lg)} · {t(d)}</h2>
-              {table(teams.filter((x) => x.league === lg && x.division === d).map((x) => x.abbr), lg)}
-            </section>
-          ))
-        ))}
+        {tab === 'table' && mode !== 'power' && inReal && (mode !== 'div'
+          ? table(teams.filter((x) => x.league === mode).map((x) => x.abbr), mode)
+          : divisions.map(({ lg, d }) => <Fragment key={lg + d}>{table(teams.filter((x) => x.league === lg && x.division === d).map((x) => x.abbr), lg, `${t(lg)} · ${t(d)}`)}</Fragment>))}
         {tab === 'table' && mode !== 'power' && inReal && <PlaceLegend />}
         {tab === 'playoffs' && (inReal ? <RealPlayoffs franchise={franchise} lines={lines} /> : <MyPlayoffs franchise={franchise} rows={save} onChange={onChange} />)}
-        {tab === 'table' && mode === 'power' && (
-          <section className="st-card">
-            {inReal ? <RealPower franchise={franchise} ranked={realRanked} places={save ? placesOf(ranked) : {}} /> : <MyPower franchise={franchise} ranked={ranked} places={placesOf(realRanked)} />}
-          </section>
-        )}
+        {tab === 'table' && mode === 'power' && (inReal ? <RealPower franchise={franchise} ranked={realRanked} places={save ? placesOf(ranked) : {}} /> : <MyPower franchise={franchise} ranked={ranked} places={placesOf(realRanked)} />)}
         {tab === 'results' && !inReal && (
           <LeagueDay franchise={franchise} schedule={schedule} day={shown!} records={save} onChange={onChange} photo={false} whenEmpty={<p className="st-note">{t('Los demás equipos no juegan ese día.')}</p>} />
         )}
@@ -232,7 +223,7 @@ function MyLeague({ franchise, schedule, save, mode, divisions, onEdit }: {
   const teams = teamsOf(franchise);
   const compared = teams.filter((x) => save[x.abbr]).map((x) => compareWithReal(save[x.abbr], schedule[x.abbr])).filter((c): c is RealCompare => !!c);
   const close = compared.filter((c) => Math.abs(c.diff) <= 5).length;
-  const card = (list: LeagueTeam[], league: string) => {
+  const card = (list: LeagueTeam[], league: string, title?: string) => {
     // From the save's rows, not the list of teams: their order settles the ties, as in the bracket.
     const rows = linesOf(save).filter((r) => list.some((x) => x.abbr === r.abbr)).map((r) => ({ ...r, cmp: compareWithReal([r.w, r.l], schedule[r.abbr]) })).sort(byPct);
     const missing = list.filter((x) => !save[x.abbr]);
@@ -241,11 +232,14 @@ function MyLeague({ franchise, schedule, save, mode, divisions, onEdit }: {
     const places = whole.every((x) => save[x.abbr]) ? playoffPlaces(linesOf(save), teams, league) : {};
     return (
       <>
-        {rows.length > 0 && <MyTable franchise={franchise} rows={rows} places={places} cut={mode !== 'div'} onEdit={onEdit} />}
+        {rows.length > 0 && <MyTable franchise={franchise} title={title} rows={rows} places={places} cut={mode !== 'div'} onEdit={onEdit} />}
         {missing.length > 0 && (
-          <p className="st-missing">
-            {rows.length ? t('Sin leer todavía: {teams}.', { teams: missing.map(nickname).join(', ') }) : t('Sin datos todavía: lee una foto de esta tabla.')}
-          </p>
+          <section className="st-card">
+            {!rows.length && title && <h2 className="st-div">{title}</h2>}
+            <p className="st-missing">
+              {rows.length ? t('Sin leer todavía: {teams}.', { teams: missing.map(nickname).join(', ') }) : t('Sin datos todavía: lee una foto de esta tabla.')}
+            </p>
+          </section>
         )}
       </>
     );
@@ -255,17 +249,10 @@ function MyLeague({ franchise, schedule, save, mode, divisions, onEdit }: {
   const date = franchise.saveStandings?.date;
   return (
     <>
-      {mode !== 'div' ? (
-        <section className="st-card">{card(teams.filter((x) => x.league === mode), mode)}</section>
-      ) : (
+      {mode !== 'div'
+        ? card(teams.filter((x) => x.league === mode), mode)
         // Divisions you have read come first.
-        [...divisions].sort((x, y) => Number(hasData(y)) - Number(hasData(x))).map((x) => (
-          <section key={x.lg + x.d} className="st-card">
-            <h2 className="st-div">{t(x.lg)} · {t(x.d)}</h2>
-            {card(inDiv(x), x.lg)}
-          </section>
-        ))
-      )}
+        : [...divisions].sort((x, y) => Number(hasData(y)) - Number(hasData(x))).map((x) => <Fragment key={x.lg + x.d}>{card(inDiv(x), x.lg, `${t(x.lg)} · ${t(x.d)}`)}</Fragment>)}
       <PlaceLegend />
       <p className="st-note">
         {compared.length > 0 && `${compared.some((c) => c.partial)
@@ -290,61 +277,62 @@ function MyLeague({ franchise, schedule, save, mode, divisions, onEdit }: {
   );
 }
 
-function MyTable({ franchise, rows, places, cut, onEdit }: {
-  franchise: Franchise; rows: { abbr: string; w: number; l: number; cmp: RealCompare | null }[]; places: Places; /** Line under the last playoff place */ cut: boolean; onEdit: (abbr: string) => void;
+function MyTable({ franchise, title, rows, places, cut, onEdit }: {
+  franchise: Franchise; title?: string; rows: ({ abbr: string; w: number; l: number; cmp: RealCompare | null })[]; places: Places; /** Line under the last playoff place */ cut: boolean; onEdit: (abbr: string) => void;
 }) {
-  const me = myTeam(franchise);
+  const team = useTableTeam(franchise);
   const hasReal = rows.some((r) => r.cmp);
   return (
-    <table className="st-table st-edit">
-      <thead>
-        <tr>
-          <th className="c">#</th><th className="l">{t('Equipo')}</th><th>{t('G-P')}</th><th className="wide">{t('PCT')}</th><th>{t('Dif')}</th>
-          {hasReal && <><th>{t('Real')}</th><th title={t('Victorias respecto al equipo real tras los mismos partidos')}>±</th></>}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => {
-          const gb = gamesBehind(rows[0], r);
-          const p = places[r.abbr];
-          const d = r.cmp?.diff ?? 0;
-          const tm = teamByAbbr(franchise, r.abbr);
-          return (
-            <tr key={r.abbr} className={`${r.abbr === me?.abbr ? 'me' : ''} ${cut && i > 0 && !p && places[rows[i - 1].abbr] ? 'cut' : ''}`} onClick={() => onEdit(r.abbr)} title={t('Toca para corregir')}>
-              <Place n={i + 1} place={p} />
-              <td className="st-team"><div><TeamBadge team={tm} size="sm" /><button>{tm ? nickname(tm) : r.abbr}</button></div></td>
-              <td className="b">{r.w}-{r.l}</td>
-              <td className="wide">{pct3(r.w, r.l)}</td>
-              <td>{gb ? gb.toFixed(1) : '–'}</td>
-              {hasReal && (
-                <>
-                  <td className="m">{r.cmp ? `${r.cmp.real.w}-${r.cmp.real.l}` : '–'}</td>
-                  <td className={d > 0 ? 'up' : d < 0 ? 'down' : 'm'}>{!r.cmp ? '' : d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '='}</td>
-                </>
-              )}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <TableArt title={title} teamHead={t('Equipo')} me={myTeam(franchise)?.abbr} onOpen={onEdit} openLabel={t('Toca para corregir')}
+      cols={[
+        { head: t('PCT'), wide: true }, { head: t('Dif'), wide: true },
+        ...(hasReal ? [{ head: t('Real') }, { head: '±', title: t('Victorias respecto al equipo real tras los mismos partidos') }] : []),
+        { head: t('G-P') },
+      ]}
+      rows={rows.map((r, i) => ({
+        ...placed(places, rows, i, cut),
+        team: team(r.abbr),
+        sub: `${t('Dif')} ${behind(rows[0], r)}`,
+        cells: [pct3(r.w, r.l), behind(rows[0], r), ...(hasReal ? [r.cmp ? `${r.cmp.real.w}-${r.cmp.real.l}` : '–', r.cmp && <TableDiff d={r.cmp.diff} />] : []), `${r.w}-${r.l}`],
+      }))} />
   );
 }
 
 type Places = Record<string, 'div' | 'wc'>;
 const PLACE = { div: 'Líder de división', wc: 'Comodín' } as const;
 
-/** The place column: green when it leads its division, amber in a wild card, plain when out of the playoffs. */
-function Place({ n, place }: { n: number; place?: 'div' | 'wc' }) {
-  const label = place && t(PLACE[place]);
-  return <td className="c pl"><span className={`spot ${place ?? ''}`} title={label}>{n}{label && <span className="sr-only"> · {label}</span>}</span></td>;
+/** How the tables paint a team. */
+function useTableTeam(franchise: Franchise) {
+  const logos = useLogos();
+  return (abbr: string): TableTeam => {
+    const tm = teamByAbbr(franchise, abbr);
+    return { id: abbr, abbr, name: tm ? nickname(tm) : abbr, logo: logos[abbr], color: tm?.color, color2: tm?.color2 };
+  };
 }
+
+/** A row by its place in the playoffs. The cut goes below the last wild card: some leaders of a division may be under it. */
+function placed(places: Places, rows: { abbr: string; w: number; l: number }[], i: number, cut: boolean) {
+  const r = rows[i];
+  const place = places[r.abbr];
+  const last = cut && place === 'wc' && !rows.slice(i + 1).some((x) => places[x.abbr] === 'wc');
+  return {
+    place: i + 1,
+    spot: place && t(PLACE[place]),
+    tag: place === 'wc' ? 'WC' : undefined,
+    // Nobody is out until the whole league is known.
+    out: !place && Object.keys(places).length > 0,
+    cut: last ? `${t('Corte de playoffs')} · ${r.w}-${r.l}` : undefined,
+  };
+}
+
+const behind = (leader: { w: number; l: number }, r: { w: number; l: number }) => gamesBehind(leader, r).toFixed(1).replace(/^0\.0$/, '–');
 
 /** What the marks of the place column mean. */
 function PlaceLegend() {
   return (
     <p className="st-legend">
-      <span><i className="spot div" aria-hidden />{t(PLACE.div)}</span>
-      <span><i className="spot wc" aria-hidden />{t(PLACE.wc)}</span>
+      <span><b className="stb-key-tag" aria-hidden>WC</b>{t(PLACE.wc)}</span>
+      <span><i className="stb-key-out" aria-hidden />{t('Fuera de los playoffs')}</span>
       <span>{t('Entran 6 por liga en los playoffs')}</span>
     </p>
   );
@@ -383,57 +371,33 @@ function NewsStrip({ franchise, changes }: { franchise: Franchise; changes: Reco
   );
 }
 
-function TeamCell({ franchise, abbr, move }: { franchise: Franchise; abbr: string; move?: number }) {
-  const tm = teamByAbbr(franchise, abbr);
-  return <td className="st-team"><div><TeamBadge team={tm} size="sm" /><span>{tm ? nickname(tm) : abbr}</span>{!!move && <PlaceTag move={move} />}</div></td>;
-}
-
-function StandingsTable({ franchise, rows, places, cut, changes, mine }: {
-  franchise: Franchise; rows: RealLine[]; places: Places; /** Line under the last playoff place */ cut: boolean; changes: Record<string, number>;
-  /** Your league's W-L next to the real one. */ mine?: Record<string, [number, number]>;
+function StandingsTable({ franchise, title, rows, places, cut, changes, mine }: {
+  franchise: Franchise; title?: string; rows: RealLine[]; places: Places; /** Line under the last playoff place */ cut: boolean; changes: Record<string, number>;
+  /** Your league's records next to the real one. */ mine?: Record<string, [number, number]>;
 }) {
-  const me = myTeam(franchise);
-  const leader = rows[0];
+  const team = useTableTeam(franchise);
   const showMine = !!mine && Object.keys(mine).length > 0;
   return (
-    <table className="st-table">
-      <thead>
-        <tr>
-          <th className="c">#</th><th className="l">{t('Equipo')}</th><th>{t('G-P')}</th><th className="wide">{t('Dif')}</th>
-          <th className={showMine ? 'xsoff' : ''} title={t('Últimos 10')}>{t('Últ. 10')}</th><th className="wide">{t('Racha')}</th>
-          {showMine && <th>{t('Tu liga')}</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => {
-          const gb = leader ? gamesBehind(leader, r) : 0;
-          const p = places[r.abbr];
-          return (
-            <tr key={r.abbr} className={`${r.abbr === me?.abbr ? 'me' : ''} ${cut && i > 0 && !p && places[rows[i - 1].abbr] ? 'cut' : ''}`}>
-              <Place n={i + 1} place={p} />
-              <TeamCell franchise={franchise} abbr={r.abbr} move={changes[r.abbr]} />
-              <td className="b">{r.w}-{r.l}</td>
-              <td className="wide">{gb ? gb.toFixed(1) : '–'}</td>
-              <td className={showMine ? 'xsoff' : ''}>{r.last10.w}-{r.last10.l}</td>
-              <td className="wide">{streakText(r.streak)}</td>
-              {showMine && <td className="m">{mine![r.abbr] ? `${mine![r.abbr][0]}-${mine![r.abbr][1]}` : '–'}</td>}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <TableArt title={title} teamHead={t('Equipo')} me={myTeam(franchise)?.abbr}
+      cols={[
+        { head: t('Dif'), wide: true },
+        { head: t('Últ. 10'), title: t('Últimos 10'), roomy: showMine }, { head: t('Racha'), wide: true },
+        ...(showMine ? [{ head: t('Tu liga') }] : []),
+        { head: t('G-P') },
+      ]}
+      rows={rows.map((r, i) => ({
+        ...placed(places, rows, i, cut),
+        team: team(r.abbr),
+        extra: !!changes[r.abbr] && <PlaceTag move={changes[r.abbr]} />,
+        sub: `${t('Dif')} ${behind(rows[0], r)}`,
+        cells: [behind(rows[0], r), `${r.last10.w}-${r.last10.l}`, streakText(r.streak), ...(showMine ? [mine![r.abbr]?.join('-') ?? '–'] : []), `${r.w}-${r.l}`],
+      }))} />
   );
 }
 
 /** Place in the other ranking and how many places better (+) or worse (−) your league has the team. */
-function OtherPlace({ place, d }: { place?: number; d: number }) {
-  return (
-    <>
-      <td className="m">{place ? `${place}º` : '–'}</td>
-      <td className={!place ? '' : d > 0 ? 'up' : d < 0 ? 'down' : 'm'} title={t('Puestos mejor (+) o peor (−) en tu liga que en el power ranking real')}>{!place ? '' : d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '='}</td>
-    </>
-  );
-}
+const otherPlace = (place: number | undefined, d: number) => [place ? `${place}º` : '–', place ? <TableDiff d={d} /> : ''];
+const OTHER = 'Puestos mejor (+) o peor (−) en tu liga que en el power ranking real';
 
 /** Teams a power ranking shows before unfolding it. */
 const TOP = 10;
@@ -456,32 +420,21 @@ function usePowerFold<T extends { abbr: string }>(ranked: T[], me?: string) {
 function RealPower({ franchise, ranked, places }: { franchise: Franchise; ranked: ReturnType<typeof realPower>; places: Record<string, number> }) {
   const me = myTeam(franchise);
   const showMine = Object.keys(places).length > 0;
+  const team = useTableTeam(franchise);
   const fold = usePowerFold(ranked, me?.abbr);
   if (!ranked.length) return <p className="muted">{t('Aún no hay partidos reales jugados antes de tu día.')}</p>;
   return (
     <>
-      <table className="st-table st-power">
-        <thead>
-          <tr>
-            <th className="c">#</th><th className="l">{t('Equipo')}</th><th className={showMine ? 'xsoff' : ''}>{t('G-P')}</th>
-            <th title={t('Carreras de diferencia por partido')}>{t('Dif. carr.')}</th><th className="wide">{t('Últ. 10')}</th>
-            {showMine && <><th>{t('Tu liga')}</th><th>±</th></>}
-          </tr>
-        </thead>
-        <tbody>
-          {fold.rows.map(({ r, place }) => (
-            <tr key={r.abbr} className={r.abbr === me?.abbr ? 'me' : ''}>
-              <td className="c pl">{place}</td>
-              <TeamCell franchise={franchise} abbr={r.abbr} />
-              <td className={showMine ? 'xsoff' : ''}>{r.w}-{r.l}</td>
-              <td className="b">{r.diff > 0 ? '+' : r.diff < 0 ? '−' : ''}{Math.abs(r.diff).toFixed(2)}</td>
-              <td className="wide">{r.last10.w}-{r.last10.l}</td>
-              {showMine && <OtherPlace place={places[r.abbr]} d={places[r.abbr] ? place - places[r.abbr] : 0} />}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {fold.button}
+      <TableArt teamHead={t('Equipo')} me={me?.abbr} foot={fold.button}
+        cols={[
+          { head: t('G-P'), wide: true }, { head: t('Últ. 10'), wide: true },
+          ...(showMine ? [{ head: t('Tu liga') }, { head: '±', title: t(OTHER) }] : []),
+          { head: t('Dif. carr.'), title: t('Carreras de diferencia por partido') },
+        ]}
+        rows={fold.rows.map(({ r, place }) => ({
+          team: team(r.abbr), place, sub: `${r.w}-${r.l}`,
+          cells: [`${r.w}-${r.l}`, `${r.last10.w}-${r.last10.l}`, ...(showMine ? otherPlace(places[r.abbr], place - places[r.abbr]) : []), `${r.diff > 0 ? '+' : r.diff < 0 ? '−' : ''}${Math.abs(r.diff).toFixed(2)}`],
+        }))} />
       <p className="st-note">
         {t('Ranking propio de la app: carreras de diferencia por partido más la forma de los últimos 10.')}{' '}
         {showMine ? t('«Tu liga»: puesto en el power ranking de tu partida.') : t('Lee una foto de la clasificación de tu partida para ver tu puesto junto a cada equipo.')}
@@ -493,36 +446,27 @@ function RealPower({ franchise, ranked, places }: { franchise: Franchise; ranked
 /** Power ranking of your save, with each team's place in the real one. */
 function MyPower({ franchise, ranked, places }: { franchise: Franchise; ranked: PowerLine[]; places: Record<string, number> }) {
   const me = myTeam(franchise);
+  const team = useTableTeam(franchise);
   const fold = usePowerFold(ranked, me?.abbr);
   const hasOvr = ranked.some((r) => r.ovr);
   const hasWl = ranked.some((r) => r.wl);
   const showReal = Object.keys(places).length > 0;
-  // On the narrowest phones the W-L gives way (the table has it).
-  const wlClass = hasOvr && showReal ? 'xsoff' : '';
   if (!ranked.length) return <p className="muted">{t('Lee una foto de tu clasificación para ver el power ranking de tu partida.')}</p>;
   return (
     <>
-      <table className="st-table st-power">
-        <thead>
-          <tr>
-            <th className="c">#</th><th className="l">{t('Equipo')}</th>{hasWl && <th className={wlClass}>{t('G-P')}</th>}
-            {hasOvr && <th title={t('Media (OVR) de los titulares, la rotación y el bullpen')}>{t('Media')}</th>}
-            {showReal && <><th>{t('Real')}</th><th>±</th></>}
-          </tr>
-        </thead>
-        <tbody>
-          {fold.rows.map(({ r, place }) => (
-            <tr key={r.abbr} className={r.abbr === me?.abbr ? 'me' : ''}>
-              <td className="c pl">{place}</td>
-              <TeamCell franchise={franchise} abbr={r.abbr} />
-              {hasWl && <td className={wlClass}>{r.wl ? r.wl.join('-') : '–'}</td>}
-              {hasOvr && <td className="b">{r.ovr ? r.ovr.toFixed(1) : '–'}</td>}
-              {showReal && <OtherPlace place={places[r.abbr]} d={places[r.abbr] ? places[r.abbr] - place : 0} />}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {fold.button}
+      <TableArt teamHead={t('Equipo')} me={me?.abbr} foot={fold.button}
+        cols={[
+          ...(hasOvr && hasWl ? [{ head: t('G-P'), wide: true }] : []),
+          ...(showReal ? [{ head: t('Real') }, { head: '±', title: t(OTHER) }] : []),
+          hasOvr ? { head: t('Media'), title: t('Media (OVR) de los titulares, la rotación y el bullpen') } : { head: t('G-P') },
+        ]}
+        rows={fold.rows.map(({ r, place }) => {
+          const wl = r.wl?.join('-') ?? '–';
+          return {
+            team: team(r.abbr), place, sub: hasOvr && hasWl ? wl : undefined,
+            cells: [...(hasOvr && hasWl ? [wl] : []), ...(showReal ? otherPlace(places[r.abbr], places[r.abbr] - place) : []), hasOvr ? r.ovr?.toFixed(1) ?? '–' : wl],
+          };
+        })} />
       <p className="st-note">
         {hasOvr && hasWl ? t('Ranking propio de la app: la media de titulares, rotación y bullpen, y el balance de tu clasificación, que pesa más cuantos más partidos llevas.')
           : hasWl ? t('Ranking propio de la app: el balance de tu clasificación.')
