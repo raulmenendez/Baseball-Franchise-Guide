@@ -23,6 +23,12 @@ import { saveRows } from '../saveStandings';
 import { myPlayoffs, playoffHeadline, type MyPlayoffs } from '../myPlayoffs';
 import { MySeriesSheet, titleOf } from './Playoffs';
 import { OtherSeries, RunCard, SeriesStrip } from './PlayoffRun';
+import GameStoryCard, { GameReportCard, SeriesNewsCard } from './GameStoryCard';
+import { gameStory } from '../gameStory';
+import { gameReport } from '../gameReport';
+import { splitSeries, tally } from '../gameSeries';
+import { seriesNews } from '../seriesStory';
+import { specialGame } from '../special';
 import ScoreSheet from './ScoreSheet';
 import SeasonCalendar from './SeasonCalendar';
 import SyncPhotos from './SyncPhotos';
@@ -84,8 +90,13 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
     const sp = { mine: rot.mine ?? (real?.mine.sp ? namedOnly(real.mine.sp, 'SP') : undefined), theirs: rot.theirs ?? (real?.theirs.sp ? namedOnly(real.theirs.sp, 'SP') : undefined) };
     const series = games.filter((g) => g.rival === game.rival);
     const before = games.filter((g) => gameKey(g) !== gameKey(game) && (g.date < game.date || (g.date === game.date && g.n < game.n)));
+    const special = playoffs || !rival ? undefined : specialGame(franchise, { game, me, rival, games, resultOf, rows: saveRows(franchise, games) });
+    // The visit this game belongs to, and how it stands before it.
+    const visit = playoffs ? undefined : splitSeries(games, !ownCalendar(franchise) || isWhole(games)).find((x) => x.games.includes(game));
+    const upTo = visit && tally(visit.games.slice(0, visit.games.indexOf(game)), resultOf);
+    const inSeries = visit?.sure && upTo?.known ? { w: upTo.w, l: upTo.l, n: visit.games.length, left: visit.games.length - 1 - visit.games.indexOf(game) } : undefined;
     return {
-      me, day, games, resultOf, playoffs, spot: playoffs?.spots[gameKey(game)], game, before, rival, duels, sp, auto: rot.auto, covers: rot.covers, picked: rot.picked, real, source, myOrder: order.ids, myOrderPos: order.spots, myOrderFrom,
+      me, day, games, resultOf, playoffs, special, inSeries, spot: playoffs?.spots[gameKey(game)], game, before, rival, duels, sp, auto: rot.auto, covers: rot.covers, picked: rot.picked, real, source, myOrder: order.ids, myOrderPos: order.spots, myOrderFrom,
       keys: gameKeys(franchise, playoffs ? NO_SCHEDULE : schedule, game, duels, sp),
       myRecord: record(before, resultOf),
       rivalForm: realForm(schedule, game.rival, game.date),
@@ -108,6 +119,11 @@ function standingOf(f: Franchise, rows: Record<string, [number, number]> | undef
   const list = linesOf(rows).filter((r) => division.some((x) => x.abbr === r.abbr) && r.w + r.l >= MIN_GAMES);
   if (list.length < division.length) return undefined;
   return { league: team.league === 'Liga Americana' ? 'Americana' : 'Nacional', division: team.division, rank: list.sort(byPct).findIndex((x) => x.abbr === abbr) + 1 };
+}
+
+/** Why the game is special, in a few words. */
+function SpecialStrip({ labels }: { labels: string[] }) {
+  return <p className="gd-special"><Star size={15} aria-hidden /><b>{t('Partido especial')}</b>{labels.map((x) => <span key={x}>{x}</span>)}</p>;
 }
 
 /** The header of a game, shared with the other sports: here goes what baseball puts in it. */
@@ -136,6 +152,7 @@ function MatchHeader({ franchise, m, label, action, below, seriesScore, onScore 
     last: next?.rival !== g.rival || next.away !== g.away,
     mySp: m.sp!.mine, theirSp: m.sp!.theirs,
     mine: standingOf(franchise, save, m.me.abbr), theirs: standingOf(franchise, save, g.rival),
+    special: m.special, series: m.inSeries,
   });
   const recordOf = (abbr: string, or?: readonly number[]) => { const wl = playoffs ? playoffs.recordOf(abbr) : save?.[abbr] ?? or; return wl && `${wl[0]}-${wl[1]}`; };
   return (
@@ -149,7 +166,7 @@ function MatchHeader({ franchise, m, label, action, below, seriesScore, onScore 
       rival={{ name: m.rival ? nickname(m.rival) : g.rival, abbr: g.rival, logo: logos[g.rival], color: m.rival?.color ?? '', color2: m.rival?.color2, home: g.away, record: recordOf(g.rival, rf.w + rf.l ? [rf.w, rf.l] : undefined), average: theirAvg ?? undefined }}
       score={r ? [r[0], r[1]] : seriesScore ? spot?.before : undefined}
       onScore={onScore}
-      below={below}
+      below={m.special ? <>{below}<SpecialStrip labels={m.special.labels} /></> : below}
       resultIcon={<Ic as={PenLine} />}
       facts={seriesScore ? undefined : spot ? (
         <span>{t('Serie')}: <b>{(spot.series.a === m.me.abbr ? [spot.series.x, spot.series.y] : [spot.series.y, spot.series.x]).join('-')}</b></span>
@@ -586,10 +603,10 @@ function KeyLine({ k }: { k: Key }) {
 }
 
 /** Under the score of the Agenda card, as in the basketball app: the full preview, in your team's colour, and noting the result. */
-function CardActions({ onPreview, onNote, note }: { onPreview: () => void; onNote: () => void; note: ReactNode }) {
+function CardActions({ onPreview, onNote, note, report }: { onPreview: () => void; onNote: () => void; note: ReactNode; /** The game is played */ report?: boolean }) {
   return (
     <div className="gd-actions">
-      <button type="button" className="go" onClick={onPreview}>{t('Previa completa')}<ChevronRight size={16} aria-hidden /></button>
+      <button type="button" className="go" onClick={onPreview}>{report ? t('Leer la crónica') : t('Previa completa')}<ChevronRight size={16} aria-hidden /></button>
       <button type="button" onClick={onNote}>{note}</button>
     </div>
   );
@@ -632,6 +649,7 @@ export function PlayoffCard({ franchise, schedule, playoffs, rows, onChange, onO
           {m.keys![0] && <div className="gd-key"><KeyLine k={m.keys![0]} /></div>}
         </section>
       ) : <RunCard franchise={franchise} me={m.me.abbr} playoffs={playoffs} strip={strip} onChange={onChange} onBracket={onBracket} />}
+      {!next && playoffs.games.length > 0 && <button type="button" className="card gd-lineup" onClick={onOpen}>{t('Leer la crónica del último partido')} ›</button>}
       {run.stage !== 'unknown' && <OtherSeries franchise={franchise} run={run} bracket={bracket} onOpen={openSeries} />}
       {open && <MySeriesSheet key={open.key} franchise={franchise} seriesKey={open.key} rows={rows} noting={open.noting} follow onChange={onChange} onClose={() => setOpen(null)} />}
     </>
@@ -655,7 +673,7 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen, onOpenCalen
     <section className="gdcard" aria-label="Game Day">
       <MatchHeader franchise={franchise} m={m} label={gameLabel(m.game, m.day)}
         action={<button onClick={onOpenCalendar}><Ic as={CalendarDays} />{t('Calendario')}</button>} />
-      <CardActions onPreview={onOpen} onNote={() => setScoring(true)} note={<><PenLine size={16} aria-hidden />{m.resultOf(m.game) ? t('Cambiar') : t('Resultado')}</>} />
+      <CardActions report={!!m.resultOf(m.game)} onPreview={onOpen} onNote={() => setScoring(true)} note={<><PenLine size={16} aria-hidden />{m.resultOf(m.game) ? t('Cambiar') : t('Resultado')}</>} />
       {(m.sp!.mine || m.sp!.theirs) && (
         <div className="gd-sp">
           <Starters franchise={franchise} m={m} ca={ca} cb={cb} stars={stars} onChange={onChange}>
@@ -729,6 +747,19 @@ export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBrack
   // The arrows go through your games: the ones of the calendar, or those of your playoffs.
   const at = m.games.indexOf(m.game);
   const arrow = (g: Game | undefined, label: string, icon: ReactNode) => <button className="gd-arrow" disabled={!g} onClick={() => g && setPicked(gameKey(g))} aria-label={label}>{icon}</button>;
+  const result = m.resultOf(m.game);
+  const spWho = (g: Game) => {
+    if (g.date < m.day) return undefined;
+    const sp = probableStarters(franchise, schedule, g, m.rival);
+    // Without the rival's calendar nobody knows whose turn it is.
+    const theirs = ownCalendar(franchise) && !sp.picked.theirs ? undefined : sp.theirs;
+    return sp.mine && theirs ? t('{a} contra {b}', { a: last(sp.mine.name), b: last(theirs.name) }) : sp.mine && last(sp.mine.name);
+  };
+  const input = { f: franchise, schedule, game: m.game, me: m.me, rival: m.rival, teams: teamsOf(franchise), games: m.games, resultOf: m.resultOf, rows, pitchers: spWho, duelsTold: m.special?.series };
+  const news = playoffs
+    ? m.spot && <SeriesNewsCard franchise={franchise} report={!!result} news={seriesNews(franchise, playoffs, { game: m.game, spot: m.spot, result, me: m.me, rows, schedule })} />
+    : result ? <GameReportCard franchise={franchise} special={m.special} report={gameReport({ ...input, result })} onPick={setPicked} />
+    : <GameStoryCard franchise={franchise} special={m.special} story={gameStory(input)} onPick={setPicked} />;
   return (
     <div className="gdpage hw">
       <header className="gd-bar">
@@ -747,6 +778,8 @@ export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBrack
         <MatchHeader franchise={franchise} m={m} label={gameLabel(m.game, m.day)} onScore={() => setScoring(true)}
           below={playoffs && m.spot && <SeriesStrip playoffs={playoffs} series={m.spot.series} dayLabel={(g) => shortDay(g, m.day)} selected={gameKey(m.game)} onPick={setPicked} />} />
       </section>
+
+      {news}
 
       <section className="card">
         <Starters franchise={franchise} m={m} ca={ca} cb={cb} stars={stars} onChange={onChange}>

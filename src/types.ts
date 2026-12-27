@@ -182,6 +182,8 @@ export interface Franchise {
     rows: Record<string, [number, number]>;
     /** Your team's results that `rows` already count (set when typed by hand); later ones are added on top. */
     counted?: { team: string; results: Record<string, [number, number]> };
+    /** Every other standings you have read this season, by day, oldest first: they tell how each team moves (see src/progress.ts) */
+    before?: { date: string; rows: Record<string, [number, number]> }[];
   };
   /** Playoffs of the season being played */
   playoffs?: SavePlayoffs;
