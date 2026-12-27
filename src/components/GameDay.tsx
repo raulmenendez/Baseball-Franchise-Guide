@@ -131,7 +131,7 @@ function SpecialStrip({ labels }: { labels: string[] }) {
 
 /** The header of a game, shared with the other sports: here goes what baseball puts in it. */
 function MatchHeader({ franchise, m, label, action, below, seriesScore, onScore }: {
-  franchise: Franchise; m: Matchup; label: string; action?: ReactNode; /** Under the score: the games of the series */ below?: ReactNode;
+  franchise: Franchise; m: Matchup; /** Line over the headline; without it, the headline goes first. Who won is said by the headline and the score */ label?: string; action?: ReactNode; /** Under the score: the games of the series */ below?: ReactNode;
   /** The next game of a series shows its wins as the score, and no more facts */ seriesScore?: boolean; onScore?: () => void;
 }) {
   const logos = useLogos();
@@ -161,9 +161,8 @@ function MatchHeader({ franchise, m, label, action, below, seriesScore, onScore 
   return (
     <GameHeader
       icon={<Ic as={Baseball} />}
-      when={spot ? `${t('Partido {n}', { n: spot.n })} · ${label}` : label}
+      when={label ? (spot ? `${t('Partido {n}', { n: spot.n })} · ${label}` : label) : ''}
       headline={headline}
-      outcome={r ? { won: r[0] > r[1], text: r[0] > r[1] ? t('Victoria') : t('Derrota') } : undefined}
       action={action}
       me={{ name: nickname(m.me), abbr: m.me.abbr, logo: logos[m.me.abbr], color: m.me.color ?? '', color2: m.me.color2, home: !g.away, record: recordOf(m.me.abbr, mine), average: myAvg ?? undefined }}
       rival={{ name: m.rival ? nickname(m.rival) : g.rival, abbr: g.rival, logo: logos[g.rival], color: m.rival?.color ?? '', color2: m.rival?.color2, home: g.away, record: recordOf(g.rival, rf.w + rf.l ? [rf.w, rf.l] : undefined), average: theirAvg ?? undefined }}
@@ -181,7 +180,7 @@ function MatchHeader({ franchise, m, label, action, below, seriesScore, onScore 
         {!own && <span>{t('Serie real')}: <b>{m.series!.real.w}-{m.series!.real.l}</b></span>}
         {m.series!.mine.w + m.series!.mine.l > 0 && <span>{t('Tu serie')}: <b>{m.series!.mine.w}-{m.series!.mine.l}</b></span>}
       </>}
-      labels={{ home: t('En casa'), away: t('Visitante'), average: t('Media'), averageTitle: t('Media de los titulares'), result: t('Resultado'), editResult: t('Cambiar') }}
+      labels={{ home: t('En casa'), away: t('Visitante'), average: t('Media'), averageTitle: t('Media de los titulares'), result: r ? t('Cambiar') : t('Resultado'), editResult: t('Cambiar') }}
     />
   );
 }
@@ -660,8 +659,8 @@ export function PlayoffCard({ franchise, schedule, playoffs, rows, onChange, onO
 }
 
 /** The game in the Agenda: header, the duels at a glance, a key and the next games. */
-export function GameDayCard({ franchise, schedule, onChange, onOpen, onOpenCalendar }: {
-  franchise: Franchise; schedule: Schedule; onChange: (f: Franchise) => void; onOpen: () => void; onOpenCalendar: () => void;
+export function GameDayCard({ franchise, schedule, onChange, onOpen }: {
+  franchise: Franchise; schedule: Schedule; onChange: (f: Franchise) => void; onOpen: () => void;
 }) {
   const m = useMatchup(franchise, schedule);
   const logos = useLogos();
@@ -673,9 +672,8 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen, onOpenCalen
   const { ca, cb } = sideColors(m.me, m.rival);
   const shown = m.duels!.filter((d) => d.mine || d.theirs);
   return (
-    <section className="gdcard" aria-label="Game Day">
-      <MatchHeader franchise={franchise} m={m} label={gameLabel(m.game, m.day)}
-        action={<button onClick={onOpenCalendar}><Ic as={CalendarDays} />{t('Calendario')}</button>} />
+    <section className="gdcard gd-bare" aria-label="Game Day">
+      <MatchHeader franchise={franchise} m={m} label={m.game.date === m.day && m.game.n === 1 ? undefined : gameLabel(m.game, m.day)} />
       <CardActions report={!!m.resultOf(m.game)} onPreview={onOpen} onNote={() => setScoring(true)} note={<><PenLine size={16} aria-hidden />{m.resultOf(m.game) ? t('Cambiar') : t('Resultado')}</>} />
       {(m.sp!.mine || m.sp!.theirs) && (
         <div className="gd-sp">
@@ -787,8 +785,9 @@ export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBrack
         </div>
         <button className="gd-cal" onClick={() => setCalOpen(true)} aria-label={t('Calendario')} title={t('Calendario')}><CalendarDays size={20} aria-hidden /></button>
       </header>
-      <section className="gdcard">
-        <MatchHeader franchise={franchise} m={m} label={gameLabel(m.game, m.day)} onScore={() => setScoring(true)}
+      <section className="gdcard gd-bare">
+        {/* The bar above says the day, except in the playoffs, where it counts the games of the series. */}
+        <MatchHeader franchise={franchise} m={m} label={m.spot && m.game.date !== m.day ? gameLabel(m.game, m.day) : undefined} onScore={() => setScoring(true)}
           below={playoffs && m.spot && <SeriesStrip playoffs={playoffs} series={m.spot.series} dayLabel={(g) => shortDay(g, m.day)} selected={gameKey(m.game)} onPick={setPicked} />} />
       </section>
 
