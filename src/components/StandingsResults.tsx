@@ -9,7 +9,6 @@ import { t } from '../i18n';
 import { mondayOf } from './SaveWeek';
 import { ResultTile, ResultsDay, ResultsGrid, ResultsWeek } from './ResultsArt';
 import SyncPhotos from './SyncPhotos';
-import TeamBadge from './TeamBadge';
 
 /** Liga → Resultados: one day at a time, the games played and, further on, those still to play. */
 
@@ -121,6 +120,7 @@ export function LeagueDay({ franchise, schedule, day, records, onChange, whenEmp
   /** Shown when nobody else plays */ whenEmpty?: React.ReactNode; franchise: Franchise; schedule: Schedule; /** Day on screen */ day: string; /** W-L of each team in your save */ records?: Rows; onChange: (f: Franchise) => void;
 }) {
   const me = myTeam(franchise)?.abbr;
+  const team = useTableTeam(franchise);
   const today = franchise.currentDate ?? OPENING_DAY;
   const read = leagueGames(franchise).filter((g) => g.date === day);
   const fixtures: Fixture[] = fixturesOn(schedule, day);
@@ -135,22 +135,13 @@ export function LeagueDay({ franchise, schedule, day, records, onChange, whenEmp
   return (
     <section className="ld" aria-label={t('La liga ese día')}>
       <div className="ld-head"><h2>{day === today ? t('La liga hoy') : t('La liga ese día')}</h2><small>{games.length === 1 ? t('1 partido') : t('{n} partidos', { n: games.length })}</small></div>
-      <ul>
+      <ResultsGrid compact>
         {games.map((g) => {
           const r = leagueResult(franchise, g);
-          return (
-            <li key={leagueKey(g)}>
-              {([g.away, g.home] as const).map((abbr, i) => (
-                <span key={abbr} className={r ? (r[i as 0 | 1] > r[i ? 0 : 1] ? 'won' : 'lost') : ''}>
-                  <TeamBadge team={teamByAbbr(franchise, abbr)} size="sm" /><b>{nameOf(franchise, abbr)}</b>
-                  {r ? <em>{r[i as 0 | 1]}</em> : records?.[abbr] && <small>{records[abbr].join('-')}</small>}
-                </span>
-              ))}
-              {g.n > 1 && <p>{t('2º partido')}</p>}
-            </li>
-          );
+          const side = (abbr: string, score?: number) => ({ team: team(abbr), score, record: records?.[abbr]?.join('-') });
+          return <ResultTile key={leagueKey(g)} away={side(g.away, r?.[0])} home={side(g.home, r?.[1])} me={me} tag={g.n > 1 ? { text: t('2º partido'), title: t('2º partido') } : undefined} />;
         })}
-      </ul>
+      </ResultsGrid>
       {day > today && read.length > 0 && (
         <p className="st-note">{t('Tu partida aún no ha llegado a este día. Si la fecha se leyó mal en una foto, puedes quitar sus resultados.')} <button className="st-link" onClick={removeDay}>{t('Quitar resultados')}</button></p>
       )}
