@@ -4,6 +4,7 @@ import {
   SEEDS, allSeries, countedGames, gamesBetween, homeField, homePattern, leagueName, nextGameDay, playoffsOf, playoffsStart, saveBracket, saveSeeds, seriesOfTeam,
   type Bracket, type Series,
 } from './playoffs';
+import { isWhole, ownCalendar } from './mySchedule';
 import { OPENING_DAY, gameKey, type Game } from './schedule';
 import type { LeagueKey } from './types';
 import { t } from './i18n';
@@ -85,10 +86,14 @@ export function playoffRun(b: Bracket, me: string, league: LeagueKey, seeds: str
   return { ...shared, stage: 'playing', feeders: after ? feedersOf(after, b).filter((x) => x.key !== s.key) : [] };
 }
 
-/** The regular season is over for your team: the day of the save is in the playoffs, or your last game before them has its result. */
+/**
+ * The regular season is over for your team: the day of the save is in the playoffs, or your last game before them has its result.
+ * While you are still uploading your calendar, its last game is only the last one uploaded.
+ */
 export function inPostseason(f: Franchise, games: Game[]): boolean {
   const day = f.currentDate ?? OPENING_DAY;
   if (day >= playoffsStart(f.season)) return true;
+  if (ownCalendar(f) && !isWhole(games)) return false;
   const last = games[games.length - 1];
   return !!last && last.date <= day && !!f.results?.[gameKey(last)];
 }
