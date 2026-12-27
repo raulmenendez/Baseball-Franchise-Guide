@@ -187,6 +187,8 @@ export interface Franchise {
   schedule?: Record<string, Record<string, string>>;
   /** Results in your save, keyed by gameKey(): [your runs, rival runs] */
   results?: Record<string, [number, number]>;
+  /** Results of the other teams in your save, keyed by leagueKey(): [visitor's runs, home runs] */
+  leagueResults?: Record<string, [number, number]>;
   /** Standings of your save, read from a photo or typed: W-L by team abbreviation */
   saveStandings?: {
     date: string;
@@ -228,7 +230,7 @@ export interface Franchise {
   /** Seasons already played in this save */
   /** The goal you set for this season, which the board judges you by (see src/board.ts) */
   goal?: SeasonGoal;
-  past?: { season: number; team?: string; goal?: SeasonGoal; schedule?: Franchise['schedule']; results?: Franchise['results']; saveStandings?: Franchise['saveStandings']; playoffs?: SavePlayoffs; /** Missing in seasons left behind without closing them */ closed?: ClosedSeason }[];
+  past?: { season: number; team?: string; goal?: SeasonGoal; schedule?: Franchise['schedule']; results?: Franchise['results']; leagueResults?: Franchise['leagueResults']; saveStandings?: Franchise['saveStandings']; playoffs?: SavePlayoffs; /** Missing in seasons left behind without closing them */ closed?: ClosedSeason }[];
   /** Scout mode: tell me when the real season shows a new hidden gem */
   scout?: boolean;
   players: Player[];
