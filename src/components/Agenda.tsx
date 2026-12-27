@@ -20,21 +20,22 @@ import { isKeyMove, moveTitle, undoMove, type MoveIndex, type MovesFile, type Mo
 import { Pills } from './FilterBar';
 import PageHead from './PageHead';
 import Seasons from './Seasons';
-import FranchiseTotals from './FranchiseTotals';
-import TeamPlay from './TeamPlay';
+import YourTeam from './YourTeam';
 import { saveRows } from '../saveStandings';
 import { AdvisorCard } from './Advisor';
-import { showBracket } from './Standings';
+import Standings from './Standings';
 import { myPlayoffs } from '../myPlayoffs';
 import { CloseSeasonCard } from './CloseSeason';
 import { isFirstSeason, seasonIsOver } from '../season';
 import { t } from '../i18n';
 
-interface Props { franchise: Franchise; onChange: (f: Franchise) => void; goTo: (tab: 'setup' | 'standings') => void; pending: PendingMoves | null; /** Real moves of the season, when your save follows them */ file: MovesFile | null; moveIndex: MoveIndex; onOpenMoves: (section: MovesSection, pendingOnly: boolean) => void; onEvaluateTrade: () => void; onOpenGameDay: () => void; onOpenAdvisor: () => void; calendarSignal?: number }
+export type HomeMode = 'date' | 'team' | 'league' | 'history';
+
+interface Props { franchise: Franchise; onChange: (f: Franchise) => void; /** Which of its options is open */ mode: HomeMode; onModeChange: (m: HomeMode) => void; /** Your league opens in the main column, not here */ wide: boolean; goTo: (tab: 'setup' | 'league') => void; onOpenBracket: () => void; pending: PendingMoves | null; /** Real moves of the season, when your save follows them */ file: MovesFile | null; moveIndex: MoveIndex; onOpenMoves: (section: MovesSection, pendingOnly: boolean) => void; onEvaluateTrade: () => void; onOpenGameDay: () => void; onOpenAdvisor: () => void; calendarSignal?: number }
 
 const NO_MOVES: MovesFile['moves'] = [];
 
-export default function Agenda({ franchise, onChange, goTo, pending, file, moveIndex, onOpenMoves, onEvaluateTrade, onOpenGameDay, onOpenAdvisor, calendarSignal = 0 }: Props) {
+export default function Agenda({ franchise, onChange, mode, onModeChange, wide, goTo, onOpenBracket, pending, file, moveIndex, onOpenMoves, onEvaluateTrade, onOpenGameDay, onOpenAdvisor, calendarSignal = 0 }: Props) {
   const schedule = useSchedule(franchise);
   const [calOpen, setCalOpen] = useState(false);
   // The centre button of the bottom bar opens the calendar when you are already on the agenda
@@ -53,7 +54,6 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
   const moveDays = useMemo(() => [...new Set((file?.moves ?? NO_MOVES).filter((m) => m.k !== 'f' && isKeyMove(m, moveIndex, me?.abbr)).map((m) => m.d))].sort(), [file, moveIndex, me]);
   const prevDay = moveDays.length ? [...moveDays].reverse().find((d) => d < day) : addDays(day, -1);
   const nextDay = moveDays.length ? moveDays.find((d) => d > day) : addDays(day, 1);
-  const [mode, setMode] = useState<'date' | 'play' | 'seasons' | 'franchise'>('date');
   const [showDone, setShowDone] = useState(false);
 
   if (!me) return <p className="muted">{t('Elige tu equipo en el menú para ver tu agenda.')}</p>;
@@ -68,7 +68,6 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
   const first = isFirstSeason(franchise);
   const dates = keyDates(franchise.season);
   const stage = playoffs?.run.stage;
-  const openBracket = () => { showBracket(); goTo('standings'); };
   const nextKey = dates.find((k) => k.date >= day);
   // Stops are evenly spaced; the bar fills between them in proportion to the days passed.
   const progress = (() => {
@@ -82,10 +81,11 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
   // What you have already decided, latest first, to take it back if needed
   const decided = (file?.moves ?? []).filter((m) => franchise.moves?.[m.id]).reverse();
 
-  const tabs = <Pills className="big ag-tabs" label={t('Agenda de la temporada')} value={mode} onChange={setMode} options={[['date', t('Por fecha')], ['play', t('Tu juego')], ['seasons', t('Temporadas')], ['franchise', t('Franquicia')]]} />;
-  if (mode === 'play') return <>{tabs}<TeamPlay franchise={franchise} games={games} row={saveTable[me.abbr]} onAdd={() => setMode('date')} /></>;
-  if (mode === 'seasons') return <>{tabs}<Seasons franchise={franchise} onChange={onChange} moves={file?.moves ?? NO_MOVES} index={moveIndex} onOpenTrades={() => onOpenMoves('trades', false)} /></>;
-  if (mode === 'franchise') return <>{tabs}<FranchiseTotals franchise={franchise} moves={file?.moves ?? NO_MOVES} index={moveIndex} onOpenSeasons={() => setMode('seasons')} /></>;
+  const options: [HomeMode, string][] = [['date', t('Por fecha')], ['team', t('Tu equipo')], ['league', t('Liga')], ['history', t('Historia')]];
+  const tabs = <Pills className="big ag-tabs" label={t('Agenda de la temporada')} value={mode} onChange={onModeChange} options={options.filter(([x]) => x !== 'league' || !wide)} />;
+  if (mode === 'league') return <>{tabs}<Standings world="mine" inHome franchise={franchise} onChange={onChange} /></>;
+  if (mode === 'team') return <>{tabs}<YourTeam franchise={franchise} schedule={schedule} rows={rows} games={games} onChange={onChange} onAdd={() => onModeChange('date')} /></>;
+  if (mode === 'history') return <>{tabs}<Seasons franchise={franchise} onChange={onChange} moves={file?.moves ?? NO_MOVES} index={moveIndex} onOpenTrades={() => onOpenMoves('trades', false)} /></>;
 
   return (
     <>
@@ -128,7 +128,7 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
         </div>}
       </section>
 
-      {playoffs && <PlayoffCard franchise={franchise} schedule={schedule} playoffs={playoffs} rows={rows} onChange={onChange} onOpen={onOpenGameDay} onBracket={openBracket} />}
+      {playoffs && <PlayoffCard franchise={franchise} schedule={schedule} playoffs={playoffs} rows={rows} onChange={onChange} onOpen={onOpenGameDay} onBracket={onOpenBracket} />}
       {(first || next || isWhole(games)) && !playoffs && <GameDayCard franchise={franchise} schedule={schedule} onChange={onChange} onOpen={onOpenGameDay} onOpenCalendar={() => setCalOpen(true)} />}
       {!first && !playoffs && <UploadSchedule franchise={franchise} schedule={schedule} onChange={onChange} onOpenCalendar={() => setCalOpen(true)} />}
 
@@ -190,7 +190,7 @@ export default function Agenda({ franchise, onChange, goTo, pending, file, moveI
             })}
           </tbody>
         </table>
-        <button className="st-more" onClick={() => goTo('standings')}>{t('Clasificación completa')} ›</button>
+        <button className="st-more" onClick={() => goTo('league')}>{t('Clasificación completa')} ›</button>
       </section>}
 
       {!first && <section className="card clickable" onClick={() => setCalOpen(true)}>

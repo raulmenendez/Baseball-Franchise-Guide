@@ -3,7 +3,7 @@ import { realLines, type RealGame, type RealLine } from './realLeague';
 import { realResult, type Schedule } from './schedule';
 
 /**
- * The page of a real game (Liga → Liga real → Resultados), as in the basketball app. The score and how
+ * The page of a real game (Liga real → Resultados), as in the basketball app. The score and how
  * both teams are left come from the schedule the app carries; innings, leaders and box score are asked
  * to the MLB Stats API for that one game when it is opened (and kept for offline use, see vite.config.ts).
  */

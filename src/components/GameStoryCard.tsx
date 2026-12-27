@@ -8,8 +8,11 @@ import { nickname, teamByAbbr } from '../league';
 import { gameKey, shortDate, weekday } from '../schedule';
 import type { SeriesNews } from '../seriesStory';
 import type { SpecialGame } from '../special';
+import type { NewsPart } from '../board';
+import type { StoryNews } from '../storylines';
 import type { Franchise } from '../types';
 import TeamBadge from './TeamBadge';
+import { MoodBar } from './Board';
 
 /** The last results of a team, oldest first. */
 function Last({ list, real, label }: { list: Result[]; real?: boolean; label?: string }) {
@@ -100,6 +103,17 @@ function SpecialPart({ special }: { special?: SpecialGame }) {
   );
 }
 
+/** What the game means for the stories of your season and for the board. */
+export interface SeasonNews { story?: StoryNews; board?: NewsPart }
+function SeasonParts({ news }: { news?: SeasonNews }) {
+  return (
+    <>
+      {news?.story && <div className="nw-part"><small>{news.story.label}</small><h4>{news.story.title}</h4><p>{news.story.text}</p></div>}
+      {news?.board && <div className="nw-part"><small>{news.board.label}</small><h4>{news.board.title}</h4>{news.board.mood && <MoodBar mood={news.board.mood} />}<p>{news.board.text}</p></div>}
+    </>
+  );
+}
+
 const readFolded = (key: string) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
 
 /** A piece of news about a game. It stays folded on this device, under `foldKey`, if you fold it. */
@@ -121,11 +135,12 @@ function NewsCard({ title, foldKey, lead, children }: { title: string; foldKey: 
 }
 
 /** The preview of a game as news: its series and how each team comes into it, yours first. */
-export default function GameStoryCard({ franchise, story, special, onPick }: { franchise: Franchise; story: GameStory; special?: SpecialGame; /** Opens another game of the series */ onPick: (key: string) => void }) {
+export default function GameStoryCard({ franchise, story, special, news, onPick }: { franchise: Franchise; story: GameStory; special?: SpecialGame; news?: SeasonNews; /** Opens another game of the series */ onPick: (key: string) => void }) {
   const { series } = story;
   return (
     <NewsCard title={t('La previa')} foldKey="bfg-story-folded" lead={story.lead}>
       <SpecialPart special={special} />
+      <SeasonParts news={news} />
       <div className="nw-teams">
         {series && <div className="nw-team nw-wide"><div className="nw-head"><h4>{series.title}</h4></div><SeriesGames list={series.games} onPick={onPick} />{series.text && <p>{series.text}</p>}</div>}
         <Side franchise={franchise} story={story.me} /><Side franchise={franchise} story={story.rival} />
@@ -136,11 +151,12 @@ export default function GameStoryCard({ franchise, story, special, onPick }: { f
 }
 
 /** The report of a game you played: its series, the runs, what it leaves and the series that come next. */
-export function GameReportCard({ franchise, report, special, onPick }: { franchise: Franchise; report: GameReport; special?: SpecialGame; onPick: (key: string) => void }) {
+export function GameReportCard({ franchise, report, special, news, onPick }: { franchise: Franchise; report: GameReport; special?: SpecialGame; news?: SeasonNews; onPick: (key: string) => void }) {
   const narrow = report.parts.filter((p) => !p.games && !p.next);
   return (
     <NewsCard title={t('La crónica')} foldKey="bfg-report-folded" lead={report.lead}>
       <SpecialPart special={special} />
+      <SeasonParts news={news} />
       <div className="nw-teams">
         {report.parts.map((p) => (
           <div key={p.title} className={`nw-team ${p.games || p.next || narrow.length === 1 ? 'nw-wide' : ''}`}>

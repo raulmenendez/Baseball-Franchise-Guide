@@ -23,7 +23,10 @@ import { saveRows } from '../saveStandings';
 import { myPlayoffs, playoffHeadline, type MyPlayoffs } from '../myPlayoffs';
 import { MySeriesSheet, titleOf } from './Playoffs';
 import { OtherSeries, RunCard, SeriesStrip } from './PlayoffRun';
-import GameStoryCard, { GameReportCard, SeriesNewsCard } from './GameStoryCard';
+import { boardAfter, boardBefore } from '../board';
+import { seasonView } from '../seasonView';
+import { storyAfter, storyBefore } from '../storylines';
+import GameStoryCard, { GameReportCard, SeriesNewsCard, type SeasonNews } from './GameStoryCard';
 import { gameStory } from '../gameStory';
 import { gameReport } from '../gameReport';
 import { splitSeries, tally } from '../gameSeries';
@@ -709,6 +712,15 @@ export function GameDayCard({ franchise, schedule, onChange, onOpen, onOpenCalen
   );
 }
 
+/** What a game means for the stories of your season and for the board. `at`: its place among your games. */
+function seasonNews(f: Franchise, schedule: Schedule, rows: Record<string, [number, number]> | undefined, at: number, played: boolean): SeasonNews | undefined {
+  const view = seasonView(f, schedule, rows);
+  // With games in between, nobody knows how things will stand.
+  if (!view || (!played && at !== view.done)) return undefined;
+  return played ? { story: storyAfter(view, at + 1), board: f.goal && boardAfter(view, f.goal, at + 1) }
+    : { story: storyBefore(view, at), board: f.goal && boardBefore(view, f.goal, at) };
+}
+
 /** Full preview of a game (Game Day page). */
 export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBracket }: { franchise: Franchise; onChange: (f: Franchise) => void; onBack: () => void; showBack: boolean; onOpenBracket: () => void }) {
   const schedule = useSchedule(franchise);
@@ -756,10 +768,11 @@ export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBrack
     return sp.mine && theirs ? t('{a} contra {b}', { a: last(sp.mine.name), b: last(theirs.name) }) : sp.mine && last(sp.mine.name);
   };
   const input = { f: franchise, schedule, game: m.game, me: m.me, rival: m.rival, teams: teamsOf(franchise), games: m.games, resultOf: m.resultOf, rows, pitchers: spWho, duelsTold: m.special?.series };
+  const season = playoffs ? undefined : seasonNews(franchise, schedule, rows, at, !!result);
   const news = playoffs
     ? m.spot && <SeriesNewsCard franchise={franchise} report={!!result} news={seriesNews(franchise, playoffs, { game: m.game, spot: m.spot, result, me: m.me, rows, schedule })} />
-    : result ? <GameReportCard franchise={franchise} special={m.special} report={gameReport({ ...input, result })} onPick={setPicked} />
-    : <GameStoryCard franchise={franchise} special={m.special} story={gameStory(input)} onPick={setPicked} />;
+    : result ? <GameReportCard news={season} franchise={franchise} special={m.special} report={gameReport({ ...input, result })} onPick={setPicked} />
+    : <GameStoryCard news={season} franchise={franchise} special={m.special} story={gameStory(input)} onPick={setPicked} />;
   return (
     <div className="gdpage hw">
       <header className="gd-bar">
