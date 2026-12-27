@@ -2,7 +2,7 @@ import { ArrowLeftRight, CalendarDays, GraduationCap, PenLine, UserMinus, UserPl
 import { useEffect, useMemo, useState } from 'react';
 import type { Franchise, Player } from '../types';
 import Teams from './Teams';
-import ImportExport from './ImportExport';
+import DataView from './DataView';
 import PlayerForm from './PlayerForm';
 import PhotoImport from './PhotoImport';
 import { FreeAgents } from './Market';
@@ -26,8 +26,6 @@ import Agenda from './Agenda';
 import AgendaResizer from './AgendaResizer';
 import GameSetup from './GameSetup';
 import { GameDayPage } from './GameDay';
-import RealRosters from './RealRosters';
-import LogoImporter from './LogoImporter';
 import Standings, { showBracket } from './Standings';
 import Header, { type Section, type Tab } from './Header';
 import MoveLog from './MoveLog';
@@ -133,14 +131,8 @@ export default function FranchiseView({ franchise, onChange, saves, onOpenSave, 
           {tab === 'freeAgents' && <FreeAgents franchise={franchise} onChange={onChange} onSelect={setEditing} onAdd={addPlayer} />}
           {tab === 'draft' && (first ? <Draft franchise={franchise} onChange={onChange} /> : <SeasonDraft franchise={franchise} onSelect={setEditing} />)}
           {tab === 'photo' && <PhotoImport franchise={franchise} onChange={onChange} onDone={() => go('roster')} />}
-          {tab === 'data' && (
-            <>
-              <RealRosters franchise={franchise} onChange={onChange} />
-              <LogoImporter />
-              <ImportExport franchise={franchise} onChange={onChange} />
-            </>
-          )}
-          {tab === 'setup' && <GameSetup />}
+          {tab === 'data' && <DataView franchise={franchise} onChange={onChange} onOpenSetup={() => go('setup')} />}
+          {tab === 'setup' && <GameSetup onOpenData={() => go('data')} />}
           {tab === 'log' && <MoveLog franchise={franchise} onChange={onChange} onOpenMoves={() => go('trades')} />}
           {tab === 'standings' && <Standings franchise={franchise} onChange={onChange} landed={landed} />}
           {tab === 'gameday' && <GameDayPage franchise={franchise} onChange={onChange} onBack={() => go('agenda')} showBack={!wide} onOpenBracket={() => { showBracket(); go('standings'); }} />}

@@ -1,6 +1,8 @@
+import { ImagePlus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { clearLogos, importLogosFromZip, saveLogos, useLogos, type LogoImportResult } from '../logos';
 import { t } from '../i18n';
+import { Ic } from './Icon';
 
 /** Optional: each player can add the team logos they have on their device, from a zip. */
 export default function LogoImporter() {
@@ -8,12 +10,14 @@ export default function LogoImporter() {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<LogoImportResult | null>(null);
+  const [removing, setRemoving] = useState(false);
   const count = Object.keys(logos).length;
 
   const onFile = async (file?: File) => {
     if (!file) return;
     setBusy(true);
     setResult(null);
+    setRemoving(false);
     try {
       const { logos: found, result: r } = await importLogosFromZip(file);
       if (r.imported > 0 && !(await saveLogos(found))) setResult({ ...r, imported: 0, error: t('Este navegador no pudo guardar las imágenes.') });
@@ -26,25 +30,29 @@ export default function LogoImporter() {
   };
 
   return (
-    <section className="card">
-      <h2>{t('Logos de los equipos (opcional)')}</h2>
+    <>
       <p className="muted">
         {t('La app no incluye logos. Si tienes los tuyos, sube un .zip con una imagen por equipo y se verán en lugar de las siglas. Se guardan solo en este dispositivo y nunca se suben a ningún servidor.')}
       </p>
       <input ref={input} type="file" accept=".zip,application/zip" hidden onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
       <div className="row">
         <button className="primary" disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? t('Importando…') : t('Importar logos (.zip)')}
+          {busy ? t('Importando…') : <><Ic as={ImagePlus} />{t('Importar logos (.zip)')}</>}
         </button>
         {count > 0 && (
           <>
             <span className="muted">{t('{n} de 30 equipos con logo', { n: count })}</span>
-            <button onClick={() => { if (window.confirm(t('¿Quitar todos los logos de este dispositivo?'))) { void clearLogos(); setResult(null); } }}>
-              {t('Quitar logos')}
-            </button>
+            {!removing && <button className="danger" disabled={busy} onClick={() => setRemoving(true)}><Ic as={Trash2} />{t('Eliminar todos los logos')}</button>}
           </>
         )}
       </div>
+      {removing && count > 0 && (
+        <div className="dt-ask" role="alert">
+          <span>{t('¿Eliminar los logos de este dispositivo? Desaparecen de todas tus partidas.')}</span>
+          <button className="danger" onClick={() => { void clearLogos(); setResult(null); setRemoving(false); }}>{t('Sí, eliminar')}</button>
+          <button onClick={() => setRemoving(false)}>{t('Cancelar')}</button>
+        </div>
+      )}
       {result && (
         <p className={result.error ? 'error' : 'muted'}>
           {result.error
@@ -52,17 +60,16 @@ export default function LogoImporter() {
             : <>✓ {t('{n} logos importados.', { n: result.imported })}{result.skipped.length > 0 && ' ' + t('{n} archivos ignorados (no se reconoce el equipo): {list}', { n: result.skipped.length, list: result.skipped.slice(0, 5).join(', ') + (result.skipped.length > 5 ? '…' : '') })}</>}
         </p>
       )}
-      <p className="muted small-print">{t('Nombra cada imagen con el equipo, por ejemplo:')}</p>
-      <ul className="muted small-print logo-names">
-        <li>new-york-yankees.png</li>
-        <li>yankees.png</li>
-        <li>NYY.png</li>
-      </ul>
-      {count > 0 && (
-        <div className="logo-strip">
-          {Object.entries(logos).sort().map(([abbr, src]) => <img key={abbr} src={src} alt={abbr} title={abbr} />)}
-        </div>
+      {count < 30 && (
+        <>
+          <p className="muted small-print">{t('Nombra cada imagen con el equipo, por ejemplo:')}</p>
+          <ul className="muted small-print logo-names">
+            <li>new-york-yankees.png</li>
+            <li>yankees.png</li>
+            <li>NYY.png</li>
+          </ul>
+        </>
       )}
-    </section>
+    </>
   );
 }
