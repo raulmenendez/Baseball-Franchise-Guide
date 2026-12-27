@@ -37,11 +37,12 @@ export function SeriesStrip({ playoffs, series: s, dayLabel, onOpen, onPick, sel
   const cells = homes.slice(0, s.winner ? total : undefined).map((planned, i) => {
     const g = i < total ? (byHand ? undefined : played[i]) : i === total ? next : undefined;
     const r = g && playoffs.results[gameKey(g)];
+    const to = s.key === playoffs.run.series?.key ? playoffs.upcoming.find((x) => x.n === i + 1)?.game : undefined;
     const home = g && r ? !g.away : planned;
     return {
       key: g && gameKey(g),
       tone: r ? (r[0] > r[1] ? 'w' : 'l') : g ? 'now' : i < total ? 'past' : i < s.need + Math.min(s.x, s.y) ? '' : 'maybe',
-      text: r ? `${r[0]}-${r[1]}` : g ? dayLabel(g) : i < total ? '✓' : '–',
+      text: r ? `${r[0]}-${r[1]}` : g ? dayLabel(g) : i < total ? '✓' : to ? dayLabel(to) : '–',
       where: (byHand && i < total) || home === undefined ? '' : home ? t('casa') : t('fuera'),
     };
   });

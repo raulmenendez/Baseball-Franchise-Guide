@@ -85,10 +85,13 @@ export default function Agenda({ franchise, onChange, mode, onModeChange, shown,
 
   // Another day: what you and the league did or will do then, without moving the save
   if (shown !== day) {
-    const own = playoffs?.games.filter((g) => g.date === shown) ?? [];
+    const planned = games.filter((g) => g.date === shown);
+    const noted = playoffs?.games.filter((g) => g.date === shown) ?? [];
+    const coming = planned.length || noted.length ? undefined : playoffs?.upcoming.find((g) => g.date === shown);
+    const own = coming?.game ? [coming.game] : noted;
     // A doubleheader has a card for each game.
-    const mine = own.length ? own : games.filter((g) => g.date === shown);
-    const idle = !mine.length && (first || isWhole(games));
+    const mine = own.length ? own : planned;
+    const idle = !mine.length && !coming && (first || isWhole(games));
     return (
       <>
         {top}
@@ -100,6 +103,7 @@ export default function Agenda({ franchise, onChange, mode, onModeChange, shown,
           {shown > day ? <button className="ag-go" onClick={() => onAdvance(shown)}>{t('Avanzar aquí')}</button> : <button onClick={() => onShow(null)}>{t('Volver a hoy')}</button>}
         </section>
         {mine.map((game) => <DayGameCard key={gameKey(game)} franchise={franchise} schedule={schedule} rows={rows} playoffs={own.length ? playoffs : null} game={game} onChange={onChange} onOpen={() => onOpenGameDay(gameKey(game))} />)}
+        {coming && !coming.game && <p className="ag-coming"><b>{t('Playoffs')}</b> · {t('Por decidir')}{!coming.sure && ` · ${t('Si hace falta')}`}</p>}
         {league}
       </>
     );
