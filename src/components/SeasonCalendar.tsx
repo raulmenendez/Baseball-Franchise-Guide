@@ -10,7 +10,6 @@ import { ownCalendar } from '../mySchedule';
 import { myPlayoffs } from '../myPlayoffs';
 import { saveRows } from '../saveStandings';
 import { DayGame } from './MatchupPick';
-import { ComingGame } from './PlayoffRun';
 import ScoreSheet from './ScoreSheet';
 import SyncPhotos from './SyncPhotos';
 import { MonthCover, MonthGrid, MonthMatch, MonthTabs, type MonthDay, type MonthTeam } from './SeasonMonth';
@@ -49,7 +48,7 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
   const myLogo = useBigLogo(me.abbr);
   const poster = Object.keys(logos).length > 0;
   const own = ownCalendar(franchise);
-  const all = useMemo(() => schedule[me.abbr] ?? [], [schedule, me.abbr]);
+  const all = schedule[me.abbr] ?? [];
   const byDay = useMemo(() => {
     const m = new Map<string, Game[]>();
     for (const g of all) m.set(g.date, [...(m.get(g.date) ?? []), g]);
@@ -57,8 +56,9 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
   }, [all]);
   // Your playoff games, noted in the bracket.
   const playoffs = useMemo(() => new Map((franchise.playoffs?.games ?? []).filter((g) => g.team === me.abbr).map((g) => [g.date, g])), [franchise.playoffs, me.abbr]);
-  // The ones to come, on their proposed days, with or without a known rival. A day with another game keeps it.
-  const coming = useMemo(() => new Map((myPlayoffs(franchise, saveRows(franchise, all), all)?.upcoming ?? []).filter((g) => !byDay.has(g.date) && !playoffs.has(g.date)).map((g) => [g.date, g])), [franchise, all, byDay, playoffs]);
+  // The ones still to come, on their proposed days
+  const upcoming = useMemo(() => myPlayoffs(franchise, saveRows(franchise, all), all)?.upcoming ?? [], [franchise, all]);
+  const comingOn = (d: string) => (byDay.has(d) || playoffs.has(d) ? undefined : upcoming.find((g) => g.date === d));
   const dates = useMemo(() => keyDates(franchise.season), [franchise.season]);
   const keyByDay = useMemo(() => new Map<string, KeyDate>(dates.map((k) => [k.date, k])), [dates]);
 
@@ -80,7 +80,7 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
   const mine = record(all, (g) => savedResult(franchise, g));
   const dayGames = byDay.get(sel) ?? [];
   const dayPlayoff = playoffs.get(sel);
-  const dayComing = coming.get(sel);
+  const dayComing = comingOn(sel);
   const dayKey = keyByDay.get(sel);
 
   /* With logos: the month in the rivals' colours */
@@ -103,8 +103,8 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
       const d = iso(year, month, i + 1);
       const games = byDay.get(d) ?? [];
       const po = playoffs.get(d);
-      const next = coming.get(d);
-      const g = games[0] ?? po ?? (next?.rival ? { rival: next.rival, away: !!next.away } : undefined);
+      const coming = comingOn(d);
+      const g = games[0] ?? po ?? coming?.game;
       // Two games in a doubleheader: the day has the W-L of both.
       const scores: [number, number][] = po ? [[po.runs, po.rivalRuns]] : games.flatMap((x) => { const r = savedResult(franchise, x); return r ? [r] : []; });
       const wins = scores.filter(([a, b]) => a > b).length;
@@ -113,12 +113,11 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
       const letter = won ? t('G') : t('P');
       const k = keyByDay.get(d);
       const rival = g && teamByAbbr(franchise, g.rival);
-      const place = next && next.away === undefined ? '' : g?.away ? t('Fuera') : t('Casa');
+      const place = g?.away ? t('Fuera') : t('Casa');
       return {
         id: d, number: i + 1, selected: d === sel, save: d === saved, key: !!k,
-        label: [longDate(d), d === saved && t('día de tu partida'), g && `${place && `${place}, `}${rival ? nickname(rival) : g.rival}${games.length > 1 ? ' ×2' : ''}`, next && !g && `${t('Playoffs')}, ${t('Por decidir')}`, next && !next.sure && t('Si hace falta'), scores.length ? (both ? `${wins}-${scores.length - wins}` : `${letter} ${scores[0].join('-')}`) : '', k && keyText(k).label].filter(Boolean).join(' · '),
-        game: g ? { ...teamLook(g.rival), away: g.away, twice: games.length > 1, place, result: scores.length ? (both ? { won, score: `${wins}-${scores.length - wins}` } : { won, letter, score: scores[0].join('-') }) : undefined }
-          : next && { abbr: '?', away: false, place: '' },
+        label: [longDate(d), d === saved && t('día de tu partida'), g && `${place}, ${rival ? nickname(rival) : g.rival}${games.length > 1 ? ' ×2' : ''}`, scores.length ? (both ? `${wins}-${scores.length - wins}` : `${letter} ${scores[0].join('-')}`) : '', coming && !coming.game && `${t('Playoffs')}, ${t('Por decidir')}`, coming && !coming.sure && t('Si hace falta'), k && keyText(k).label].filter(Boolean).join(' · '),
+        game: !g ? coming && { abbr: '?', away: false, place: '' } : { ...teamLook(g.rival), away: g.away, twice: games.length > 1, place, result: scores.length ? (both ? { won, score: `${wins}-${scores.length - wins}` } : { won, letter, score: scores[0].join('-') }) : undefined },
       };
     });
 
@@ -177,13 +176,13 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
                 const d = iso(year, month, i + 1);
                 const games = byDay.get(d) ?? [];
                 const po = playoffs.get(d);
-                const next = coming.get(d);
-                const g = games[0] ?? po ?? (next?.rival ? { rival: next.rival, away: !!next.away } : undefined);
+                const coming = comingOn(d);
+                const g = games[0] ?? po ?? coming?.game;
                 const rival = g ? teamByAbbr(franchise, g.rival) : undefined;
                 const r: [number, number] | null = po ? [po.runs, po.rivalRuns] : games[0] ? savedResult(franchise, games[games.length - 1]) ?? savedResult(franchise, games[0]) : null;
                 const k = keyByDay.get(d);
                 const past = d < sel;
-                const label = [shortDate(d), g ? `${g.away ? '@' : ''}${g.rival}${games.length > 1 ? ' ×2' : ''}` : '', next && !g ? `${t('Playoffs')}, ${t('Por decidir')}` : '', next && !next.sure ? t('Si hace falta') : '', r ? `${r[0] > r[1] ? t('G') : t('P')} ${r[0]}-${r[1]}` : '', k ? keyText(k).label : ''].filter(Boolean).join(' · ');
+                const label = [shortDate(d), g ? `${g.away ? '@' : ''}${g.rival}${games.length > 1 ? ' ×2' : ''}` : '', r ? `${r[0] > r[1] ? t('G') : t('P')} ${r[0]}-${r[1]}` : '', coming && !coming.game ? `${t('Playoffs')}, ${t('Por decidir')}` : '', coming && !coming.sure ? t('Si hace falta') : '', k ? keyText(k).label : ''].filter(Boolean).join(' · ');
                 return (
                   <button key={d} aria-pressed={d === sel} aria-label={label} onClick={() => setSel(d)}
                     className={`day ${d === sel ? 'sel' : ''} ${d === saved ? 'save' : ''} ${k ? 'key' : ''} ${past ? 'past' : ''}`}>
@@ -193,7 +192,7 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
                         {g.away && <i>@</i>}{g.rival}
                       </span>
                     )}
-                    {next && !g && <span className="mini" style={{ background: '#334155' }}>?</span>}
+                    {coming && !g && <span className="mini" style={{ background: '#334155' }}>?</span>}
                     <span className="marks">
                       {r && <b className={r[0] > r[1] ? 'w' : 'l'}>{r[0] > r[1] ? t('G') : t('P')}</b>}
                       {games.length > 1 && <small>×2</small>}
@@ -233,8 +232,21 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
                 </>
               );
             })()}
-            {dayComing && poster && dayComing.rival && <MonthMatch me={teamLook(me.abbr)} rival={teamLook(dayComing.rival)} away={!!dayComing.away} />}
-            {dayComing && <ComingGame franchise={franchise} game={dayComing} />}
+            {dayComing && (() => {
+              const { n, sure, game: g } = dayComing, rival = g && teamByAbbr(franchise, g.rival);
+              return (
+                <>
+                {poster && g && <MonthMatch me={teamLook(me.abbr)} rival={teamLook(g.rival)} away={g.away} />}
+                <div className="dp-game">
+                  {!poster && g && <span className="mini" style={{ background: rival?.color, boxShadow: `inset 0 -2px 0 ${rival?.color2}` }}>{g.away && <i>@</i>}{g.rival}</span>}
+                  <span className="dp-text">
+                    {g ? <>{g.away ? t('Fuera, en') : t('En casa contra')} <b>{rival ? nickname(rival) : g.rival}</b></> : <b>{t('Por decidir')}</b>} · {t('Playoffs')}
+                    <small>{t('Partido {n}', { n })}{!sure && ` · ${t('Si hace falta')}`}</small>
+                  </span>
+                </div>
+                </>
+              );
+            })()}
             {dayGames.map((g) => {
               const rival = teamByAbbr(franchise, g.rival);
               const r = savedResult(franchise, g);
@@ -256,7 +268,7 @@ export default function SeasonCalendar({ franchise, schedule, onChange, onClose,
                 </Fragment>
               );
             })}
-            {own && !dayPlayoff && <DayGame key={sel} franchise={franchise} date={sel} games={dayGames} onChange={onChange} />}
+            {own && !dayPlayoff && !dayComing && <DayGame key={sel} franchise={franchise} date={sel} games={dayGames} onChange={onChange} />}
           </div>
         )}
 
