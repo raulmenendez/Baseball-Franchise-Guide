@@ -65,7 +65,7 @@ export default function TeamHero({ team, line, season, onSeason, children }: {
         <div className="th-text">
           <small>{team.city}</small>
           <h1 ref={name}>{words.join(wide ? ' ' : '\n')}</h1>
-          {!wide && <p>{[rec, place].filter(Boolean).join(' · ') || `${t(team.league)} ${t(team.division)}`}</p>}
+          {!wide && <p>{[rec, place].filter(Boolean).join(' · ') || `${t(team.league.replace(/^Liga /, ''))} ${t(team.division)}`}</p>}
         </div>
         {wide && (
           <>
