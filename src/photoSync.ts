@@ -6,6 +6,7 @@ import { DEFAULT_PREP, greenShare, lightness, loadImage, prepScale, recognizeNam
 import { hasBothLeagues, looksLikeBracket, readBracket, type BracketRead } from './bracketPhoto';
 import { playoffsOf, saveSeeds } from './playoffs';
 import { saveRows } from './saveStandings';
+import { looksLikeGames, readDayGames, type DayGames } from './gamesScreen';
 import { readRoster, type OcrRow } from './rosterOcr';
 import { readLineupsScreen, type LineupsScreen } from './lineupsScreen';
 import { matchPlayer, teamOfNames } from './players';
@@ -15,7 +16,7 @@ import { gameKey, type Game } from './schedule';
 import { FREE_AGENT, type Franchise } from './types';
 import { t } from './i18n';
 
-export type PhotoKind = 'standings' | 'results' | 'calendar' | 'roster' | 'playoffs';
+export type PhotoKind = 'standings' | 'results' | 'calendar' | 'roster' | 'playoffs' | 'league';
 
 /** ok: the W-L agrees with the PCT read beside it · unchecked: no PCT, but the games played look right · check: something doesn't add up. */
 export type ReadStatus = 'ok' | 'unchecked' | 'check';
@@ -41,6 +42,8 @@ export interface PhotoRead {
   lineups?: LineupsScreen;
   /** The playoff bracket */
   bracket?: BracketRead;
+  /** Every game of a day */
+  league?: DayGames;
 }
 
 const letters = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ');
@@ -496,6 +499,11 @@ export async function readSyncPhoto(file: File, f: Franchise, games: Game[], onP
   const img = await loadImage(file);
   const reads = await recognizeTable(img, DEFAULT_PREP, (p) => onProgress?.(p * 0.5));
   const teams = teamsOf(f);
+  // Every game of a day, yours among them.
+  if (looksLikeGames(reads.map((r) => r.text))) {
+    const league = await readDayGames(img, reads, teams, (p) => onProgress?.(0.5 + p * 0.5));
+    if (league) return { kind: 'league', text: reads[0].text, standings: [], results: [], roster: [], league };
+  }
   // The game's Lineups / Starting Rotation screen (PLAYER · POS · BATS · OVR or STARTERS · HAND · OVR).
   for (const { text, words } of reads) if (/\b(BAT[S8]|HAND)\b/i.test(text) && /[O0]VR|ENERGY/i.test(text)) {
     const ls = await readLineupsScreen(img, words, text, (p) => onProgress?.(0.5 + p * 0.5));

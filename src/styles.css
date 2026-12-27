@@ -1819,3 +1819,8 @@ button.lu-fix span { text-decoration: underline dotted; text-underline-offset: 3
 /* Agenda → Tu equipo (YourTeam.tsx) and Historia */
 .yt { scroll-margin-top: calc(var(--bar-h) + 0.5rem); } .agendacol .yt { scroll-margin-top: 0.5rem; }
 .hw .se-h { margin: 1.1rem 0 0.6rem; font-size: 1.1rem; }
+
+/* Results of the league read from a photo */
+.sy-day { display: flex; align-items: center; gap: 0.5rem; margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--muted); } .sy-day input { width: auto; padding: 0.25rem 0.4rem; }
+.sy-rows.sy-league .sy-team { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; text-align: right; } .sy-rows.sy-league .sy-team:last-child { text-align: left; } .sy-league .sy-team.me { font-weight: 700; }
+.sy-rows.sy-league input[inputmode='numeric'] { flex: none; width: 2.4rem; } .sy-rows.sy-league select { flex: 1 1 0; min-width: 0; padding: 0.25rem; }

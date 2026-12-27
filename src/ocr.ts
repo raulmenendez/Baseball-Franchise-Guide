@@ -224,6 +224,107 @@ export async function recognizeRegion(img: HTMLImageElement, rect: { x: number; 
   }
 }
 
+/** Heights, in pixels, at which each figure is read: one size alone leaves some blank. */
+const FIGURE_SIZES = [30, 42, 60, 36, 50];
+
+/**
+ * A number alone in its cell (light on a dark panel): each figure is found by its ink and read on its
+ * own at several sizes, so «11» is never taken for «1». `figure`: height of a figure in the photo.
+ * `sure`: most of the sizes read every figure and agree.
+ */
+export async function recognizeNumber(img: HTMLImageElement, rect: { x: number; y: number; w: number; h: number }, figure: number): Promise<{ n?: number; sure: boolean }> {
+  const c = document.createElement('canvas');
+  const W = (c.width = Math.max(1, Math.round(rect.w)));
+  const H = (c.height = Math.max(1, Math.round(rect.h)));
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, W, H);
+  const px = ctx.getImageData(0, 0, W, H).data;
+  const light = Array.from({ length: W * H }, (_, i) => 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]);
+  const sorted = [...light].sort((a, b) => a - b);
+  // The panel is most of the cell; the brightest pixels are the figures.
+  const lo = sorted[Math.floor(sorted.length * 0.5)], hi = sorted[Math.floor(sorted.length * 0.985)];
+  if (hi - lo < 40) return { sure: false };
+  const ink = (x: number, y: number) => light[y * W + x] > (lo + hi) / 2;
+  // Columns with ink side by side are a figure, when they are about as tall as one.
+  const figures: { x0: number; x1: number }[] = [];
+  for (let x = 0, from = -1; x <= W; x++) {
+    let count = 0;
+    if (x < W) for (let y = 0; y < H; y++) if (ink(x, y)) count++;
+    if (count >= 2 && from < 0) from = x;
+    if (count >= 2 || from < 0) continue;
+    const ys = Array.from({ length: H }, (_, y) => y).filter((y) => { for (let i = from; i < x; i++) if (ink(i, y)) return true; return false; });
+    if (ys[ys.length - 1] - ys[0] + 1 >= figure * 0.6) figures.push({ x0: from, x1: x });
+    from = -1;
+  }
+  if (!figures.length || figures.length > 3) return { sure: false };
+  const w = await getWorker();
+  await w.setParameters({ tessedit_pageseg_mode: '7' as never, tessedit_char_whitelist: '0123456789' });
+  let text = '';
+  let sure = true;
+  try {
+    for (const { x0, x1 } of figures) {
+      const votes = new Map<string, number>();
+      for (const size of FIGURE_SIZES) {
+        const up = size / figure;
+        const pad = 15;
+        const d = document.createElement('canvas');
+        d.width = Math.round((x1 - x0 + 4) * up) + pad * 2;
+        d.height = Math.round(H * up) + pad * 2;
+        const g = d.getContext('2d', { willReadFrequently: true })!;
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, d.width, d.height);
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(img, rect.x + x0 - 2, rect.y, x1 - x0 + 4, rect.h, pad, pad, d.width - pad * 2, d.height - pad * 2);
+        const data = g.getImageData(pad, pad, d.width - pad * 2, d.height - pad * 2);
+        const q = data.data;
+        for (let i = 0; i < q.length; i += 4) q[i] = q[i + 1] = q[i + 2] = 0.299 * q[i] + 0.587 * q[i + 1] + 0.114 * q[i + 2] > (lo + hi) / 2 ? 0 : 255;
+        g.putImageData(data, pad, pad);
+        const read = (await w.recognize(d)).data.text.trim();
+        if (/^\d$/.test(read)) votes.set(read, (votes.get(read) ?? 0) + 1);
+      }
+      const best = [...votes].sort((a, b) => b[1] - a[1])[0];
+      if (!best) return { sure: false };
+      text += best[0];
+      sure &&= best[1] >= 2 && votes.size === 1;
+    }
+  } finally {
+    await w.setParameters({ tessedit_pageseg_mode: '6' as never, tessedit_char_whitelist: '' });
+  }
+  return { n: Number(text), sure };
+}
+
+/** A line of light text on a dark panel, read on its own at two sizes. `figure`: height of its capitals in the photo. */
+export async function recognizeLine(img: HTMLImageElement, rect: { x: number; y: number; w: number; h: number }, figure: number, chars = ''): Promise<string[]> {
+  const w = await getWorker();
+  await w.setParameters({ tessedit_pageseg_mode: '7' as never, tessedit_char_whitelist: chars });
+  const out: string[] = [];
+  try {
+    for (const size of FIGURE_SIZES.slice(0, 2)) {
+      const up = size / figure;
+      const pad = 15;
+      const c = document.createElement('canvas');
+      c.width = Math.round(rect.w * up) + pad * 2;
+      c.height = Math.round(rect.h * up) + pad * 2;
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, pad, pad, c.width - pad * 2, c.height - pad * 2);
+      const data = ctx.getImageData(pad, pad, c.width - pad * 2, c.height - pad * 2);
+      const px = data.data;
+      const light = Array.from({ length: px.length / 4 }, (_, i) => 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]);
+      const sorted = [...light].sort((a, b) => a - b);
+      const lo = sorted[Math.floor(sorted.length * 0.5)], hi = sorted[Math.floor(sorted.length * 0.985)];
+      light.forEach((v, i) => { px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v > (lo + hi) / 2 ? 0 : 255; });
+      ctx.putImageData(data, pad, pad);
+      out.push((await w.recognize(c)).data.text.trim());
+    }
+  } finally {
+    await w.setParameters({ tessedit_pageseg_mode: '6' as never, tessedit_char_whitelist: '' });
+  }
+  return out;
+}
+
 /** How light a piece of the photo is, from 0 (black) to 255. */
 export function lightness(img: HTMLImageElement, rect: { x: number; y: number; w: number; h: number }): number {
   const c = document.createElement('canvas');
