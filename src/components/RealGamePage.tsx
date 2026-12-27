@@ -4,7 +4,7 @@ import type { Franchise } from '../types';
 import { savedResult } from '../gameday';
 import { getLang, t, tx } from '../i18n';
 import { myTeam, nickname, teamByAbbr } from '../league';
-import { useLogos } from '../logos';
+import { useBigLogo } from '../logos';
 import { gameInfo, loadGameDetail, realHeadline, STATS, surname, type BoxSide, type GameDetail, type GameSide, type Mark, type Stat } from '../realGame';
 import type { RealGame } from '../realLeague';
 import { longDate, type Schedule } from '../schedule';
@@ -78,7 +78,7 @@ function BoxTables({ side, title }: { side: BoxSide; title: ReactNode }) {
 export default function RealGamePage({ franchise, schedule, game: g, onChange, onBack }: {
   franchise: Franchise; schedule: Schedule; game: RealGame; onChange: (f: Franchise) => void; onBack: () => void;
 }) {
-  const logos = useLogos();
+  const logos = { [g.away]: useBigLogo(g.away), [g.home]: useBigLogo(g.home) };
   const info = useMemo(() => gameInfo(schedule, g), [schedule, g]);
   const [detail, setDetail] = useState<GameDetail | null>(null);
   const [failed, setFailed] = useState(false);
