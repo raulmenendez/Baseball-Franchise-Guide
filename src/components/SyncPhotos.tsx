@@ -9,7 +9,7 @@ import { shortDate, weekday, type Schedule } from '../schedule';
 import { readSyncPhoto, type GameRow, type PhotoRead, type ResultRow, type StandRow } from '../photoSync';
 import { bracketOf, fixScoreOf, joinReads, type BracketRead, type FixedScores } from '../bracketPhoto';
 import { LEAGUE_KEYS, SEEDS, allSeries, leagueName, playoffsOf, sameSeeds, saveBracket, saveSeeds, standingsSeeds } from '../playoffs';
-import { placed, saveRows, withRows } from '../saveStandings';
+import { olderStandings, placed, saveRows, withRows } from '../saveStandings';
 import { matchPlayer } from '../players';
 import { resetStarters } from '../starters';
 import { newId } from '../storage';
@@ -199,7 +199,7 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
       const lists = tables.map((l) => l.filter((x) => rows[x]));
       // A photo with your team says how many of your games it holds; without it, the results noted so far count as held.
       f = me && rows[me.abbr]
-        ? { ...f, saveStandings: { date: franchise.currentDate ?? '', rows: placed({ ...franchise.saveStandings?.rows, ...rows }, teamsOf(franchise), lists) } }
+        ? { ...f, saveStandings: { date: franchise.currentDate ?? '', rows: placed({ ...franchise.saveStandings?.rows, ...rows }, teamsOf(franchise), lists), before: olderStandings(f, franchise.currentDate ?? '') } }
         : withRows(f, { ...saved, ...rows }, lists);
       n += standToSave.length;
     }

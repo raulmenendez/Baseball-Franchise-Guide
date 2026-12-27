@@ -1,4 +1,5 @@
 import { t } from './i18n';
+import { needed } from './gameSeries';
 import type { Game } from './schedule';
 import type { Player } from './types';
 
@@ -20,6 +21,10 @@ interface HeadlineInput {
   /** Places in your standings; left out while a division is half empty or the season is young */
   mine?: Standing;
   theirs?: Standing;
+  /** What makes the game special (see src/special.ts) */
+  special?: { headline?: string; strong: boolean };
+  /** The series up to this game: games won and lost, how many it has and how many are left after this one; left out when something of it is not known */
+  series?: { w: number; l: number; n: number; left: number };
 }
 export interface Standing { league: string; division: string; rank: number }
 
@@ -56,6 +61,8 @@ function playedHeadline(x: HeadlineInput): string {
   const run = streakOf(before);
   const win = won(x.result!);
   if (win && last && sweepSoFar(x) >= 2) return t('Los {me} barren a los {them}', { me, them });
+  const taken = x.series && x.series.n > 1 && (win ? x.series.w : x.series.l) + 1 === needed(x.series.n);
+  if (taken && (win ? x.series!.l : x.series!.w)) return win ? t('Los {me} se llevan la serie ante los {them}', { me, them }) : t('Los {me} pierden la serie ante los {them}', { me, them });
   if (run.n >= 2 && run.won === win) return win ? t('Los {me} ganan a los {them} y suman {n} victorias seguidas', { me, them, n: run.n + 1 }) : t('Los {me} caen ante los {them} y suman {n} derrotas seguidas', { me, them, n: run.n + 1 });
   if (!win && run.won && run.n >= 4) return t('Los {them} cortan la racha de {n} victorias de los {me}', { me, them, n: run.n });
   if (win && !run.won && run.n >= 3) return t('Los {me} ganan a los {them} y cortan una racha de {n} derrotas', { me, them, n: run.n });
@@ -66,6 +73,7 @@ function playedHeadline(x: HeadlineInput): string {
 /** The most telling thing your save knows about a game. */
 export function gameHeadline(x: HeadlineInput): string {
   const { me, them, game, before, last, mySp, theirSp, mine, theirs } = x;
+  if (x.special?.strong && x.special.headline) return x.special.headline;
   if (x.result) return playedHeadline(x);
   const run = streakOf(before);
   const place = (s: Standing) => `${t(s.league)} ${t(s.division)}`;
@@ -75,8 +83,12 @@ export function gameHeadline(x: HeadlineInput): string {
     if (rivals && mine.rank <= 2 && theirs.rank <= 2) return t('Los {me} y los {them} se juegan el liderato de la {div}', { me, them, div: place(mine) });
     if (!rivals && mine.rank === 1 && theirs.rank === 1) return t('Los {me} contra los {them}: duelo entre líderes de división', { me, them });
   }
+  if (x.special?.headline) return x.special.headline;
   if (!run.won && run.n >= 3) return t('Los {me} quieren cortar ante los {them} una racha de {n} derrotas', { me, them, n: run.n });
   if (last && sweepSoFar(x) >= 2) return t('Los {me} van a por la barrida ante los {them}', { me, them });
+  const { series } = x;
+  if (series && series.n > 1 && series.w === needed(series.n) - 1 && series.l === series.w && series.w) return t('Los {me} y los {them} deciden la serie', { me, them });
+  if (series && series.l >= 2 && !series.w && !series.left) return t('Los {me} quieren evitar la barrida ante los {them}', { me, them });
   const met = before.filter((b) => b.game.rival === game.rival && b.result);
   if (met.length && !won(met[met.length - 1].result!)) return t('Los {me} buscan la revancha ante los {them}', { me, them });
   if (theirs?.rank === 1) return game.away ? t('Los {me} visitan a los {them}, líderes de la {div}', { me, them, div: place(theirs) }) : t('Los {me} reciben a los {them}, líderes de la {div}', { me, them, div: place(theirs) });

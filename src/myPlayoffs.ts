@@ -62,14 +62,14 @@ export function playoffRecord(b: Bracket, abbr: string): [number, number] {
 const placeOf = (s: Series) => Number(s.key[2]);
 
 /** Series going on that decide the teams of this one. */
-function feedersOf(s: Series, b: Bracket): Series[] {
+export function feedersOf(s: Series, b: Bracket): Series[] {
   if (s.round === 1) return [];
   const from = s.round === 4 ? [b.rounds.A[2][0], b.rounds.N[2][0]] : s.round === 3 ? b.rounds[s.league!][1] : [b.rounds[s.league!][0][placeOf(s)]];
   return from.flatMap((x) => (x.winner ? [] : x.a && x.b ? [x] : feedersOf(x, b)));
 }
 
 /** The series the winner of this one goes to. */
-const seriesAfter = (s: Series, b: Bracket): Series | undefined =>
+export const seriesAfter = (s: Series, b: Bracket): Series | undefined =>
   s.round === 4 ? undefined : s.round === 3 ? b.final : b.rounds[s.league!][s.round][s.round === 1 ? placeOf(s) : 0];
 
 export function playoffRun(b: Bracket, me: string, league: LeagueKey, seeds: string[]): PlayoffRun {
