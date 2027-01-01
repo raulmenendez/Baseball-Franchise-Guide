@@ -4,7 +4,10 @@ import { findGems, gemPlace, isShining, markGemsSeen, nextReport, readGemsSeen, 
 import { OPENING_DAY, shortDate } from '../schedule';
 import { teamLabel, type Franchise, type Player } from '../types';
 import { notify } from '../notices';
+import { useClubOf } from '../tableTeam';
 import { t } from '../i18n';
+import { RosterBox, RosterMore, RosterNums, RosterRow } from './RosterArt';
+import type { TableTeam } from './TableArt';
 
 /** The whole real season, for whoever does not mind knowing it beforehand. */
 const ALL = '9999';
@@ -47,6 +50,8 @@ export default function Gems({ franchise, onChange, onSelect, onTrade, onSign }:
   const day = franchise.currentDate ?? OPENING_DAY;
   const [ahead, setAhead] = useState(false);
   const [where, setWhere] = useState<Where>('others');
+  const [open, setOpen] = useState('');
+  const club = useClubOf(franchise);
   const gems = useMemo(() => findGems(franchise, file, ahead ? ALL : day), [franchise, file, ahead, day]);
   // Being here is seeing them; the ones found since the last visit keep their mark until you leave.
   const since = useRef(readGemsSeen(franchise.id));
@@ -76,13 +81,16 @@ export default function Gems({ franchise, onChange, onSelect, onTrade, onSign }:
         <p className="muted">{!gems.length && next ? t('Aún no hay gemas en el día de tu partida: hacen falta unas semanas de números reales. Próximo informe: {d}.', { d: shortDate(next) })
           : where === 'free' ? t('Ninguna gema está libre ahora mismo.') : where === 'mine' ? t('Ninguna gema juega en tu equipo.') : t('Ninguna gema en otros equipos.')}</p>
       )}
-      <ul className="fits">
-        {shown.map((g) => (
-          <GemRow key={g.player.id} gem={g} fresh={!ahead && !!franchise.scout && g.found > since.current && isShining(g)} onSelect={onSelect}
-            action={where === 'others' ? <button className="primary" onClick={() => onTrade(g.player)}>{t('Preparar este traspaso')}</button>
-              : where === 'free' ? <button className="primary" onClick={() => onSign(g.player)}>{t('Fichar')}</button> : null} />
-        ))}
-      </ul>
+      {shown.length > 0 && (
+        <RosterBox>
+          {shown.map((g) => (
+            <GemRow key={g.player.id} gem={g} team={{ ...club(g.player), name: g.player.name, ...(where === 'free' && { abbr: g.player.primaryPosition }) }} fresh={!ahead && !!franchise.scout && g.found > since.current && isShining(g)} onSelect={onSelect}
+              open={open === g.player.id} onToggle={() => setOpen(open === g.player.id ? '' : g.player.id)}
+              action={where === 'others' ? <button onClick={() => onTrade(g.player)}>{t('Preparar este traspaso')}</button>
+                : where === 'free' ? <button onClick={() => onSign(g.player)}>{t('Fichar')}</button> : null} />
+          ))}
+        </RosterBox>
+      )}
     </>
   );
 }
@@ -91,34 +99,28 @@ const line = ({ row: r }: Gem) => (r[3] === 'H'
   ? `${r[5]} · OPS ${r[6]} · ${r[7]} HR${r[8] >= 5 ? ` · ${r[8]} SB` : ''} · ${r[4]} PA`
   : `ERA ${r[5]} · WHIP ${r[6]} · ${r[7]} K${r[8] >= 3 ? ` · ${r[8]} SV` : ''} · ${r[4]} IP`);
 
-function GemRow({ gem: g, fresh, action, onSelect }: { gem: Gem; fresh: boolean; action: JSX.Element | null; onSelect: (p: Player) => void }) {
+function GemRow({ gem: g, team, fresh, action, open, onToggle, onSelect }: { gem: Gem; /** In the colours of his team, with his name */ team: TableTeam; fresh: boolean; action: JSX.Element | null; open: boolean; onToggle: () => void; onSelect: (p: Player) => void }) {
   const p = g.player;
   const mine = gemPlace(p) === 'mine';
+  const facts = `${p.primaryPosition}${p.secondaryPositions.length ? `/${p.secondaryPositions.slice(0, 2).join('/')}` : ''}${p.age ? ` · ${t('{n} años', { n: p.age })}` : ''} · ${teamLabel(p)}`;
   return (
-    <li className={`card fit gem ${isShining(g) ? '' : 'cooled'}`}>
-      <button className="gem-head" onClick={() => onSelect(p)}>
-        <span>
-          <strong>{p.name}</strong> {fresh && <em className="gem-new">{t('Nueva')}</em>}
-          <small>{p.primaryPosition}{p.secondaryPositions.length ? `/${p.secondaryPositions.slice(0, 2).join('/')}` : ''}{p.age ? ` · ${t('{n} años', { n: p.age })}` : ''} · {teamLabel(p)}</small>
-        </span>
-        <span className="gem-ovrs">
-          <span><small>{t('Al salir')}</small><b>{g.start ?? '—'}</b></span>
-          <span><small>{t('En tu partida')}</small><b>{p.overall}</b></span>
-          <span className="merit"><small>{t('Rinde como')}</small><b>{g.merit}</b></span>
-        </span>
-      </button>
-      <p className="gem-line">{line(g)}</p>
-      <ul className="reasons">
-        {g.cooled ? <li className="con">{t('Se ha enfriado: ya no rinde por encima de lo que era.')}</li>
+    <RosterRow team={team} line={facts} openLine={facts} mark={fresh && <em className="gem-new">{t('Nueva')}</em>} value={p.overall} valueTitle={t('En tu partida')}
+      gain={isShining(g) && g.edge > 0 ? `+${g.edge}` : undefined} gainTitle={t('Su temporada real está {n} puntos por encima de su media', { n: g.edge })} open={open} onToggle={onToggle}>
+      <RosterNums items={[[g.start ?? '—', t('Al salir')], [p.overall, t('En tu partida')], [g.merit, t('Rinde como')]]} />
+      <p className="rt-tip">{line(g)}</p>
+      <ul className="rt-hints">
+        {g.cooled ? <li className="bad">{t('Se ha enfriado: ya no rinde por encima de lo que era.')}</li>
           : g.star ? <li>{mine ? t('Ya es una estrella en tu partida: no lo vendas barato.') : t('Ya es una estrella en tu partida: te pedirán mucho por él.')}</li>
-          : mine ? <li className="pro">{g.edge > 0 ? t('Consérvalo: vale más de lo que dice su media.') : t('Consérvalo: ya tiene la media que merece.')}</li>
-            : g.edge >= 3 ? <li className="pro">{t('Su temporada real está {n} puntos por encima de su media', { n: g.edge })}</li>
+          : mine ? <li className="good">{g.edge > 0 ? t('Consérvalo: vale más de lo que dice su media.') : t('Consérvalo: ya tiene la media que merece.')}</li>
+            : g.edge >= 3 ? <li className="good">{t('Su temporada real está {n} puntos por encima de su media', { n: g.edge })}</li>
               : <li>{t('Su media ya recoge lo que ha hecho: pide un precio acorde')}</li>}
         {g.start === null && <li>{t('No estaba en el juego al salir')}</li>}
-        {!!p.age && p.age <= 25 && <li className="pro">{t('Joven: le quedan años de progresión')}</li>}
-        {!mine && g.fit.reasons.slice(0, 1).map((r) => <li key={r} className={g.fit.tones[0]}>{r}</li>)}
+        {!!p.age && p.age <= 25 && <li className="good">{t('Joven: le quedan años de progresión')}</li>}
+        {!mine && g.fit.reasons.slice(0, 1).map((r) => <li key={r} className={g.fit.tones[0] === 'pro' ? 'good' : g.fit.tones[0] === 'con' ? 'bad' : ''}>{r}</li>)}
       </ul>
-      {action && <div className="row">{action}<small className="muted">{t('Descubierta el {d}', { d: shortDate(g.found) })}</small></div>}
-    </li>
+      {action && <div className="rt-sign">{action}</div>}
+      <p className="rt-note">{t('Descubierta el {d}', { d: shortDate(g.found) })}</p>
+      <RosterMore label={t('Ver y editar su ficha')} onClick={() => onSelect(p)} />
+    </RosterRow>
   );
 }

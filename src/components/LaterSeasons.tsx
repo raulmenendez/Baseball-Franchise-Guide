@@ -1,14 +1,15 @@
 import { GraduationCap } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { thinPositions } from '../advisor';
-import { nickname, teamByAbbr } from '../league';
+import { myTeam, nickname, teamByAbbr } from '../league';
 import { shortDate } from '../schedule';
 import { FREE_AGENT, RETIRED, type Franchise, type LogEntry, type Player } from '../types';
 import { t, tx } from '../i18n';
 import { AdvisorTab } from './Market';
 import PageHead from './PageHead';
 import { TradesTabs } from './RealMoves';
-import TeamBadge from './TeamBadge';
+import { crestOf, RosterBox, RosterHead, RosterHero, RosterMore, RosterPlayer } from './RosterArt';
+import { nobody, useTableTeam } from '../tableTeam';
 
 /**
  * Traspasos, Fichajes, Retiradas and Draft from the second season on. The real league has nothing
@@ -50,18 +51,31 @@ export function SeasonRetirements({ franchise }: { franchise: Franchise }) {
 }
 
 export function SeasonDraft({ franchise, onSelect }: { franchise: Franchise; onSelect: (p: Player) => void }) {
+  const club = useTableTeam(franchise);
+  const me = myTeam(franchise);
   const thin = useMemo(() => thinPositions(franchise).slice(0, 5), [franchise]);
   return (
     <>
       <PageHead icon={GraduationCap} eyebrow={`${t('Temporada')} ${franchise.season} · ${t('Tu liga')}`} title={t('Draft de {n}', { n: franchise.season })} text={t('Desde la segunda temporada los jugadores del draft los crea el juego. Esto es lo que más le falta a tu cantera: a igualdad de nivel, elige estas posiciones.')} />
-      <ol className="card adv-draft">
-        {thin.map(({ position, best }) => (
-          <li key={position}>
-            <span className="pos">{position}</span>
-            {best ? <button className="linkish" onClick={() => onSelect(best)}>{t('Tu mejor joven: {name} ({ovr}, {age} años)', { name: best.name, ovr: best.overall, age: best.age })}</button> : <span>{t('No tienes a nadie de 25 años o menos')}</span>}
-          </li>
-        ))}
-      </ol>
+      {thin[0] && (
+        <RosterHero team={me ? club(me.abbr) : nobody()} big={thin[0].position} kicker={t('Lo que más te falta')} name={thin[0].best?.name ?? t('Nadie de 25 años o menos')}
+          line={thin[0].best ? t('Tu mejor joven: {ovr}, {age} años', { ovr: thin[0].best.overall, age: thin[0].best.age }) : undefined}>
+          {thin[0].best && <RosterMore label={t('Ver y editar su ficha')} onClick={() => onSelect(thin[0].best!)} />}
+        </RosterHero>
+      )}
+      {thin.length > 1 && (
+        <section className="rt-group">
+          <RosterHead title={t('Después')} />
+          <RosterBox>
+            <ul>
+              {thin.slice(1).map(({ position, best }) => (
+                <RosterPlayer key={position} team={me && club(me.abbr)} num={position} name={best?.name ?? t('Nadie de 25 años o menos')} value={best?.overall} onClick={best && (() => onSelect(best))}
+                  sub={best ? `${t('Tu mejor joven')} · ${t('{n} años', { n: best.age })}` : t('Elige a alguien de esta posición')} />
+              ))}
+            </ul>
+          </RosterBox>
+        </section>
+      )}
     </>
   );
 }
@@ -69,17 +83,22 @@ export function SeasonDraft({ franchise, onSelect }: { franchise: Franchise; onS
 const logOf = (f: Franchise, only: (x: LogEntry) => boolean) => (f.log ?? []).filter((x) => x.d.startsWith(String(f.season)) && only(x));
 
 function Moves({ franchise: f, only, title, empty }: { franchise: Franchise; only: (x: LogEntry) => boolean; title: string; empty?: string }) {
+  const club = useTableTeam(f);
   const list = logOf(f, only).reverse();
   const name = (abbr: string) => { const tm = teamByAbbr(f, abbr); return abbr === FREE_AGENT ? t('Agente libre') : abbr === RETIRED ? t('Retirado') : tm ? nickname(tm) : abbr; };
   if (!list.length) return empty ? <p className="muted">{empty}</p> : null;
   return (
-    <section className="card adv-moves">
-      <h3 className="sectiontitle">{title}</h3>
-      <ul>
-        {list.flatMap((x) => x.players.map((p) => (
-          <li key={x.id + p.id}><small className="muted">{shortDate(x.d)}</small><span><b>{p.name}</b> <small className="muted">{p.pos}</small></span><span className="adv-to">{p.to !== FREE_AGENT && p.to !== RETIRED && <TeamBadge team={teamByAbbr(f, p.to)} size="sm" />}{name(p.to)}</span></li>
-        )))}
-      </ul>
+    <section className="rt-group">
+      <RosterHead title={title} />
+      <RosterBox>
+        <ul>
+          {list.flatMap((x) => x.players.map((p) => {
+            const left = p.to === FREE_AGENT || p.to === RETIRED;
+            const team = club(left && p.from !== FREE_AGENT ? p.from : p.to);
+            return <RosterPlayer key={x.id + p.id} team={left && p.from === FREE_AGENT ? nobody() : team} num={crestOf(team)} name={p.name} sub={[p.pos, shortDate(x.d), `${name(p.from)} → ${name(p.to)}`].filter(Boolean).join(' · ')} />;
+          }))}
+        </ul>
+      </RosterBox>
     </section>
   );
 }

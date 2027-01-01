@@ -1,20 +1,23 @@
-import { ChevronLeft, ChevronRight, Users } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Cross, Users } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { findGems, gemsFor, useGems } from '../gems';
 import { OPENING_DAY } from '../schedule';
 import { teamDepth, teamSummary } from '../analysis';
-import { byDivision, myTeam, nickname, teamsOf, type LeagueTeam } from '../league';
-import { headline, leagueStars, type StarMove } from '../stars';
+import { byDivision, myTeam, teamsOf, type LeagueTeam } from '../league';
+import { leagueStars, type StarMove } from '../stars';
 import { norm } from '../realLineups';
-import { depthWithStarters } from '../starters';
+import { NINE, depthWithStarters, isInjured, rosterNine, rotationOf } from '../starters';
+import { useTableTeam } from '../tableTeam';
 import { isFreeAgent, isRetired, levelLabel, teamLabel, type Franchise, type Player } from '../types';
 import { t } from '../i18n';
 import type { Reality, RealPlayer } from '../reality';
 import { rosterPlayers, type RosterFile } from '../rosters';
 import { Pills } from './FilterBar';
+import { Ic } from './Icon';
 import PageHead from './PageHead';
 import { RealityCard } from './RealityMeter';
 import Roster from './Roster';
+import { RosterBox, RosterHead, RosterList, RosterMore, RosterPlayer, RosterRow, RosterSheet, type RosterLine } from './RosterArt';
 import SectionTabs from './SectionTabs';
 import TeamBadge from './TeamBadge';
 import { TeamPositions, TeamStats, weakSpots } from './TeamAnalysis';
@@ -95,6 +98,29 @@ export default function Teams({ franchise, changes, onChange, onOpenMove, onSele
   const step = (n: number) => setTeamId(order[(order.findIndex((x) => x.id === team.id) + n + order.length) % order.length].id);
   const s = stars.find((x) => x.team.id === team.id);
 
+  // Teams unfolded in the list: yours to begin with
+  const [open, setOpen] = useState<string[]>(me ? [me.id] : []);
+  const toggle = (id: string) => setOpen((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  // A team opens from its top, and going back leaves the list where you were.
+  const listScroll = useRef(0);
+  const goTo = (to: 'team' | 'all', id?: string) => {
+    if (id) setTeamId(id);
+    if (to === layout) return;
+    if (to === 'team') listScroll.current = window.scrollY;
+    setLayout(to);
+  };
+  const last = useRef(layout);
+  useEffect(() => {
+    if (last.current === layout) return;
+    last.current = layout;
+    window.scrollTo(0, layout === 'team' ? 0 : listScroll.current);
+  }, [layout]);
+  // The starting and the real rosters have their own starters, without your notes.
+  const shown = useMemo<Franchise>(() => (mode === 'live' ? franchise
+    : { ...franchise, players: [...byTeam].flatMap(([name, list]) => list.map((p) => ({ ...p, team: name === me?.name ? undefined : name }))), injured: {}, setStarters: {}, myLineups: undefined }), [mode, franchise, byTeam, me?.name]);
+  const art = useTableTeam(franchise)(team.abbr);
+  const summary = teamSummary(players);
+
   return (
     <>
       <PageHead icon={Users} eyebrow={`${t('Temporada')} ${franchise.season} · ${mode === 'live' ? t('Tu liga') : mode === 'real' ? t('Liga real') : t('Inicio')}`}
@@ -106,12 +132,12 @@ export default function Teams({ franchise, changes, onChange, onOpenMove, onSele
       <SectionTabs active={layout}>
         <div className="pillrow">
           {file && real && <Pills label={t('Plantillas')} value={mode} onChange={setMode} options={[['start', t('Inicio')], ['live', t('Tu liga')], ['real', t('Real')]]} />}
-          <Pills label={t('Vista')} value={layout} onChange={setLayout} options={[['all', t('Todos los equipos')], ['team', t('Detalle de equipo')]]} />
+          <Pills label={t('Vista')} value={layout} onChange={(v) => goTo(v)} options={[['all', t('Todos los equipos')], ['team', t('Detalle de equipo')]]} />
         </div>
       </SectionTabs>
 
       {layout === 'all' ? (
-        <AllTeams groups={groups} mine={me?.id} dueIn={dueIn} stars={mode === 'live' ? stars : []} playersOf={(x) => byTeam.get(x.name) ?? NONE} onOpen={(id) => { setTeamId(id); setLayout('team'); window.scrollTo(0, 0); }} />
+        <AllTeams franchise={shown} groups={groups} live={mode === 'live'} dueIn={dueIn} playersOf={(x) => byTeam.get(x.name) ?? NONE} open={open} onToggle={toggle} onOpen={(id) => goTo('team', id)} />
       ) : (
         <>
           <div className="teampicker">
@@ -128,8 +154,12 @@ export default function Teams({ franchise, changes, onChange, onOpenMove, onSele
           </div>
           {!mine && <button className="linkish backtomine" onClick={() => setTeamId(me!.id)}>‹ {t('Volver a mi equipo')}</button>}
 
-          {mode !== 'live' ? <ReadOnly franchise={franchise} players={players} real={mode === 'real'} /> : <>
-          {players.length > 0 && <TeamStats players={players} budget={mine ? franchise.budget : undefined} />}
+          <RosterSheet team={art} city={team.name.slice(0, -art.name.length).trim() || t(team.league)}
+            line={[`${t(team.league)} ${t(team.division)}`, t('{n} jugadores', { n: players.length }), summary.avgOvr ? t('Media OVR {n}', { n: summary.avgOvr.toFixed(0) }) : ''].filter(Boolean).join(' · ')}>
+            {mode !== 'live' ? <ReadOnly franchise={franchise} players={players} real={mode === 'real'} /> : players.length > 0 && <TeamStats players={players} budget={mine ? franchise.budget : undefined} />}
+          </RosterSheet>
+
+          {mode === 'live' && <>
 
           <nav className="subtabs" aria-label={team.name}>
             <button className={view === 'players' ? 'active' : ''} aria-pressed={view === 'players'} onClick={() => setView('players')}>{t('Jugadores')}</button>
@@ -159,55 +189,71 @@ function ReadOnly({ franchise, players, real }: { franchise: Franchise; players:
   }, [franchise.players]);
   const me = myTeam(franchise);
   const list = real ? players : [...players].sort((a, b) => Number(b.level === 'MLB') - Number(a.level === 'MLB') || b.overall - a.overall);
-  if (!list.length) return <p className="muted">{t('Sin jugadores')}</p>;
+  if (!list.length) return <p className="rt-body">{t('Sin jugadores')}</p>;
   return (
-    <ul className="card ro">
+    <ul>
       {list.map((p) => {
         const mine = now.get(norm(p.name));
         const away = real && mine && (mine.team ?? me?.name) !== (p.team ?? me?.name) ? teamLabel(mine) : null;
         return (
-          <li key={p.id} className={real ? (away ? 'away' : mine ? 'same' : '') : ''}>
-            <span className="ovr">{p.overall || '—'}</span>
-            <span><b>{p.name}</b><small>{[p.primaryPosition, ...p.secondaryPositions.slice(0, 2)].join('/')}{p.age ? ` · ${t('{n} años', { n: p.age })}` : ''}{p.level !== 'MLB' ? ` · ${levelLabel(p.level)}` : ''}</small></span>
-            {away && <em>{t('en tu liga: {team}', { team: away })}</em>}
-          </li>
+          <RosterPlayer key={p.id} num={p.primaryPosition} name={p.name} value={p.overall || '—'}
+            sub={<>
+              {[[p.primaryPosition, ...p.secondaryPositions.slice(0, 2)].join('/'), p.age ? t('{n} años', { n: p.age }) : '', p.level !== 'MLB' ? levelLabel(p.level) : ''].filter(Boolean).join(' · ')}
+              {away && <span className="rt-warn"> · {t('en tu liga: {team}', { team: away })}</span>}
+            </>} />
         );
       })}
     </ul>
   );
 }
 
-/** The 30 teams by division: average, best player and weak spots; tapping one opens it. */
-function AllTeams({ groups, mine, dueIn, stars, playersOf, onOpen }: {
-  groups: { league: string; division: string; teams: LeagueTeam[] }[]; mine?: string; dueIn: (x: LeagueTeam) => number;
-  stars: ReturnType<typeof leagueStars>; playersOf: (x: LeagueTeam) => Player[]; onOpen: (id: string) => void;
+/** «T. J. McConnell» → «McConnell», «Vladimir Guerrero Jr.» → «Guerrero Jr.» */
+const lastName = (name: string) => name.replace(/^\S+ (?:[A-Z]\. )*/, '');
+const line = (pos: string, p: Player, covers?: Player): RosterLine => ({ id: pos, pos, name: p.name, note: covers && t('por {name}', { name: covers.name }), value: p.overall || '—' });
+
+/** The 30 teams by division: a row each in its colours, which unfolds the nine and the rotation. */
+function AllTeams({ franchise, groups, live, dueIn, playersOf, open, onToggle, onOpen }: {
+  /** Your save, or the same with the rosters shown */
+  franchise: Franchise; groups: { league: string; division: string; teams: LeagueTeam[] }[]; live: boolean; dueIn: (x: LeagueTeam) => number;
+  playersOf: (x: LeagueTeam) => Player[]; open: string[]; onToggle: (id: string) => void; onOpen: (id: string) => void;
 }) {
+  const art = useTableTeam(franchise);
+  const me = myTeam(franchise);
+  const row = (x: LeagueTeam) => {
+    const players = playersOf(x);
+    const key = x.id === me?.id ? undefined : x.name;
+    const { nine, covers } = rosterNine(franchise, key);
+    const { list: rotation, covers: spCovers } = rotationOf(franchise, key);
+    const starters = [...NINE.flatMap((pos) => nine[pos] ?? []), ...rotation];
+    const best = [...new Set(starters)].sort((a, b) => b.overall - a.overall).slice(0, 3);
+    const avg = teamSummary(players).avgOvr;
+    const weak = players.length ? weakSpots(players) : 0;
+    const due = dueIn(x);
+    const hurt = live ? players.filter((p) => isInjured(franchise, p.id)) : [];
+    return (
+      <RosterRow key={x.id} team={art(x.abbr)} open={open.includes(x.id)} onToggle={() => onToggle(x.id)}
+        line={best.map((p) => lastName(p.name)).join(', ') || t('Sin jugadores')}
+        openLine={[t('{n} jugadores', { n: players.length }), players.length > 0 && (weak === 0 ? t('Sin huecos claros') : weak === 1 ? t('1 a reforzar') : t('{n} a reforzar', { n: weak }))].filter(Boolean).join(' · ')}
+        badge={due > 0 ? changesText(due) : undefined} injured={{ n: hurt.length, label: t('Lesionados') }}
+        value={avg > 0 ? avg.toFixed(0) : undefined} valueTitle={t('Media OVR del primer equipo')}>
+        {starters.length > 0 && (
+          <div className="rt-cols">
+            <div><div className="rt-cap">{t('Alineación')}</div><RosterList players={NINE.flatMap((pos) => (nine[pos] ? [line(pos, nine[pos]!, covers[pos])] : []))} /></div>
+            <div><div className="rt-cap">{t('Rotación')}</div><RosterList players={rotation.map((p, i) => line(`SP${i + 1}`, p, spCovers.get(p.id)))} /></div>
+          </div>
+        )}
+        {hurt.length > 0 && <p className="rt-out"><Ic as={Cross} /><b>{t('Lesionados')}:</b> {hurt.map((p) => p.name).join(', ')}</p>}
+        <RosterMore label={t('Plantilla completa y detalles')} onClick={() => onOpen(x.id)} />
+      </RosterRow>
+    );
+  };
   return (
     <>
-      <p className="muted">{t('Toca un equipo para abrirlo. El número es la media OVR de su primer equipo.')}</p>
+      <p className="muted">{t('Toca un equipo para ver sus titulares. El número es la media OVR de su primer equipo.')}</p>
       {groups.map((g) => (
-        <section key={g.league + g.division}>
-          <h2 className="divtitle">{t(g.league)} · {t(g.division)}</h2>
-          <div className="tmgrid">
-            {g.teams.map((x) => {
-              const players = playersOf(x);
-              const avg = teamSummary(players).avgOvr;
-              const best = stars.find((y) => y.team.id === x.id);
-              const star = best && headline(best).star;
-              const weak = players.length ? weakSpots(players) : 0;
-              const due = dueIn(x);
-              return (
-                <button key={x.id} className={`tmcard ${x.id === mine ? 'mine' : ''}`} style={{ borderTopColor: x.color }} onClick={() => onOpen(x.id)}>
-                  <span className="tm-top"><TeamBadge team={x} size="sm" /><b>{nickname(x)}</b>{avg > 0 && <span className="tm-avg">{avg.toFixed(0)}</span>}</span>
-                  {star && <span className="tm-star">{star.name} <small>{star.primaryPosition} · {star.overall}</small></span>}
-                  <span className="tm-foot">
-                    {players.length ? (weak === 0 ? t('Sin huecos claros') : weak === 1 ? t('1 a reforzar') : t('{n} a reforzar', { n: weak })) : t('Sin jugadores')}
-                    {due > 0 && <em> · {changesText(due)}</em>}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        <section key={g.league + g.division} className="rt-group">
+          <RosterHead title={t(g.division)} note={t(g.league)} />
+          <RosterBox>{g.teams.map(row)}</RosterBox>
         </section>
       ))}
     </>

@@ -1,5 +1,5 @@
-import { ArrowLeftRight, Gem as GemIcon, Search, UserPlus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowLeftRight, Gem as GemIcon, PenLine, Search, UserPlus } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { FREE_AGENT, POSITIONS, STRATEGIES, isFreeAgent, isMine, isRetired, teamLabel, type Franchise, type Player, type Position } from '../types';
 import { evaluateTrade, playerValue, rankCandidates, type Fit } from '../market';
 import { depthChart, teamSummary } from '../analysis';
@@ -8,7 +8,8 @@ import { logChange } from '../log';
 import { notify } from '../notices';
 import TradeFromPhoto from './TradeFromPhoto';
 import TeamSelect from './TeamSelect';
-import { myTeam, rivalTeams, type LeagueTeam } from '../league';
+import { myTeam, nickname, rivalTeams, type LeagueTeam } from '../league';
+import { nobody, useClubOf } from '../tableTeam';
 import { t } from '../i18n';
 import Gems, { GemBadge } from './Gems';
 import { findGems, isShining, newGems, useGems, useGemsSeen } from '../gems';
@@ -16,6 +17,7 @@ import Advisor, { Fold } from './Advisor';
 import FilterBar, { Pills } from './FilterBar';
 import Overlay, { CloseButton } from './Overlay';
 import PageHead from './PageHead';
+import { actStyle, longestWord, RosterBox, RosterChips, RosterHero, RosterMore, RosterRow } from './RosterArt';
 import { norm } from '../realLineups';
 import { isFirstSeason, knowsContract } from '../season';
 import { OPENING_DAY } from '../schedule';
@@ -38,14 +40,23 @@ function useSaveGems(franchise: Franchise) {
 
 interface Props { franchise: Franchise; onChange: (f: Franchise) => void; onSelect: (p: Player) => void; onAdd: (team: string) => void }
 
+/** Groups of positions to filter with one tap; the exact one is in the filters. */
+const GROUPS: [string, Position[]][] = [['C', ['C']], ['IF', ['1B', '2B', '3B', 'SS']], ['OF', ['LF', 'CF', 'RF']], ['DH', ['DH']], ['SP', ['SP']], ['RP', ['RP', 'CP']]];
+const inGroup = (l: Fit[], id: string) => { const at = GROUPS.find(([x]) => x === id)?.[1]; return at ? l.filter((f) => at.includes(f.player.primaryPosition)) : l; };
+
 /** Agentes libres: ranked by how much they help your team, following your strategy. Any team can sign them. */
 export function FreeAgents({ franchise, onChange, onSelect, onAdd }: Props) {
   const [pos, setPos] = useState('');
+  const [group, setGroup] = useState('');
   const [query, setQuery] = useState('');
   const fas = useMemo(() => rankCandidates(franchise, franchise.players.filter(isFreeAgent)), [franchise]);
   const { ids } = useSaveGems(franchise);
   const q = norm(query);
-  const shown = atPosition(fas, pos).filter((f) => !q || norm(f.player.name).includes(q));
+  // Signing the last one of a group goes back to everybody
+  const at = group && inGroup(fas, group).length ? group : '';
+  const shown = atPosition(inGroup(fas, at), pos).filter((f) => !q || norm(f.player.name).includes(q));
+  const [best, ...others] = shown;
+  const sign = (f: Fit) => <SignFor key={f.player.id} franchise={franchise} player={f.player} onSign={(team) => signPlayer(franchise, onChange, f.player, team)} onSelect={onSelect} />;
   return (
     <>
       <PageHead icon={UserPlus} eyebrow={`${t('Temporada')} ${franchise.season} · ${t('Tu liga')}`} title={t('Bolsa de agentes libres')} brief
@@ -53,28 +64,49 @@ export function FreeAgents({ franchise, onChange, onSelect, onAdd }: Props) {
       <StrategyBar franchise={franchise} onChange={onChange} />
       <FilterBar query={query} onQuery={setQuery} placeholder={t('Buscar jugador…')} team={null} chips={pos ? [{ label: pos, onRemove: () => setPos('') }] : []}
         count={shown.length === 1 ? t('1 agente libre') : t('{n} agentes libres', { n: shown.length })}>
-        <PosSelect value={pos} onChange={setPos} />
+        <PosSelect value={pos} onChange={(v) => { setPos(v); setGroup(''); }} />
         <button onClick={() => onAdd(FREE_AGENT)}>+ {t('Añadir agente libre')}</button>
       </FilterBar>
-      <FitList key={`${pos}|${q}`} gems={ids} fits={shown} empty={fas.length ? t('Ningún agente libre con estos filtros.') : t('Añade los agentes libres que veas en el juego (a mano, por CSV o con una foto) y te digo cuáles encajan mejor.')}
-        action={(f) => <SignRow franchise={franchise} onSign={(team) => signPlayer(franchise, onChange, f.player, team)} />} onSelect={onSelect} />
+      {fas.length > 0 && (
+        <RosterChips value={at} onPick={(id) => { setGroup(id); setPos(''); }}
+          items={[{ id: '', label: t('Todos'), n: fas.length }, ...GROUPS.map(([id]) => ({ id, label: id, n: inGroup(fas, id).length }))]} />
+      )}
+      {best ? (
+        <>
+          <RosterHero team={nobody()} big={best.player.overall || '—'} kicker={`${t('El que más te ayuda')} · ${best.player.primaryPosition}`}
+            name={best.player.name} longest={longestWord(best.player.name)} line={<>{factsOf(best)} {ids.has(best.player.id) && <GemBadge />}</>}>
+            <Reasons f={best} />
+            {sign(best)}
+          </RosterHero>
+          <FitRows key={`${at}|${pos}|${q}`} franchise={franchise} gems={ids} fits={others} body={sign} />
+        </>
+      ) : <p className="muted">{fas.length ? t('Ningún agente libre con estos filtros.') : t('Añade los agentes libres que veas en el juego (a mano, por CSV o con una foto) y te digo cuáles encajan mejor.')}</p>}
     </>
   );
 }
 
-/** «Fichar» for your team, or for any other of your league. */
-function SignRow({ franchise, onSign }: { franchise: Franchise; onSign: (team?: string) => void }) {
-  const [team, setTeam] = useState('');
+/** «Fichar» for your team with one tap, or for the one you choose. */
+function SignFor({ franchise, player, onSign, onSelect }: { franchise: Franchise; player: Player; onSign: (team?: string) => void; onSelect: (p: Player) => void }) {
+  const [other, setOther] = useState('');
+  const team = rivalTeams(franchise).find((x) => x.name === other) ?? myTeam(franchise);
   return (
-    <div className="signrow">
-      <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label={t('Elige equipo…')}>
-        <option value="">{myTeam(franchise)?.name ?? franchise.team} ({t('Mi equipo')})</option>
-        {rivalTeams(franchise).map((x) => x.name).sort().map((x) => <option key={x}>{x}</option>)}
-      </select>
-      <button className="primary" onClick={() => onSign(team || undefined)}>{t('Fichar')}</button>
-    </div>
+    <>
+      <div className="rt-sign" style={actStyle(team?.color)}>
+        <button onClick={() => onSign(other || undefined)}><PenLine size={15} aria-hidden />{team ? t('Fichar para los {team}', { team: nickname(team) }) : t('Fichar')}</button>
+        <select value={other} onChange={(e) => setOther(e.target.value)} aria-label={t('Equipo que ficha a {name}', { name: player.name })}>
+          <option value="">{t('Otro equipo…')}</option>
+          {rivalTeams(franchise).map((x) => x.name).sort().map((x) => <option key={x}>{x}</option>)}
+        </select>
+      </div>
+      <CardButton player={player} onSelect={onSelect} />
+    </>
   );
 }
+
+/** His card, to see everything or correct it */
+const CardButton = ({ player, onSelect }: { player: Player; onSelect: (p: Player) => void }) => (
+  <RosterMore label={t('Ver y editar su ficha')} onClick={() => onSelect(player)} />
+);
 
 /** Traspasos → Asesor: what to improve and whom to sell, and under it the gems, the players of other teams and a trade of your own. */
 export function AdvisorTab({ franchise, onChange, onSelect, onAdd, open }: Props & { open?: 'trade' }) {
@@ -110,8 +142,12 @@ export function AdvisorTab({ franchise, onChange, onSelect, onAdd, open }: Props
             <PosSelect value={pos} onChange={setPos} />
             <button onClick={() => onAdd(rivalTeams(franchise)[0]?.name ?? 'Otro equipo')}>+ {t('Añadir jugador de otro equipo')}</button>
           </FilterBar>
-          <FitList key={`${pos}|${q}`} gems={ids} fits={shown} empty={t('Añade jugadores de otros equipos que te interesen y te los ordeno por encaje y por lo que costarían.')}
-            action={(f) => <button className="primary" onClick={() => ask(f.player)}>{t('Preparar este traspaso')}</button>} onSelect={onSelect} />
+          {shown.length ? <FitRows key={`${pos}|${q}`} franchise={franchise} gems={ids} fits={shown} body={(f) => (
+            <>
+              <div className="rt-sign" style={actStyle(myTeam(franchise)?.color)}><button onClick={() => ask(f.player)}>{t('Preparar este traspaso')}</button></div>
+              <CardButton player={f.player} onSelect={onSelect} />
+            </>
+          )} /> : <p className="muted">{t('Añade jugadores de otros equipos que te interesen y te los ordeno por encaje y por lo que costarían.')}</p>}
         </Fold>
         <button className="fold foldbtn" onClick={() => setTrading(true)}><ArrowLeftRight size={16} aria-hidden /><span>{t('Evaluar un traspaso tuyo')}</span>{give.length + get.length > 0 && <em>{t('a medias')}</em>}</button>
       </Advisor>
@@ -153,30 +189,39 @@ function StrategyBar({ franchise, onChange }: { franchise: Franchise; onChange: 
   );
 }
 
+const factsOf = (f: Fit) => [[f.player.primaryPosition, ...f.player.secondaryPositions].join('/'), f.player.age ? t('{n} años', { n: f.player.age }) : '', f.player.potential ? `pot ${f.player.potential}` : ''].filter(Boolean).join(' · ');
+/** Why he suits you or not, and what he costs */
+const Reasons = ({ f }: { f: Fit }) => (
+  <>
+    <p className="rt-tip">{knowsContract(f.player) ? `${f.cost.toFixed(1)} ${t('M$/año')}` : t('Contrato sin apuntar')}{f.player.contract.yearsLeft ? ` · ${t('{n} años', { n: f.player.contract.yearsLeft })}` : ''} · {t('valor')} {f.value.toFixed(0)}</p>
+    <ul className="rt-hints">{f.reasons.map((r, j) => <li key={r} className={f.tones[j] === 'pro' ? 'good' : f.tones[j] === 'con' ? 'bad' : ''}>{r}</li>)}</ul>
+  </>
+);
+
 const PAGE = 30;
-function FitList({ fits, gems, empty, action, onSelect }: { fits: Fit[]; gems: Set<string>; empty: string; action: (f: Fit) => JSX.Element; onSelect: (p: Player) => void }) {
+/** Players by how much they would help you: a row each, in the colours of their team, that unfolds why and what to do. */
+function FitRows({ franchise, fits, gems, body }: { franchise: Franchise; fits: Fit[]; gems: Set<string>; body: (f: Fit) => ReactNode }) {
   const [shown, setShown] = useState(PAGE);
-  if (!fits.length) return <p className="muted">{empty}</p>;
+  const [open, setOpen] = useState('');
+  const club = useClubOf(franchise);
+  if (!fits.length) return null;
   return (
     <>
-    <ul className="fits">
-      {fits.slice(0, shown).map((f, i) => (
-        <li key={f.player.id} className={`card fit ${f.gain > 0 ? 'helps' : ''}`}>
-          <div className="fithead" onClick={() => onSelect(f.player)}>
-            <span className="rank">{i + 1}</span>
-            <span className="ovr big">{f.player.overall || '—'}</span>
-            <div>
-              <strong>{f.player.name}</strong> {gems.has(f.player.id) && <GemBadge />}
-              <div className="muted">{f.player.primaryPosition}{f.player.secondaryPositions.length ? `/${f.player.secondaryPositions.join('/')}` : ''} · {t('{n} años', { n: f.player.age })} · pot {f.player.potential ?? '–'} · {teamLabel(f.player)}</div>
-              <div className="muted">{knowsContract(f.player) ? `${f.cost.toFixed(1)} ${t('M$/año')}` : t('Contrato sin apuntar')}{f.player.contract.yearsLeft ? ` · ${t('{n} años', { n: f.player.contract.yearsLeft })}` : ''} · {t('valor')} {f.value.toFixed(0)}</div>
-            </div>
-          </div>
-          <ul className="reasons">{f.reasons.map((r, j) => <li key={r} className={f.tones[j]}>{r}</li>)}</ul>
-          <div className="row">{action(f)}</div>
-        </li>
-      ))}
-    </ul>
-    {fits.length > shown && <button className="more" onClick={() => setShown(shown + PAGE)}>{t('Ver más')}</button>}
+      <RosterBox>
+        {fits.slice(0, shown).map((f) => {
+          const team = club(f.player);
+          const facts = factsOf(f);
+          return (
+            <RosterRow key={f.player.id} team={{ ...team, ...(isFreeAgent(f.player) && { abbr: f.player.primaryPosition }), name: f.player.name }} line={facts} openLine={isFreeAgent(f.player) ? facts : `${team.name} · ${facts}`}
+              mark={gems.has(f.player.id) && <GemBadge />} gain={f.gain >= 1 ? `+${Math.round(f.gain)}` : undefined} gainTitle={t('Lo que gana tu equipo')}
+              value={f.player.overall || '—'} open={open === f.player.id} onToggle={() => setOpen(open === f.player.id ? '' : f.player.id)}>
+              <Reasons f={f} />
+              {body(f)}
+            </RosterRow>
+          );
+        })}
+      </RosterBox>
+      {fits.length > shown && <button className="rt-more" onClick={() => setShown(shown + PAGE)}>{t('Ver más')}</button>}
     </>
   );
 }

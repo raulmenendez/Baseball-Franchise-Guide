@@ -1,13 +1,16 @@
-import { ArrowLeftRight, Camera, ChevronDown, ChevronRight, FileSignature, PenLine, Pencil, Target, TrendingDown, Users, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, Camera, ChevronDown, Pencil, Users, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { advise, type Advice, type Need, type Option } from '../advisor';
-import { nickname, type LeagueTeam } from '../league';
+import { advise, type Advice, type Option } from '../advisor';
+import { myTeam, nickname, type LeagueTeam } from '../league';
+import { nobody, useTableTeam } from '../tableTeam';
 import { useSchedule } from '../mySchedule';
 import { isFirstSeason, knowsContract } from '../season';
 import { isMine, type Franchise, type Player } from '../types';
 import { getLang, t } from '../i18n';
 import { Ic } from './Icon';
+import { actStyle, crestOf, longestWord, RosterBox, RosterHead, RosterHero, RosterList, RosterMore, RosterPlayer, RosterRow } from './RosterArt';
 import SyncPhotos from './SyncPhotos';
+import type { TableTeam } from './TableArt';
 import TeamBadge from './TeamBadge';
 
 export const useAdvice = (franchise: Franchise): Advice => useMemo(() => advise(franchise), [franchise]);
@@ -45,51 +48,86 @@ export function Fold({ icon: Icon, title, badge, start = false, onOpen, children
 export default function Advisor({ franchise, onChange, onSelect, onSign, onTrade, children }: Props & { children?: ReactNode }) {
   const a = useAdvice(franchise);
   const first = isFirstSeason(franchise);
+  const art = useTableTeam(franchise);
+  const my = myTeam(franchise);
+  const me = my ? art(my.abbr) : nobody();
+  const [open, setOpen] = useState('');
+  const toggle = (id: string) => setOpen((v) => (v === id ? '' : id));
   const mine = useMemo(() => franchise.players.filter(isMine).sort((x, y) => Number(y.level === 'MLB') - Number(x.level === 'MLB') || y.overall - x.overall), [franchise.players]);
   if (!a.needs.length && !a.sales.length && !franchise.players.some((p) => !p.team)) {
     return <p className="muted">{t('Añade jugadores o impórtalos desde el menú, en Datos y liga, para ver el análisis del equipo.')}</p>;
   }
+  // In large, the best option for the first position to improve
+  const leadNeed = a.needs.find((n) => n.options.length);
+  const lead = leadNeed?.options[0];
+  const actions = { mine: me, onSelect, onSign, onTrade };
   return (
     <div className="advisor">
       {!first && <Freshness franchise={franchise} onChange={onChange} a={a} />}
-      <h2><Ic as={Target} />{t('Qué reforzar primero')}</h2>
       {!a.needs.length && <p className="muted">{t('Ninguna posición por debajo de la liga y nadie al alcance que te mejore. Prueba otra estrategia.')}</p>}
-      {a.needs.map((n, i) => <NeedCard key={n.position} n={n} place={i + 1} open={i < 2} onSelect={onSelect} onSign={onSign} onTrade={onTrade} />)}
+      {lead && leadNeed && (
+        <RosterHero team={lead.kind === 'free' ? nobody() : art(lead.team.abbr)} big={lead.player.overall} kicker={`${t('Tu mejor fichaje')} · ${leadNeed.position}`}
+          name={lead.player.name} longest={longestWord(lead.player.name)} line={`${who(lead)} · ${gainText(lead)} OVR`}>
+          <p className="rt-tip">{line(lead.player)}</p>
+          <OptionBody o={lead} {...actions} />
+        </RosterHero>
+      )}
+      {a.needs.map((n) => (
+        <section key={n.position} className="rt-group">
+          <RosterHead title={n.position} note={n.urgent ? (n === leadNeed ? t('Lo primero') : t('A reforzar')) : t('Mejorable')} />
+          <RosterBox>
+            <div className="rt-why">
+              <strong>{n.starters.length === 0 ? t('Sin titular') : n.starters.length > 1 ? t('{n} titulares, media {x}', { n: n.starters.length, x: n.level.toFixed(0) }) : `${n.starters[0].name} · ${n.level.toFixed(0)}`}</strong>
+              <small>{t('{r}.º de {of} en la liga · media {x}', { r: n.rank, of: n.of, x: n.league.toFixed(0) })}</small>
+              {n.reasons.length > 0 && <ul className="rt-hints">{n.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+              {!n.options.length && <p>{t('No veo a nadie a tu alcance que mejore esta posición con lo que tienes para ofrecer.')}</p>}
+            </div>
+            {n.options.filter((o) => o !== lead).map((o) => {
+              const id = `${n.position}-${o.player.id}`;
+              return (
+                <RosterRow key={id} team={{ ...(o.kind === 'free' ? nobody(t('LIBRE')) : art(o.team.abbr)), name: o.player.name }} line={`${who(o)} · ${line(o.player)}`} openLine={who(o)}
+                  gain={gainText(o)} gainTitle={t('Lo que gana tu equipo')} value={o.player.overall} open={open === id} onToggle={() => toggle(id)}>
+                  <p className="rt-tip">{line(o.player)}</p>
+                  <OptionBody o={o} {...actions} />
+                </RosterRow>
+              );
+            })}
+          </RosterBox>
+        </section>
+      ))}
 
       {a.sales.length > 0 && (
-        <>
-          <h2><Ic as={TrendingDown} />{t('A quién puedes vender')}</h2>
-          <ul className="fits">
-            {a.sales.map(({ player: p, reason, teams }) => (
-              <li key={p.id} className="card adv-opt">
-                <PlayerLine p={p} onSelect={onSelect} />
-                <p>{reason}</p>
-                <div className="adv-chips">
-                  <span className="muted">{t('Mejoraría a:')}</span>
-                  {teams.map((x) => (
-                    <button key={x.id} onClick={() => onTrade([p], [], x)} aria-label={t('Preparar traspaso con {team}', { team: x.name })}>
-                      <TeamBadge team={x} size="sm" />{x.abbr}<ArrowLeftRight size={14} aria-hidden />
-                    </button>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
+        <section className="rt-group">
+          <RosterHead title={t('A quién puedes vender')} />
+          <RosterBox>
+            {a.sales.map(({ player: p, reason, teams }) => {
+              const id = `sale-${p.id}`;
+              return (
+                <RosterRow key={id} team={{ ...me, logo: undefined, abbr: p.primaryPosition, name: p.name }} line={reason} openLine={line(p)} value={p.overall} open={open === id} onToggle={() => toggle(id)}>
+                  <p className="rt-tip">{reason}</p>
+                  <div className="adv-chips">
+                    <span className="muted">{t('Mejoraría a:')}</span>
+                    {teams.map((x) => (
+                      <button key={x.id} onClick={() => onTrade([p], [], x)} aria-label={t('Preparar traspaso con {team}', { team: x.name })}>
+                        <TeamBadge team={x} size="sm" />{x.abbr}<ArrowLeftRight size={14} aria-hidden />
+                      </button>
+                    ))}
+                  </div>
+                  <RosterMore label={t('Ver y editar su ficha')} onClick={() => onSelect(p)} />
+                </RosterRow>
+              );
+            })}
+          </RosterBox>
+        </section>
       )}
 
       {a.renewals.length > 0 && (
-        <>
-          <h2><Ic as={FileSignature} />{t('Contratos que acaban')}</h2>
-          <ul className="fits card">
-            {a.renewals.map(({ player: p, keep, reason }) => (
-              <li key={p.id} className="adv-renew">
-                <PlayerLine p={p} onSelect={onSelect} />
-                <p className={keep ? 'pro' : 'con'}>{reason}</p>
-              </li>
-            ))}
-          </ul>
-        </>
+        <section className="rt-group">
+          <RosterHead title={t('Contratos que acaban')} />
+          <RosterBox>
+            <ul>{a.renewals.map(({ player: p, keep, reason }) => <PlayerLine key={p.id} p={p} team={me} onSelect={onSelect}><span className={`rt-say ${keep ? 'good' : 'bad'}`}>{reason}</span></PlayerLine>)}</ul>
+          </RosterBox>
+        </section>
       )}
 
       {children}
@@ -97,7 +135,7 @@ export default function Advisor({ franchise, onChange, onSelect, onSign, onTrade
       <Fold icon={Users} title={t('Afina los datos de tu plantilla')}>
         <p className="muted">{t('Toca un jugador para poner su OVR, salario y años según tu juego. Cuantos más pongas, mejores consejos.')}</p>
         {first && <Freshness franchise={franchise} onChange={onChange} a={a} />}
-        <ul className="adv-mine">{mine.map((p) => <li key={p.id}><PlayerLine p={p} onSelect={onSelect} /></li>)}</ul>
+        <RosterBox><ul>{mine.map((p) => <PlayerLine key={p.id} p={p} team={me} onSelect={onSelect} />)}</ul></RosterBox>
       </Fold>
 
       <details className="gem-how">
@@ -110,63 +148,39 @@ export default function Advisor({ franchise, onChange, onSelect, onSign, onTrade
   );
 }
 
-function NeedCard({ n, place, open: startOpen, onSelect, onSign, onTrade }: { n: Need; place: number; open: boolean } & Pick<Props, 'onSelect' | 'onSign' | 'onTrade'>) {
-  const [open, setOpen] = useState(startOpen);
-  const many = n.starters.length > 1;
+const who = (o: Option) => (o.kind === 'free' ? t('Agente libre') : nickname(o.team));
+const gainText = (o: Option) => `+${Math.max(1, Math.round(o.gain))}`;
+
+/** What to offer for him, what to bear in mind and the button to do it. */
+function OptionBody({ o, mine, onSelect, onSign, onTrade }: { o: Option; /** Your team, for the colours */ mine: TableTeam } & Pick<Props, 'onSelect' | 'onSign' | 'onTrade'>) {
   return (
-    <section className={`card adv-need ${n.urgent ? 'urgent' : ''}`}>
-      <button className="adv-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="pos">{n.position}</span>
-        <span className="adv-title">
-          <b>{n.starters.length === 0 ? t('Sin titular') : many ? t('{n} titulares, media {x}', { n: n.starters.length, x: n.level.toFixed(0) }) : `${n.starters[0].name} · ${n.level.toFixed(0)}`}</b>
-          <small>{t('{r}.º de {of} en la liga · media {x}', { r: n.rank, of: n.of, x: n.league.toFixed(0) })}</small>
-        </span>
-        <span className={`adv-tag ${n.urgent ? 'urgent' : ''}`}>{n.urgent ? (place === 1 ? t('Lo primero') : t('A reforzar')) : t('Mejorable')}</span>
-        <ChevronDown size={18} className={open ? 'flip' : ''} aria-hidden />
-      </button>
-      {open && (
+    <>
+      {o.kind === 'trade' && (
         <>
-          {n.reasons.length > 0 && <ul className="reasons">{n.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
-          {!n.options.length && <p className="muted">{t('No veo a nadie a tu alcance que mejore esta posición con lo que tienes para ofrecer.')}</p>}
-          {n.options.map((o) => <OptionRow key={o.player.id} o={o} onSelect={onSelect} onSign={onSign} onTrade={onTrade} />)}
+          <div className="rt-cap">{t('Ofrece')}</div>
+          <RosterList team={mine} players={o.offer.map((p) => ({ id: p.id, pos: p.primaryPosition, name: p.name, extra: [years(p), p.level !== 'MLB' && p.level].filter(Boolean).join(' · ') || undefined, value: p.overall, onClick: () => onSelect(p) }))} />
+          {[...o.offer, o.player].every(knowsContract) && <p className="rt-note">{t('Salarios: das {a} M$, recibes {b} M$', { a: money(payroll(o.offer)), b: money(o.player.contract.salary) })}</p>}
         </>
       )}
-    </section>
-  );
-}
-
-function OptionRow({ o, onSelect, onSign, onTrade }: { o: Option } & Pick<Props, 'onSelect' | 'onSign' | 'onTrade'>) {
-  return (
-    <div className="adv-opt">
-      <div className="adv-kind">
-        {o.kind === 'free' ? <><Ic as={PenLine} />{t('Agente libre')}</> : <><TeamBadge team={o.team} size="sm" /> {t('Traspaso con {team}', { team: o.team.name })}</>}
-        <em title={t('Lo que gana tu equipo')}>+{Math.max(1, Math.round(o.gain))} OVR</em>
-      </div>
-      <PlayerLine p={o.player} onSelect={onSelect} />
-      {o.kind === 'trade' && (
-        <div className="adv-offer">
-          <small>{t('Ofrece')}</small>
-          {o.offer.map((p) => <button key={p.id} onClick={() => onSelect(p)}><b>{p.overall}</b> {p.name} <span>{p.primaryPosition}{p.age ? ` · ${p.age}${t('a')}` : ''}{p.level !== 'MLB' ? ` · ${p.level}` : ''}</span></button>)}
-          {[...o.offer, o.player].every(knowsContract) && <p>{t('Salarios: das {a} M$, recibes {b} M$', { a: money(payroll(o.offer)), b: money(o.player.contract.salary) })}</p>}
-        </div>
-      )}
       {(o.notes.length > 0 || o.stale) && (
-        <ul className="reasons">
+        <ul className="rt-hints">
           {o.notes.map((x) => <li key={x}>{x}</li>)}
-          {o.stale && <li className="con">{t('Sin confirmar esta temporada: comprueba en el juego su media y su equipo.')}</li>}
+          {o.stale && <li className="bad">{t('Sin confirmar esta temporada: comprueba en el juego su media y su equipo.')}</li>}
         </ul>
       )}
-      <div className="row">
+      <div className="rt-sign" style={actStyle(mine.color)}>
         {o.kind === 'free'
-          ? <button className="primary" onClick={() => onSign(o.player)}>{t('Fichar')}</button>
-          : <button className="primary" onClick={() => onTrade(o.offer, [o.player], o.team)}>{t('Preparar este traspaso')}</button>}
+          ? <button onClick={() => onSign(o.player)}>{t('Fichar para los {team}', { team: mine.name })}</button>
+          : <button onClick={() => onTrade(o.offer, [o.player], o.team)}>{t('Preparar este traspaso')}</button>}
+        <button className="second" onClick={() => onSelect(o.player)}><Pencil size={14} aria-hidden />{t('Ver ficha')}</button>
       </div>
-    </div>
+    </>
   );
 }
 
-const PlayerLine = ({ p, onSelect }: { p: Player; onSelect: (p: Player) => void }) => (
-  <button className="adv-player" onClick={() => onSelect(p)}><span className="ovr">{p.overall}</span><span><b>{p.name}</b><small>{line(p)}</small></span><Pencil size={14} aria-hidden /></button>
+/** One of your players; the whole row opens his card. */
+const PlayerLine = ({ p, team, onSelect, children }: { p: Player; team: TableTeam; onSelect: (p: Player) => void; children?: ReactNode }) => (
+  <RosterPlayer team={team} num={p.primaryPosition} name={p.name} sub={<>{line(p)}{children}</>} value={p.overall || '—'} onClick={() => onSelect(p)}><Pencil size={14} aria-hidden /></RosterPlayer>
 );
 
 const Teams = ({ teams }: { teams: LeagueTeam[] }) => <span className="adv-teams">{teams.map((x) => <span key={x.id}><TeamBadge team={x} size="sm" />{nickname(x)}</span>)}</span>;
@@ -202,25 +216,27 @@ function Freshness({ franchise, onChange, a }: { franchise: Franchise; onChange:
 /** Agenda: the first positions to improve and the best option for each, one tap from the advisor. */
 export function AdvisorCard({ franchise, onOpen }: { franchise: Franchise; onOpen: () => void }) {
   const a = useAdvice(franchise);
+  const art = useTableTeam(franchise);
   const top = a.needs.filter((n) => n.options.length).slice(0, 3);
   if (!top.length) return null;
   return (
-    <section className="card adv-card">
-      <h2><Ic as={Target} />{t('Qué reforzar primero')}</h2>
-      <ul>
-        {top.map((n) => {
-          const o = n.options[0];
-          return (
-            <li key={n.position}>
-              <span className="pos">{n.position}</span>
-              <span><b>{o.player.name} · {o.player.overall}</b><small>{o.kind === 'free' ? t('Agente libre') : t('Traspaso con {team}', { team: nickname(o.team) })}</small></span>
-              {o.kind === 'trade' && <TeamBadge team={o.team} size="sm" />}
-              <em title={t('Lo que gana tu equipo')}>+{Math.max(1, Math.round(o.gain))}</em>
-            </li>
-          );
-        })}
-      </ul>
-      <button className="adv-open" onClick={onOpen}>{t('Abrir el asesor de fichajes')}<ChevronRight size={16} aria-hidden /></button>
+    <section className="rt-group">
+      <RosterHead title={t('Qué reforzar primero')} />
+      <RosterBox>
+        <ul>
+          {top.map((n) => {
+            const o = n.options[0];
+            const from = o.kind === 'free' ? undefined : art(o.team.abbr);
+            return (
+              <RosterPlayer key={n.position} team={from ?? nobody()} num={from ? crestOf(from) : <small>{t('LIBRE')}</small>} name={o.player.name} value={o.player.overall}
+                sub={`${n.position} · ${from ? t('Traspaso con {team}', { team: from.name }) : t('Agente libre')}`}>
+                <span className="rt-gain" title={t('Lo que gana tu equipo')}>{gainText(o)}</span>
+              </RosterPlayer>
+            );
+          })}
+        </ul>
+        <RosterMore label={t('Abrir el asesor de fichajes')} onClick={onOpen} />
+      </RosterBox>
     </section>
   );
 }

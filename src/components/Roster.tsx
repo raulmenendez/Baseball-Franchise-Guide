@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { LEVELS, levelLabel, POSITIONS, type Franchise, type Player } from '../types';
 import { Camera, Cross, MoreHorizontal, Star } from 'lucide-react';
 import { t } from '../i18n';
 import { MAX_FRANCHISE, toggleFranchise, type TeamStars } from '../stars';
 import { NINE, isInjured, resetStarters, rosterNine, rotationOf, setStartersOf } from '../starters';
+import { useClubOf } from '../tableTeam';
 import { Ic } from './Icon';
+import { RosterBox, RosterPlayer, RosterSection } from './RosterArt';
+import { inkOn, isHex } from './SeasonMonth';
 import StarterSheet from './StarterSheet';
 
 type SortKey = 'overall' | 'age' | 'name' | 'salary' | 'years';
@@ -45,6 +48,33 @@ export default function Roster({ franchise, team, players, stars, onChange, onSe
     return r.sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'age' ? val(a) - val(b) : val(b) - val(a)));
   }, [players, level, pos, q, sort]);
 
+  // As the list opens: who starts first, in order, and then the others
+  const plain = !pos && !q && sort === 'overall' && (!level || level === 'MLB');
+  const spotOrder = [...NINE, 'SP1', 'SP2', 'SP3', 'SP4', 'SP5'] as string[];
+  const inNine = (p: Player) => NINE.includes(role(p).spot as (typeof NINE)[number]);
+  const bySpot = (l: Player[]) => [...l].sort((a, b) => spotOrder.indexOf(role(a).spot!) - spotOrder.indexOf(role(b).spot!));
+  const groups = (plain ? [
+    { title: t('Alineación'), list: bySpot(list.filter(inNine)) },
+    { title: t('Rotación'), list: bySpot(list.filter((p) => role(p).spot && !inNine(p))) },
+    { title: t('Banquillo y bullpen'), list: list.filter((p) => !role(p).spot) },
+  ] : [{ title: '', list }]).filter((g) => g.list.length);
+  const club = useClubOf(franchise)({ team } as Player);
+  const colors = { '--c': club.color, '--c2': club.color2, '--on': inkOn(isHex(club.color) ? club.color : '#334155') } as CSSProperties;
+  const row = (p: Player) => {
+    const r = role(p);
+    return (
+      <RosterPlayer key={p.id} num={(plain && r.spot) || p.primaryPosition} name={p.name} value={p.overall || '—'} onClick={() => onSelect(p)}
+        sub={<>
+          {[[p.primaryPosition, ...p.secondaryPositions].join('/'), p.age ? t('{n} años', { n: p.age }) : '', p.potential ? `Pot ${p.potential}` : '',
+            p.contract.salary > 0 ? `${p.contract.salary.toFixed(1)} M$` : '', p.contract.yearsLeft > 0 ? t('contrato: {n}', { n: p.contract.yearsLeft }) : '', p.level !== 'MLB' ? p.level : ''].filter(Boolean).join(' · ')}
+          <Role {...r} />
+        </>}>
+        {stars && p.overall > 0 && <StarToggle on={stars.franchise.includes(p)} full={stars.franchise.length >= MAX_FRANCHISE} name={p.name} onClick={() => onChange(toggleFranchise(franchise, stars, p))} />}
+        <button className="rt-dots" aria-label={t('Lesión y titulares: {name}', { name: p.name })} onClick={() => setActing(p)}><MoreHorizontal size={20} aria-hidden /></button>
+      </RosterPlayer>
+    );
+  };
+
   return (
     <>
       <div className="filters">
@@ -76,25 +106,14 @@ export default function Roster({ franchise, team, players, stars, onChange, onSe
           {changed && <p>{t('Has cambiado titulares a mano.')} <button className="linkish" onClick={() => onChange(resetStarters(franchise, team))}>{t('Volver a los automáticos')}</button></p>}
         </div>
       )}
-      <table className="roster">
-        <thead>
-          <tr><th>OVR</th><th>{t('Nombre')}</th><th>Pos</th><th>{t('Edad')}</th><th>Pot</th><th>{t('Salario')}</th><th>{t('Años')}</th><th><span className="sr-only">{t('Acciones')}</span></th></tr>
-        </thead>
-        <tbody>
-          {list.map((p) => (
-            <tr key={p.id} onClick={() => onSelect(p)}>
-              <td className="ovr">{p.overall || '—'}</td>
-              <td>{stars && p.overall > 0 && <StarToggle on={stars.franchise.includes(p)} full={stars.franchise.length >= MAX_FRANCHISE} name={p.name} onClick={() => onChange(toggleFranchise(franchise, stars, p))} />}{p.name}{p.level !== 'MLB' && <span className="muted"> · {p.level}</span>}<Role {...role(p)} /></td>
-              <td>{p.primaryPosition}{p.secondaryPositions.length ? <span className="muted">/{p.secondaryPositions.join('/')}</span> : null}</td>
-              <td>{p.age}</td>
-              <td>{p.potential ?? '–'}</td>
-              <td>{p.contract.salary.toFixed(1)}</td>
-              <td>{p.contract.yearsLeft}</td>
-              <td className="stt-cell"><button className="stt-more" aria-label={t('Lesión y titulares: {name}', { name: p.name })} onClick={(e) => { e.stopPropagation(); setActing(p); }}><MoreHorizontal size={20} aria-hidden /></button></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <RosterBox>
+        {groups.map((g) => (
+          <div key={g.title} style={colors}>
+            {g.title && <RosterSection>{g.title}</RosterSection>}
+            <ul>{g.list.map(row)}</ul>
+          </div>
+        ))}
+      </RosterBox>
       {acting && <StarterSheet franchise={franchise} player={acting} onChange={onChange} onEdit={() => { setActing(null); onSelect(acting); }} onClose={() => setActing(null)} />}
     </>
   );
@@ -110,7 +129,7 @@ function Role({ spot, covers, out, sub }: { spot?: string; covers?: Player; out:
 /** Marks the franchise players of the team shown, without opening the player. */
 function StarToggle({ on, full, name, onClick }: { on: boolean; full: boolean; name: string; onClick: () => void }) {
   return (
-    <button className="str-pick" aria-pressed={on} disabled={!on && full} aria-label={t('Jugador franquicia: {name}', { name })} onClick={(e) => { e.stopPropagation(); onClick(); }}>
+    <button className="str-pick" aria-pressed={on} disabled={!on && full} aria-label={t('Jugador franquicia: {name}', { name })} onClick={onClick}>
       <Star size={16} aria-hidden />
     </button>
   );

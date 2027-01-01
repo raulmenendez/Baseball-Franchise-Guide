@@ -1,31 +1,29 @@
 import { Cross } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { isInjured } from '../starters';
 import { Ic } from './Icon';
 import { teamLabel, type Franchise, type Player } from '../types';
 import { teamDepth, teamSummary, SLOTS, type PositionDepth } from '../analysis';
 import type { Gem } from '../gems';
 import { GemBadge } from './Gems';
+import { RosterNums } from './RosterArt';
 import { t } from '../i18n';
 
-/** Numbers of a team at a glance. `budget` only exists for yours. */
+/** Numbers of a team at a glance, inside its sheet. `budget` only exists for yours. */
 export function TeamStats({ players, budget }: { players: Player[]; budget?: number }) {
   const s = teamSummary(players);
+  const over = !!budget && s.payroll > budget;
   return (
-    <section className="stats teamstats">
-      <Stat label={t('Primer equipo')} value={`${s.mlbCount}/26`} />
-      <Stat label={t('Media OVR')} value={s.avgOvr ? s.avgOvr.toFixed(1) : '—'} />
-      <Stat label={t('Edad media')} value={s.avgAge ? s.avgAge.toFixed(1) : '—'} />
-      {/* Contracts come from a photo or by hand: without them there is nothing to add up */}
-      {s.contracts && <>
-        <Stat
-          label={t('Nómina')}
-          value={`${s.payroll.toFixed(1)} M$`}
-          sub={budget ? t('de {n} M$', { n: budget }) : undefined}
-          warn={!!budget && s.payroll > budget}
-        />
-        <Stat label={t('Contratos que acaban')} value={String(s.expiring)} />
-      </>}
-    </section>
+    <RosterNums items={[
+      [`${s.mlbCount}/26`, t('Primer equipo')],
+      [s.avgOvr ? s.avgOvr.toFixed(1) : '—', t('Media OVR')],
+      [s.avgAge ? s.avgAge.toFixed(1) : '—', t('Edad media')],
+      // Contracts come from a photo or by hand: without them there is nothing to add up
+      ...(s.contracts ? [
+        [<span className={over ? 'rt-warn' : ''}>{s.payroll.toFixed(0)}</span>, budget ? t('M$ de {n}', { n: budget }) : t('M$ de nómina')],
+        [s.expiring, t('Acaban')],
+      ] as [ReactNode, string][] : []),
+    ]} />
   );
 }
 
@@ -73,12 +71,3 @@ export function TeamPositions({ franchise, depth, gemsAt, onSelect }: { franchis
 }
 
 export const weakSpots = (players: Player[]) => teamDepth(players).filter((d) => d.flags.length).length;
-
-function Stat({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) {
-  return (
-    <div className={`stat ${warn ? 'warn' : ''}`}>
-      <span className="value">{value}</span>
-      <span className="label">{label}{sub ? ` ${sub}` : ''}</span>
-    </div>
-  );
-}

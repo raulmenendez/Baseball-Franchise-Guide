@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Check, ChevronRight, History, Pencil, Trophy, UserMinus } from 'lucide-react';
+import { ArrowLeftRight, ChevronRight, History, Pencil, Trophy, UserMinus } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { verdictOf } from '../board';
@@ -16,9 +16,10 @@ import { t } from '../i18n';
 import { CloseSeasonSheet } from './CloseSeason';
 import Overlay, { CloseButton } from './Overlay';
 import PageHead from './PageHead';
-import TeamBadge from './TeamBadge';
 import FranchiseTotals from './FranchiseTotals';
+import { useTableTeam } from '../tableTeam';
 import { VerdictCard } from './Board';
+import { RosterBox, RosterDuel, RosterHead, RosterHero, RosterPlayer, actStyle, type DuelSide } from './RosterArt';
 
 /** Words for how a season ended. */
 export function outcomeText(f: Franchise) {
@@ -76,15 +77,22 @@ export default function Seasons({ franchise: f, onChange, moves, index, onOpenTr
   const [open, setOpen] = useState<number | null>(null);
   const [closing, setClosing] = useState<number | null>(null);
   const shown = rows?.find((r) => r.season === open);
+  const active = rows?.find((r) => r.active);
+  const past = (rows ?? []).filter((r) => !r.active).reverse();
   return (
     <div className="ag-full">
       <PageHead icon={History} eyebrow={myTeam(f)?.name ?? f.team} title={t('Historia de tu partida')} text={t('Lo que pasó en tu liga y lo que pasó de verdad, temporada a temporada.')} />
-      {rows && <FranchiseTotals franchise={f} rows={rows} />}
-      {rows?.some((r) => r.closed) && <h2 className="se-h">{t('Temporada a temporada')}</h2>}
       {!rows ? <p className="muted">{t('Cargando calendario…')}</p> : (
-        <ol className="se-list">
-          {[...rows].reverse().map((r) => <li key={r.season}><SeasonCard f={f} row={r} onOpen={() => setOpen(r.season)} onClose={() => setClosing(r.season)} /></li>)}
-        </ol>
+        <div className="rt-stack">
+          {active && <SeasonCard f={f} row={active} onOpen={() => setOpen(active.season)} onClose={() => setClosing(active.season)} />}
+          {past.length > 0 && (
+            <>
+              <RosterHead title={t('Temporada a temporada')} />
+              <RosterBox><ul>{past.map((r) => <PastRow key={r.season} f={f} row={r} onOpen={() => setOpen(r.season)} onClose={() => setClosing(r.season)} />)}</ul></RosterBox>
+            </>
+          )}
+          <FranchiseTotals franchise={f} rows={rows} />
+        </div>
       )}
       {shown && <SeasonFile f={f} row={shown} onClose={() => setOpen(null)} onTrades={onOpenTrades} onEdit={() => { setOpen(null); setClosing(shown.season); }} />}
       {closing !== null && <CloseSeasonSheet franchise={f} season={closing} onChange={onChange} onClose={() => setClosing(null)} />}
@@ -92,50 +100,67 @@ export default function Seasons({ franchise: f, onChange, moves, index, onOpenTr
   );
 }
 
+const recordText = (o: SeasonOutcome | null) => (o?.w !== undefined ? `${o.w}-${o.l}` : '');
+/** Half of the real league, so it does not look like your save. */
+const REAL = '#3f4654';
+
+/** The season you are playing, in large: in the first one, yours on one side and the real one on the other. */
 function SeasonCard({ f, row, onOpen, onClose }: { f: Franchise; row: SeasonRow; onOpen: () => void; onClose: () => void }) {
-  const { season, active, closed, team, mine, moves, real } = row;
-  const same = closed?.champion && real?.champion ? closed.champion === real.champion : null;
+  const { season, closed, team: abbr, mine, moves, real } = row;
+  const tableTeam = useTableTeam(f), text = outcomeText(f);
+  const team = abbr ? tableTeam(abbr) : undefined;
   const did = moveLines(moves).slice(0, 3);
+  const side = (o: SeasonOutcome | null, isReal: boolean): DuelSide => {
+    const over = isReal ? t('Liga real') : t('Tu partida'), color = isReal ? REAL : undefined;
+    const state = closed ? '' : t('En curso'), record = recordText(o);
+    if (!team || !o || !record) return { team, color, over, name: o?.result && abbr ? text.result(o.result, abbr) : state };
+    return { team, color, over, name: record, big: true, sub: [o.place ? text.place(o.place, team.id) : '', o.result ? text.result(o.result, team.id) : o.place ? '' : state].filter(Boolean) };
+  };
+  const a = side(mine, false);
+  const details = ([[mine, false], [real, true]] as const).flatMap(([o, isReal]) => {
+    const line = o && abbr ? text.detail(o, abbr, isReal) : '';
+    return line ? [{ label: isReal ? t('Liga real') : t('Tu partida'), line }] : [];
+  });
+  const body = (
+    <>
+      {moves.total > 0 && <p className="rt-cap">{t('{a} de {b} movimientos reales', { a: moves.done, b: moves.total })}</p>}
+      {details.map((x) => <p key={x.label} className="rt-text"><b>{x.label}:</b> {x.line}</p>)}
+      {did.length > 0 && <><h3 className="rt-cap">{t('Lo que hiciste')}</h3><Dots lines={did} /></>}
+      <div className="rt-sign rt-next" style={actStyle(team?.color)}>
+        {!closed && team && <button type="button" onClick={onClose}>{t('Cerrar temporada')}</button>}
+        <button type="button" className="second" onClick={onOpen}>{t('Ver ficha')}</button>
+      </div>
+    </>
+  );
+  // Past the first one, the seasons are only yours.
+  if (season !== SEASON && team) return <RosterHero team={team} kicker={`${t('Tu partida')} · ${season}`} name={a.name} longest={8} line={a.sub?.join(' · ')}>{body}</RosterHero>;
   return (
-    <section className={`se-card ${active ? 'now' : ''}`}>
-      <div className="se-top">
-        <h2>{season}</h2>
-        {closed && <Check size={16} aria-label={t('Cerrada')} />}
-        <span />
-        {same !== null && <em className={same ? '' : 'other'}>{same ? t('Mismo campeón') : t('Otro campeón')}</em>}
-        {active && <em className="on">{t('Ahora')}</em>}
-      </div>
-      <div className={`se-sides ${season === SEASON ? 'two' : ''}`}>
-        <Side f={f} label={t('Tu partida')} team={team} o={mine} fallback={active ? t('En curso') : closed ? '' : t('Sin cerrar')} hint={active && f.currentDate ? shortDate(f.currentDate) : undefined} />
-        {season === SEASON && <Side f={f} real label={t('Liga real')} team={team} o={real} fallback={active ? t('En curso') : t('Sin datos')} />}
-      </div>
-      {did.length > 0 && <div className="se-did"><h3>{t('Lo que hiciste')}</h3><Dots lines={did} /></div>}
-      <div className="se-foot">
-        {active && team && <button className="se-cta" onClick={onClose}>{t('Cerrar temporada')}</button>}
-        <div>
-          <small>{moves.total > 0 && t('{a} de {b} movimientos reales', { a: moves.done, b: moves.total })}</small>
-          {!active && !closed && team && <button className="se-link ink" onClick={onClose}>{t('Cerrarla')}</button>}
-          <button className="se-link" onClick={onOpen}>{t('Ver ficha')}<ChevronRight size={16} aria-hidden /></button>
-        </div>
-      </div>
-    </section>
+    <RosterBox>
+      <div className="rt-top"><h2>{season}</h2><span>{!closed && f.currentDate && shortDate(f.currentDate)}</span><i className="rt-flag">{closed ? t('Cerrada') : t('Ahora')}</i></div>
+      <RosterDuel a={a} b={side(real, true)} />
+      <div className="rt-body">{body}</div>
+    </RosterBox>
   );
 }
 
-/** One column of the card: the team's season in your save, or in real life. */
-function Side({ f, label, real, team, o, fallback, hint }: { f: Franchise; label: string; real?: boolean; team?: string; o: SeasonOutcome | null; fallback: string; hint?: string }) {
-  const text = outcomeText(f);
-  const detail = o && team ? text.detail(o, team, real) : '';
+/** A season you already played: how yours ended, with the real one under it. */
+function PastRow({ f, row, onOpen, onClose }: { f: Franchise; row: SeasonRow; onOpen: () => void; onClose: () => void }) {
+  const { season, closed, team: abbr, mine, real } = row;
+  const team = useTableTeam(f), text = outcomeText(f);
+  const tell = (o: SeasonOutcome | null) => (abbr && o ? [recordText(o), o.result && text.result(o.result, abbr)].filter(Boolean).join(' · ') : '');
+  const own = tell(mine), realLine = tell(real);
+  const both = closed?.champion && real?.champion;
   return (
-    <div className={real ? 'real' : ''}>
-      <h3>{label}</h3>
-      {team && o?.w !== undefined && (
-        <div className="se-wl"><TeamBadge team={teamByAbbr(f, team)} size="sm" /><span><b>{o.w}-{o.l}</b>{!!o.place && <small>{text.place(o.place, team)}</small>}</span></div>
-      )}
-      <strong>{o?.result === 'champion' && <Trophy size={16} aria-hidden />}{o?.result && team ? text.result(o.result, team) : fallback}</strong>
-      {detail && <p>{detail}</p>}
-      {!o?.result && hint && <p>{hint}</p>}
-    </div>
+    <RosterPlayer wide team={abbr ? team(abbr) : undefined} num={season} name={own || t('Sin cerrar')} onClick={onOpen}
+      sub={<>
+        {realLine && <span className="rt-line">{t('Liga real')}: {realLine}</span>}
+        {both && <span className={`rt-line ${closed.champion === real.champion ? 'rt-ok' : 'rt-warn'}`}>{closed.champion === real.champion ? t('Mismo campeón') : `${t('Otro campeón')}: ${text.name(closed.champion)}`}</span>}
+        {!closed && own && <span className="rt-line rt-warn">{t('Sin cerrar')}</span>}
+      </>}>
+      {mine?.result === 'champion' && <Trophy size={18} className="rt-gold" aria-hidden />}
+      {!closed && abbr && <button type="button" className="rt-do" onClick={onClose}>{t('Cerrarla')}</button>}
+      <ChevronRight size={17} aria-hidden />
+    </RosterPlayer>
   );
 }
 
@@ -197,7 +222,7 @@ function SeasonFile({ f, row, onClose, onTrades, onEdit }: { f: Franchise; row: 
           })}
         </tbody>
       </table>
-      {verdict && <VerdictCard season={season} verdict={verdict} />}
+      {verdict && team && <VerdictCard franchise={f} abbr={team} season={season} verdict={verdict} />}
       {closed?.note && <Block title={t('Tu nota')}><p className="note">{closed.note}</p></Block>}
       {did.length > 0 && <Block title={t('Lo que hiciste')}><Dots lines={did} /></Block>}
       {!!closed?.starters.length && <Block title={t('Tus titulares al cerrar')}><p>{closed.starters.join(', ')}</p></Block>}

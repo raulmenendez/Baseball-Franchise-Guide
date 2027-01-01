@@ -1,22 +1,24 @@
-import { ArrowRight, Check, ChevronUp, GraduationCap, MoreHorizontal, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { Check, GraduationCap, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { badgeText } from '../badges';
 import { myTeam, nickname, teamByAbbr, teamsOf } from '../league';
 import {
   abbrOf, doMove, headliner, indexMoves, isKeyMove, loadDraft, loadMoves, movedPlayers, moveTitle, signElsewhere, skipMove, teamsIn, undoMove,
-  type DraftFile, type Extra, type Move, type MovesFile, type MoveIndex, type MoveStatus, type MovesSection, type Retirement, type Single,
+  type DraftFile, type DraftPick, type Extra, type Move, type MovesFile, type MoveIndex, type MoveStatus, type MovesSection, type Retirement, type Single,
 } from '../moves';
 import { notify } from '../notices';
 import { norm } from '../realLineups';
 import { OPENING_DAY, monthName, shortDate } from '../schedule';
 import { FREE_AGENT, isRetired, type Franchise, type Player } from '../types';
+import { useTableTeam } from '../tableTeam';
 import { getLang, t, tx } from '../i18n';
 import { AdvisorTab } from './Market';
 import BackToTop from './BackToTop';
 import FilterBar, { KeyMoves, Pills, TeamFilter, inTeamFilter, teamFilterName, type Sort } from './FilterBar';
+import MoveArt, { type MoveSide } from './MoveArt';
 import PageHead from './PageHead';
 import SwipeRow from './SwipeRow';
-import TeamBadge from './TeamBadge';
+import { actStyle, longestWord, RosterBox, RosterHero, RosterPick } from './RosterArt';
 import RumorsView from './RumorsView';
 import SectionTabs from './SectionTabs';
 import { useNewRumors } from '../hooks/useNewRumors';
@@ -211,78 +213,58 @@ function MoveList({ view, franchise, onChange, team, setTeam, search, pendingOnl
   );
 }
 
-const month = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(getLang() === 'es' ? 'es-ES' : 'en-US', { month: 'short' }).replace('.', '');
+/** The one a team gets with nobody in it */
+const EXTRA_BIG: Record<Extra, string> = { cash: 'Dinero', ptbnl: 'Jugador por definir', intl: 'Dinero', other: 'Compensación' };
 
+/** A move in the colours of its teams (MoveArt.tsx), with the dates and texts of this app. */
 function MoveCard({ move: m, franchise, index, status, later, onDone, onSkip, onUndo, onElsewhere }: {
   move: Move; franchise: Franchise; index: MoveIndex; status: MoveStatus; later: boolean; onDone: () => void; onSkip: () => void; onUndo: () => void; onElsewhere: (abbr: string) => void;
 }) {
-  const [more, setMore] = useState(false);
+  const club = useTableTeam(franchise);
   const level = index.level(m);
-  const best = headliner(m, index);
-  const [star, starPos, starTo] = best[0] ? best : movedPlayers(m)[0] ?? best;
-  // Edge in the colour of the team that gets the best player.
-  const edge = teamByAbbr(franchise, m.k === 'r' ? m.from! : m.k === 'x' ? m.from ?? '' : starTo)?.color;
-  const team = teamByAbbr(franchise, starTo);
-  const facts = (name: string, pos: string) => { const ovr = index.player(name)?.overall; return `${pos}${ovr ? ` · ${ovr}` : ''}`; };
-  const mark = franchise.moves?.[m.id];
+  const overall = (name: string) => index.player(name)?.overall ?? 0;
+  const facts = (name: string, pos: string) => [pos, overall(name) || ''].filter(Boolean).join(' · ');
   const open = status === 'pending' || status === 'absent';
+  const team = (abbr: string | undefined, over: string): MoveSide => (abbr ? { team: club(abbr), over, name: club(abbr).name } : { over, name: t('Agente libre') });
+
+  let sides: MoveSide[], title: string, info: string[] = [];
+  if (m.k === 't') {
+    const [star, , starTo] = headliner(m, index);
+    const bests: string[] = [];
+    // The team that gets the best player goes first, and the best of each one in large.
+    sides = [...m.legs].sort((a, b) => Number(b[0] === starTo) - Number(a[0] === starTo)).map(([abbr, players, extras]) => {
+      const t1 = club(abbr), more = extras.map((x) => t(EXTRA[x]));
+      if (!players.length) return { team: t1, over: t1.name, name: t(extras[0] ? EXTRA_BIG[extras[0]] : 'Sin detallar'), rest: extras.length > 1 || extras[0] === 'intl' || extras[0] === 'other' ? more.join(', ') : undefined };
+      const best = players.reduce((a, b) => (overall(b[0]) > overall(a[0]) ? b : a));
+      bests.push(`${best[0]}: ${facts(...best)}`);
+      const rest = [...players.filter((p) => p !== best).map(([n, p]) => `${n} (${facts(n, p)})`), ...more].join(', ');
+      return { team: t1, over: t1.name, name: best[0], rest: rest && `+ ${rest}` };
+    });
+    title = star ? t('{name} a los {team}', { name: star, team: club(starTo).name }) : teamsIn(m).join(' / ');
+    info = [...bests, m.later ? t('Completa un traspaso anterior') : ''];
+  } else if (m.k === 'x') {
+    title = m.n;
+    sides = [m.from ? team(m.from, t('Se retira con')) : { over: t('Retirada'), name: t('Sin equipo') }];
+    info = [m.said ? t('Lo anunció el {d}', { d: `${shortDate(m.said)}${m.said.startsWith('2026') ? '' : ` ${m.said.slice(0, 4)}`}` }) : '', ...retiredFacts(m, franchise, index.player(m.n))];
+  } else {
+    title = m.n;
+    const to = franchise.moves?.[m.id]?.to ?? m.to;
+    sides = [team(m.from, to ? t('Viene de') : t('Deja a')), team(to, to ? t('Ficha por') : t('Queda como'))];
+  }
+  if (status === 'included') info.push(t('Ya reflejado en tu plantilla'));
+  info = info.filter(Boolean);
+  const kind = m.k === 't' ? t('Traspaso') : m.k === 'x' ? t('Retirada') : `${t(KIND[m.k])}${m.minor ? ` · ${t('contrato de ligas menores')}` : ''}`;
   return (
-    <article className={`move ${status}`} style={{ borderLeftColor: edge }}>
-      <div className="mvdate"><b>{Number(m.d.slice(8))}</b><small>{month(m.d)}</small><i>{m.d.slice(0, 4)}</i></div>
-      <div className="mvbody">
-        <div className="mvtags">
-          <span className={`mvtag l${level}`}>{t((m.k === 'x' ? CAREER : LEVEL)[level])}</span>
-          {m.k === 'x' && m.said && <span className="muted">{t('Lo anunció el {d}', { d: `${shortDate(m.said)}${m.said.startsWith('2026') ? '' : ` ${m.said.slice(0, 4)}`}` })}</span>}
-          {m.k !== 't' && m.k !== 'x' && <span className="muted">{t(KIND[m.k])}{m.minor ? ` · ${t('contrato de ligas menores')}` : ''}</span>}
-          {m.k === 't' && m.later && <span className="muted">{t('Completa un traspaso anterior')}</span>}
-          {later && open && <span className="muted">{t('Aún no toca')}</span>}
-          {(status === 'done' || status === 'included') && <span className="mvstate ok"><Check size={14} aria-hidden /> {t('Hecho')}</span>}
-          {status === 'skipped' && <span className="mvstate">{t('Omitido')}</span>}
-        </div>
-        {m.k === 't' ? (
-          <>
-            <h3>{!star ? teamsIn(m).join(' / ') : t('{name} a los {team}', { name: star, team: team ? nickname(team) : starTo })}{star && <small>{facts(star, starPos)}</small>}</h3>
-            <ul className="mvlegs">
-              {m.legs.map(([abbr, players, extras]) => (
-                <li key={abbr}>
-                  <i className="rmdot" style={{ background: teamByAbbr(franchise, abbr)?.color }} aria-hidden />
-                  <span>
-                    <b title={teamByAbbr(franchise, abbr)?.name}>{abbr}</b> {t('recibe')}{' '}
-                    {players.map(([n, p]) => <span key={n} className="mvp"><b>{n}</b> <small>{facts(n, p)}</small></span>)}
-                    {extras.map((x) => <span key={x} className="mvp">{t(EXTRA[x])}</span>)}
-                    {!players.length && !extras.length && <span className="mvp">{t('sin detallar')}</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <>
-            <h3>{m.n}<small>{facts(m.n, m.p)}</small></h3>
-            {m.k === 'x' ? <RetiredPlayer m={m} franchise={franchise} player={index.player(m.n)} /> : (
-              <div className="mvroute">
-                {m.from ? <Team franchise={franchise} abbr={m.from} /> : <span className="muted"><i>{t('Agente libre')}</i></span>}
-                <ArrowRight size={16} aria-hidden />
-                {mark?.to ? <Team franchise={franchise} abbr={mark.to} strong /> : m.to ? <Team franchise={franchise} abbr={m.to} strong /> : <span className="muted"><i>{t('Agente libre')}</i></span>}
-              </div>
-            )}
-          </>
-        )}
-        {more && <MoveMore m={m} franchise={franchise} index={index} onElsewhere={open ? onElsewhere : undefined} />}
-        <div className="mvactions">
-          {open ? (
-            <>
-              <button className="mv-done" onClick={onDone}><Check size={16} aria-hidden /> {t('Hecho en mi partida')}</button>
-              <button className="mv-ghost" onClick={onSkip}>{t('Omitir')}</button>
-            </>
-          ) : status === 'included' ? <span className="muted">{t('Ya reflejado en tu plantilla')}</span>
-            : <button className="mv-ghost" onClick={onUndo}><RotateCcw size={16} aria-hidden /> {t('Volver a pendiente')}</button>}
-          <button className="mv-ghost mv-more" aria-expanded={more} onClick={() => setMore(!more)} aria-label={more ? t('Ocultar detalles') : t('Ver detalles')} title={more ? t('Ocultar detalles') : t('Ver detalles')}>
-            {more ? <ChevronUp size={16} aria-hidden /> : <MoreHorizontal size={16} aria-hidden />}
-          </button>
-        </div>
-      </div>
-    </article>
+    <MoveArt sides={sides} arrow={m.k !== 't' && m.k !== 'x'} title={title} titleHidden={m.k === 't'}
+      subtitle={m.k === 't' ? undefined : facts(m.n, m.p)}
+      date={`${Number(m.d.slice(8))} ${new Date(`${m.d}T12:00:00`).toLocaleDateString(getLang() === 'es' ? 'es-ES' : 'en-US', { month: 'short' }).replace('.', '')}`}
+      what={[m.d.slice(0, 4), kind, later && open && t('Aún no toca')].filter(Boolean).join(' · ')}
+      tag={{ text: t((m.k === 'x' ? CAREER : LEVEL)[level]), level }}
+      info={info.length > 0 && info.map((x, i) => <span key={i} className="mv-line">{x}</span>)}
+      more={<MoveMore m={m} franchise={franchise} index={index} onElsewhere={open ? onElsewhere : undefined} />}
+      status={open ? 'pending' : status === 'skipped' ? 'skipped' : 'executed'}
+      onDone={onDone} onSkip={onSkip} onRestore={status === 'included' ? undefined : onUndo}
+      labels={{ done: t('Hecho en mi partida'), doneShort: t('Hecho'), skip: t('Omitir'), skipped: t('Omitido'), restore: t('Volver a pendiente'), showMore: t('Ver detalles'), hideMore: t('Ocultar detalles') }} />
   );
 }
 
@@ -322,8 +304,8 @@ function MoveMore({ m, franchise, index, onElsewhere }: { m: Move; franchise: Fr
   );
 }
 
-/** Who retires, from which team, and what he leaves behind. */
-function RetiredPlayer({ m, franchise, player }: { m: Retirement; franchise: Franchise; player?: Player }) {
+/** Where he is in your save, when it is another team, and what he leaves behind. */
+function retiredFacts(m: Retirement, franchise: Franchise, player?: Player): string[] {
   const now = player && !isRetired(player) ? player.team ?? myTeam(franchise)?.name : undefined;
   const elsewhere = now && now !== FREE_AGENT && now !== (m.from && teamByAbbr(franchise, m.from)?.name);
   const [seasons, first, last, stars, mvp, cy, rings] = m.career ?? [];
@@ -331,23 +313,16 @@ function RetiredPlayer({ m, franchise, player }: { m: Retirement; franchise: Fra
     stars && t(stars === 1 ? '1 All-Star' : '{n} All-Star', { n: stars }), mvp && `${mvp} MVP`, cy && `${cy} Cy Young`,
     rings && t(rings === 1 ? '1 Serie Mundial' : '{n} Series Mundiales', { n: rings }),
   ].filter(Boolean);
-  return (
-    <>
-      {m.from && <div className="mvroute"><span className="muted">{t('Último equipo')}</span> <Team franchise={franchise} abbr={m.from} strong /></div>}
-      {elsewhere && <p className="mvnote">{t('En tu partida está en {team}', { team: now })}</p>}
-      {seasons && <p className="mvnote muted">{[seasons === 1 ? t('1 temporada en las Grandes Ligas ({y})', { y: first! }) : t('{n} temporadas en las Grandes Ligas ({a}–{b})', { n: seasons, a: first!, b: last! }), ...honours].join(' · ')}</p>}
-    </>
-  );
-}
-
-function Team({ franchise, abbr, strong }: { franchise: Franchise; abbr: string; strong?: boolean }) {
-  const tm = teamByAbbr(franchise, abbr);
-  return <span className={`mvteam ${strong ? 'strong' : ''}`} title={tm?.name}><TeamBadge team={tm} size="sm" /> {tm ? nickname(tm) : abbr}</span>;
+  return [
+    elsewhere ? t('En tu partida está en {team}', { team: now }) : '',
+    seasons ? [seasons === 1 ? t('1 temporada en las Grandes Ligas ({y})', { y: first! }) : t('{n} temporadas en las Grandes Ligas ({a}–{b})', { n: seasons, a: first!, b: last! }), ...honours].join(' · ') : '',
+  ];
 }
 
 /** Draft: the real one of July. */
 export function Draft({ franchise, onChange }: Props) {
   const file = useFile<DraftFile>(loadDraft);
+  const club = useTableTeam(franchise);
   const me = myTeam(franchise)?.abbr ?? '';
   const [team, setTeam] = useState(me);
   const [round, setRound] = useState('1');
@@ -358,6 +333,11 @@ export function Draft({ franchise, onChange }: Props) {
   const q = norm(query);
   // A team shows all its picks; the whole league, one round at a time.
   const picks = file.picks.filter((p) => (q ? norm(p[3]).includes(q) : inTeamFilter(franchise, team, [p[2]]) && (!!team || p[1] === round)));
+  // The first one of the list in large
+  const first = picks[0];
+  const picked = (p: DraftPick) => !!franchise.moves?.[`d${p[0]}`];
+  const toggle = (p: DraftPick) => onChange(picked(p) ? undoMove(franchise, `d${p[0]}`) : { ...franchise, moves: { ...franchise.moves, [`d${p[0]}`]: { s: 'done' } } });
+  const about = ([, , , , , school, hs, age, rank, bonus]: DraftPick) => [age ? t('{n} años', { n: age }) : '', school, t(hs ? 'instituto' : 'universidad'), rank ? t('n.º {n} del ranking', { n: rank }) : '', bonus ? `${(bonus / 1e6).toFixed(2)} M$` : ''].filter(Boolean);
   return (
     <>
       <PageHead icon={GraduationCap} eyebrow={`${t('Temporada')} 2026 · ${t('Liga real')}`} title={t('Draft de 2026')} team={teamFilterName(franchise, team)}
@@ -369,27 +349,27 @@ export function Draft({ franchise, onChange }: Props) {
           {rounds.map((r) => <option key={r} value={r}>{roundName(r)}</option>)}
         </select>
       </FilterBar>
-      <ul className="picks">
-        {picks.map(([n, r, abbr, name, pos, school, hs, age, rank, bonus]) => {
-          const id = `d${n}`, done = !!franchise.moves?.[id];
-          return (
-            <li key={n} className={done ? 'done' : ''}>
-              <span className="pkn"><b>{n}</b><small>{roundName(r, true)}</small></span>
-              <TeamBadge team={teamByAbbr(franchise, abbr)} size="sm" />
-              <span className="pkwho">
-                <span><b>{name}</b> <small>{pos}{age ? ` · ${t('{n} años', { n: age })}` : ''}</small></span>
-                <small className="muted">
-                  {[school, t(hs ? 'instituto' : 'universidad'), rank ? t('n.º {n} del ranking', { n: rank }) : '', bonus ? `${(bonus / 1e6).toFixed(2)} M$` : ''].filter(Boolean).join(' · ')}
-                </small>
-              </span>
-              <button className={`pkdone ${done ? 'on' : ''}`} aria-pressed={done} aria-label={t('Marcar a {name} como elegido en tu partida', { name })}
-                onClick={() => onChange(done ? undoMove(franchise, id) : { ...franchise, moves: { ...franchise.moves, [id]: { s: 'done' } } })}>
-                <Check size={16} aria-hidden />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {first && (
+        <RosterHero team={club(first[2])} kicker={`${t('Elección {n}', { n: first[0] })} · ${club(first[2]).name}`} name={first[3]} longest={longestWord(first[3])} line={[first[4], ...about(first)].join(' · ')}>
+          <div className="rt-sign" style={actStyle(club(first[2]).color)}>
+            <button className={picked(first) ? 'second' : ''} aria-pressed={picked(first)} onClick={() => toggle(first)}><Check size={16} aria-hidden />{picked(first) ? t('Elegido en tu partida') : t('Marcar como elegido')}</button>
+          </div>
+        </RosterHero>
+      )}
+      {picks.length > 1 && (
+        <RosterBox>
+          <ul>
+            {picks.slice(1).map((p) => {
+              const [n, r, abbr, name, pos] = p, done = picked(p);
+              return (
+                <RosterPick key={n} team={club(abbr)} title={teamByAbbr(franchise, abbr)?.name ?? abbr} num={n} name={name} sub={[roundName(r, true), pos, ...about(p)].join(' · ')}>
+                  <button className={`pkdone ${done ? 'on' : ''}`} aria-pressed={done} aria-label={t('Marcar a {name} como elegido en tu partida', { name })} onClick={() => toggle(p)}><Check size={16} aria-hidden /></button>
+                </RosterPick>
+              );
+            })}
+          </ul>
+        </RosterBox>
+      )}
       <p className="muted small">{t('La cifra en M$ es la prima de fichaje. Fuente: MLB Stats API, datos del {d}.', { d: shortDate(file.built) })}</p>
     </>
   );
