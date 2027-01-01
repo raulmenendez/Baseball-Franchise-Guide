@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './styles.css';
+import './ui.css';
 import { PrefsProvider } from './i18n';
 import { initPwaUpdates } from './pwaUpdate';
 import UpdatePrompt from './components/UpdatePrompt';

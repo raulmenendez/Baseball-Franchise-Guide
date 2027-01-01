@@ -1,0 +1,45 @@
+/* Titles, tabs and main buttons: the same all over the app, in the colours of your team (or the app's without one). Loaded after styles.css. */
+:root { --ui-main: var(--team-bg, #13233f); --ui-on: #fff; --ui-second: var(--team-accent, #e8772e); --ui-edge: transparent; }
+/* A black team still shows on the dark theme */
+:root[data-theme='dark'] { --ui-edge: rgb(255 255 255 / .3); }
+/* The real league keeps its own colour */
+:root .st-real { --ui-main: #0369a1; }
+
+/* Title of a page, with two stripes cut like the headers */
+.ph h1, .pagehead h1 { position: relative; display: block; width: fit-content; max-width: 100%; padding-left: 22px; color: var(--text); font-family: var(--f-cond); font-size: 31px; font-weight: 800; letter-spacing: 0; line-height: 1; text-transform: uppercase; text-wrap: balance; }
+.ph h1::before, .ph h1::after, .pagehead h1::before, .pagehead h1::after { content: ''; position: absolute; top: 3px; height: 25px; left: 4px; width: 6px; background: var(--ui-main); box-shadow: 0 0 0 1px var(--ui-edge); transform: skewX(-14deg); }
+.ph h1::after, .pagehead h1::after { left: 12px; width: 3px; background: var(--ui-second); box-shadow: none; }
+.ph h1 + p { margin-top: 5px; }
+
+/* Tabs */
+:is(.pills, .st-views, .st-modes, .segmented, .subtabs, .dt-tabs) { display: flex; padding: 0 5px; --tab: var(--track); --tab-text: var(--muted); --tab-on: var(--ui-main); --tab-ink: var(--ui-on); }
+:root :is(.pills, .st-views, .st-modes, .segmented, .subtabs, .dt-tabs) > button { position: relative; isolation: isolate; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 42px; padding: 0 9px; border: none; border-radius: 0; background: none; box-shadow: none; color: var(--tab-text); font-family: var(--f-cond); font-size: 17px; font-weight: 700; line-height: 1; white-space: nowrap; }
+:is(.pills, .st-views, .st-modes, .segmented, .subtabs, .dt-tabs) > button::before { content: ''; position: absolute; z-index: -1; inset: 0 1.5px; background: var(--tab); transform: skewX(-14deg); transition: background-color .15s; }
+:is(.pills, .st-views, .st-modes, .segmented, .subtabs, .dt-tabs) > button:first-child::before { border-radius: 6px 0 0 6px; }
+:is(.pills, .st-views, .st-modes, .segmented, .subtabs, .dt-tabs) > button:last-child::before { border-radius: 0 6px 6px 0; }
+:root :is(.pills, .st-views, .st-modes, .segmented, .subtabs, .dt-tabs) > button:hover { color: var(--text); }
+:root :is(.pills, .st-views, .st-modes, .segmented, .subtabs, .dt-tabs) > button:is(.on, .active) { color: var(--tab-ink); font-weight: 800; }
+:is(.pills, .st-views, .st-modes, .segmented, .subtabs, .dt-tabs) > button:is(.on, .active)::before { background: var(--tab-on); box-shadow: inset 0 0 0 1px var(--ui-edge); }
+:is(.pills, .st-views, .st-modes, .segmented, .subtabs, .dt-tabs) > button:focus-visible { outline: none; }
+:is(.pills, .st-views, .st-modes, .segmented, .subtabs, .dt-tabs) > button:focus-visible::before { outline: 3px solid #3b82f6; outline-offset: 1px; }
+:is(.pills, .st-views, .st-modes, .segmented, .subtabs, .dt-tabs) > button > svg { flex: none; }
+:root :is(.segmented, .dt-tabs, .agendacol .ag-tabs .pills) > button { min-height: 36px; font-size: 16px; }
+/* Six divisions: two rows on phones */
+.dt-tabs { margin: 2px 0 12px; }
+@media (max-width: 639px) { .dt-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 0; } }
+/* More of them than fit: they scroll */
+:root .subtabs > button { flex-shrink: 0; min-width: max-content; }
+.pills .on small:not(.new) { background: rgb(255 255 255 / .25); }
+/* On the colours of the team */
+.setuphero .segmented { --tab: rgb(255 255 255 / .14); --tab-text: #fff; --tab-on: #fff; --tab-ink: #12161d; }
+:root .setuphero .segmented > button:not(.on):hover { color: #fff; }
+@media (max-width: 400px) {
+  :root :is(.pills, .st-views, .st-modes, .segmented, .subtabs, .dt-tabs) > button { padding: 0 6px; font-size: 16px; }
+  :root :is(.pills, .st-views, .st-modes, .segmented, .subtabs, .dt-tabs):has(> :nth-child(5)) > button { padding: 0 4px; font-size: 15px; }
+}
+
+/* Main button. Deleting stays red, with button.danger */
+:root :is(button.primary, .filebtn.primary-like, .iamon, .gd-go, .se-cta, .po-cta, .ag-look > .ag-go, .gd-actions .go) { border: none; border-radius: 9px; background: var(--ui-main); box-shadow: inset 0 0 0 1px var(--ui-edge); color: var(--ui-on); font-weight: 700; }
+:root :is(.iamon, .gd-go) { width: 100%; min-height: 44px; font-size: 0.92rem; }
+:root .syncsheet .sy-foot .iamon { width: auto; }
+@media (hover: hover) { :is(button.primary, .filebtn.primary-like, .iamon, .gd-go, .se-cta, .po-cta, .ag-go, .gd-actions .go):hover:not(:disabled) { filter: brightness(1.1); } }

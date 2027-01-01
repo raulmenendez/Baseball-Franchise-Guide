@@ -1,15 +1,15 @@
 import { Award, Crown, Flag, Medal, Star, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { titleStreak, totalsOf, type SeasonRow, type Totals, type Won } from '../history';
 import { myTeam } from '../league';
 import type { Franchise } from '../types';
 import { t } from '../i18n';
-
-const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="se-card"><div className="se-top"><h2>{title}</h2></div>{children}</section>;
+import { useTableTeam } from '../tableTeam';
+import { RosterBox, RosterHead, RosterPlayer } from './RosterArt';
 
 /** Part of Agenda → Historia: what your team has added up in the seasons you closed, next to the real one in the same ones. */
 export default function FranchiseTotals({ franchise: f, rows }: { franchise: Franchise; rows: SeasonRow[] }) {
   const me = myTeam(f);
+  const team = useTableTeam(f)(me?.abbr ?? '');
   if (!me) return null;
   const all = rows.flatMap((r) => (r.closed ? [{ season: r.season, closed: r.closed, real: r.real }] : []));
   const closed = all.filter((r) => r.closed.team === me.abbr);
@@ -45,31 +45,30 @@ export default function FranchiseTotals({ franchise: f, rows }: { franchise: Fra
   const share = (o: { w?: number; l?: number }) => o.w! / (o.w! + o.l!);
   const best = closed.filter((r) => r.closed.w !== undefined).sort((a, b) => share(b.closed) - share(a.closed))[0];
   const streak = titleStreak(mine.titles);
+  const marks: [string, string][] = [
+    ...(best ? [[`${t('Mejor balance')} (${best.season})`, `${best.closed.w}-${best.closed.l}`] as [string, string]] : []),
+    ...(streak > 1 ? [[t('Títulos seguidos'), count(streak)] as [string, string]] : []),
+  ];
   return (
-    <div className="fr">
-      <Card title={t('Acumulado')}>
-        <table className="se-table">
-          <thead><tr><th /><th>{t('Tu partida')}</th>{real && <th>{t('Liga real')}</th>}</tr></thead>
-          <tbody>{sums.map(([label, a, b]) => <tr key={label}><th>{label}</th><td className="b">{a}</td>{real && <td>{b}</td>}</tr>)}</tbody>
+    <>
+      <RosterHead title={t('Tu franquicia')} note={mine.seasons === 1 ? t('1 temporada cerrada') : t('{n} temporadas cerradas', { n: mine.seasons })} />
+      <RosterBox>
+        <table className="rt-sums">
+          <thead><tr><th>{t('Acumulado')}</th><th>{t('Tu partida')}</th>{real && <th>{t('Liga real')}</th>}</tr></thead>
+          <tbody>{[...sums, ...marks].map(([label, a, b]) => <tr key={label}><th scope="row">{label}</th><td>{a}</td>{real && <td>{b}</td>}</tr>)}</tbody>
         </table>
-      </Card>
-      <Card title={t('Trofeos y premios')}>
-        <div className="fr-cols"><span>{t('Tú')}</span>{real && <span>{t('Real')}</span>}</div>
-        <ul className="fr-list">
+      </RosterBox>
+      <RosterHead title={t('Trofeos y premios')} note={real ? `${t('Tú')} | ${t('Real')}` : undefined} />
+      <RosterBox>
+        <ul>
           {trophies.map(({ icon: Icon, ...x }) => (
-            <li key={x.title}><i className={x.n ? 'on' : ''}><Icon size={20} aria-hidden /></i><span><b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</span><strong>{x.n}</strong>{real && <strong className="real">{x.real}</strong>}</li>
+            <RosterPlayer key={x.title} team={team} num={<Icon size={20} aria-hidden />} name={x.title} sub={x.detail} dim={!x.n && !x.real}>
+              <span className="rt-pair"><span>{x.n}</span>{real && <span>{x.real}</span>}</span>
+            </RosterPlayer>
           ))}
         </ul>
-      </Card>
-      {best && (
-        <Card title={t('Mejores marcas')}>
-          <ul className="fr-list">
-            <li><span>{t('Mejor balance')}</span><strong className="wide">{best.closed.w}-{best.closed.l}, {best.season}</strong></li>
-            {streak > 1 && <li><span>{t('Títulos seguidos')}</span><strong className="wide">{streak}</strong></li>}
-          </ul>
-        </Card>
-      )}
+      </RosterBox>
       {otherNote}
-    </div>
+    </>
   );
 }

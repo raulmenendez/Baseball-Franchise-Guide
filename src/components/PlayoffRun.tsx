@@ -6,7 +6,10 @@ import { gameKey, type Game } from '../schedule';
 import type { Franchise } from '../types';
 import { t, tx } from '../i18n';
 import { CloseSeasonButton } from './CloseSeason';
-import { BracketPanel, Crest, lineOf, nameOf, titleOf } from './Playoffs';
+import { useTableTeam } from '../tableTeam';
+import { BracketPanel, lineOf, nameOf, titleOf } from './Playoffs';
+import { ResultsGrid, ResultTile } from './ResultsArt';
+import '../otherSeries.css';
 
 /** Pieces of the Agenda during the playoffs, as in the basketball app: your way through the rounds, your series and the others. */
 
@@ -67,13 +70,18 @@ export function SeriesStrip({ playoffs, series: s, dayLabel, onOpen, onPick, sel
   );
 }
 
-function SeriesRow({ franchise, s, onOpen }: { franchise: Franchise; s: Series; onOpen: (s: Series) => void }) {
-  const side = (id: string, right?: boolean) => {
-    const out = !!s.winner && s.winner !== id;
-    return <span className={`pr-side ${right ? 'right' : ''} ${out ? 'out' : ''}`}><Crest franchise={franchise} id={id} size={26} dim={out} /><span>{nameOf(franchise, id)}</span></span>;
-  };
+/** A series in the colours of both teams, with their seeds; the whole tile opens it. */
+function SeriesTile({ franchise, s, seeds, onOpen }: { franchise: Franchise; s: Series; seeds: Record<string, number>; onOpen: (s: Series) => void }) {
+  const team = useTableTeam(franchise);
+  const side = (id: string, score: number) => ({
+    team: team(id), score,
+    record: [seeds[id] && tx(`${seeds[id]}.º`, `#${seeds[id]}`), s.winner === id && t('Pasa')].filter(Boolean).join(' · ') || undefined,
+  });
   return (
-    <li><button type="button" onClick={() => onOpen(s)} aria-label={`${titleOf(s)}: ${lineOf(franchise, s)}`}>{side(s.a!)}<b>{s.x}-{s.y}</b>{side(s.b!, true)}</button></li>
+    <div className={`os-tile ${s.winner ? 'over' : ''}`}>
+      <ResultTile away={side(s.a!, s.x)} home={side(s.b!, s.y)} />
+      <button type="button" onClick={() => onOpen(s)} aria-label={`${titleOf(s)}: ${lineOf(franchise, s)}`} />
+    </div>
   );
 }
 
@@ -87,22 +95,25 @@ export function OtherSeries({ franchise, run, bracket, onOpen }: { franchise: Fr
     : run.stage === 'waiting' ? Math.min(run.series!.round, ...feeders.map((s) => s.round))
       : all.filter((s) => !s.winner && s.a && s.b).sort((a, b) => a.round - b.round)[0]?.round;
   const rest = (k: 'A' | 'N') => (round && round < 4 ? bracket.rounds[k][round - 1].filter((s) => s.a && s.b && s.key !== run.series?.key && !feeders.some((x) => x.key === s.key)) : []);
+  const stage = [t('Comodines'), t('Serie divisional'), t('Final de Liga')][(round ?? 0) - 1] ?? '';
   const groups = [
-    { label: run.stage === 'waiting' ? t('De aquí sale tu próximo rival: apunta quién pasa') : t('De aquí sale tu próximo rival'), list: feeders },
-    { label: t('En la Americana'), list: rest('A') },
-    { label: t('En la Nacional'), list: rest('N') },
-    { label: t('Serie Mundial'), list: round === 4 && run.series?.round !== 4 ? [bracket.final] : [] },
+    { label: t('Tu próximo rival'), note: run.stage === 'waiting' ? t('Apunta quién pasa') : t('Sale de aquí'), list: feeders },
+    { label: t('En la Americana'), note: stage, list: rest('A') },
+    { label: t('En la Nacional'), note: stage, list: rest('N') },
+    { label: t('Serie Mundial'), note: '', list: round === 4 && run.series?.round !== 4 ? [bracket.final] : [] },
   ].filter((g) => g.list.length);
   return (
-    <section className="card pr-others" aria-label={t('Otras series')}>
+    <section aria-label={t('Otras series')}>
       {groups.map((g) => (
-        <div key={g.label}>
-          <h4>{g.label}</h4>
-          <ul>{g.list.map((s) => <SeriesRow key={s.key} franchise={franchise} s={s} onOpen={onOpen} />)}</ul>
+        <div key={g.label} className={`ld os ${g.list.length > 1 ? 'os-two' : 'os-one'}`}>
+          <div className="ld-head"><h2>{g.label}</h2>{g.note && <small>{g.note}</small>}</div>
+          <ResultsGrid compact={g.list.length > 1}>{g.list.map((s) => <SeriesTile key={s.key} franchise={franchise} s={s} seeds={bracket.seedOf} onOpen={onOpen} />)}</ResultsGrid>
         </div>
       ))}
-      <button type="button" className="pr-whole" onClick={() => setWhole(!whole)} aria-expanded={whole}><h4>{t('Cuadro completo')}</h4><ChevronDown size={20} className={whole ? 'flip' : ''} aria-hidden /></button>
-      {whole && <BracketPanel bare franchise={franchise} bracket={bracket} onOpen={onOpen} />}
+      <div className="card pr-others">
+        <button type="button" className="pr-whole" onClick={() => setWhole(!whole)} aria-expanded={whole}><h4>{t('Cuadro completo')}</h4><ChevronDown size={20} className={whole ? 'flip' : ''} aria-hidden /></button>
+        {whole && <BracketPanel bare franchise={franchise} bracket={bracket} onOpen={onOpen} />}
+      </div>
     </section>
   );
 }

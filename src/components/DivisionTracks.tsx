@@ -5,6 +5,7 @@ import { gapText, shortDivision } from '../newsWords';
 import type { Track } from '../progress';
 import { shortDate } from '../schedule';
 import type { Franchise } from '../types';
+import { RosterBox, RosterHead } from './RosterArt';
 import TeamBadge from './TeamBadge';
 
 const time = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
@@ -30,8 +31,10 @@ export default function DivisionTracks({ franchise, tracks, me }: { franchise: F
   const name = (abbr: string) => { const team = teamByAbbr(franchise, abbr); return team ? nickname(team) : abbr; };
   const say = (i: number) => t(on.gb[i] ? '{date}: {team}, {place}.º ({wl}), a {gb} del primero' : '{date}: {team}, {place}.º ({wl})', { date: shortDate(dates[i]), team: name(on.abbr), place: on.places[i], wl: on.wl[i].join('-'), gb: gapText(on.gb[i]) });
   return (
-    <section className="st-card dt">
-      <h2 className="sectiontitle">{t('La progresión')}</h2>
+    <>
+    <RosterHead title={t('La progresión')} />
+    <RosterBox>
+    <div className="rt-body dt">
       {tracks.length > 1 && (
         <div className="dt-tabs" role="group" aria-label={t('Liga y división')}>
           {tracks.map((d) => <button key={d.id} className={d === track ? 'on' : ''} aria-pressed={d === track} onClick={() => { setId(d.id); setPicked(''); setAt(null); }}>{shortDivision(d)}</button>)}
@@ -57,7 +60,9 @@ export default function DivisionTracks({ franchise, tracks, me }: { franchise: F
       </div>
       <p className="dt-say" aria-live="polite">{say(shown)}</p>
       <ul className="sr-only">{dates.map((d, i) => <li key={d}>{say(i)}</li>)}</ul>
-      <p className="st-note">{t('Puesto en la división en cada clasificación que has leído. Toca un equipo para seguirlo.')}</p>
-    </section>
+      <p className="rt-note">{t('Puesto en la división en cada clasificación que has leído. Toca un equipo para seguirlo.')}</p>
+    </div>
+    </RosterBox>
+    </>
   );
 }
