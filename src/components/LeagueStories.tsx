@@ -24,7 +24,6 @@ export default function LeagueStories({ franchise, schedule, rows, ovrs, onPower
 }) {
   const page = useMemo(() => leagueStory(franchise, schedule, rows, ovrs), [franchise, schedule, rows, ovrs]);
   const team = useTableTeam(franchise);
-  const [open, setOpen] = useState(false);
   const { lead, more, power, races, since, missing } = page;
   const date = franchise.saveStandings?.date;
   const me = myTeam(franchise)?.abbr;
@@ -40,11 +39,11 @@ export default function LeagueStories({ franchise, schedule, rows, ovrs, onPower
     date && t('Con la clasificación de tu partida del {date}.', { date: shortDate(date) }),
     since ? t('Las flechas comparan con la del {date}.', { date: shortDate(since) }) : t('Las flechas y la progresión de los equipos salen de comparar las clasificaciones que leas: con otra dentro de unos días empezarás a verlas.'),
   ].filter(Boolean) : [];
-  const others = (title: string, list: Story[]) => list.length > 0 && <><RosterHead title={title} /><RosterBox><ul>{list.map((s) => <StoryRow key={s.abbr} franchise={franchise} story={s} />)}</ul></RosterBox></>;
+  const others = (title: string, list: Story[]) => <MoreStories franchise={franchise} title={title} list={list} />;
   const tracks = page.tracks.length > 0 && <DivisionTracks franchise={franchise} tracks={page.tracks} me={me} />;
   // In the playoffs the news are the series: the standings are already closed.
   if (series) return (
-    <div className="rt-stack">
+    <div className="rt-stack stories">
       {series.lead && <Lead team={team(series.lead.abbr)} story={series.lead} label={t('Los playoffs')} />}
       {series.next && <><RosterHead title={t('Lo que viene')} /><RosterBox><ul><StoryRow franchise={franchise} story={series.next} teams={series.next.teams} /></ul></RosterBox></>}
       {others(series.lead?.abbr === me ? t('Las otras series') : t('Más historias'), series.more)}
@@ -56,7 +55,7 @@ export default function LeagueStories({ franchise, schedule, rows, ovrs, onPower
     </div>
   );
   return (
-    <div className="rt-stack">
+    <div className="rt-stack stories">
       {!rows && (
         <RosterBox>
           <div className="rt-body">
@@ -67,30 +66,49 @@ export default function LeagueStories({ franchise, schedule, rows, ovrs, onPower
       )}
       {lead && <Lead team={team(lead.abbr)} story={lead} label={t('La historia de la semana')} />}
       {others(t('Más historias'), more)}
-      {power.length > 0 && (
-        <>
-          <RosterHead title={t('Los más fuertes')} />
-          <RosterBox>
-            <ol>{power.map((r) => <RosterPlayer key={r.abbr} team={team(r.abbr)} num={crestOf(team(r.abbr))} name={team(r.abbr).name} sub={r.why} value={<span className="ls-place"><Move move={r.move} />{r.place}</span>} />)}</ol>
-            <RosterMore label={t('Ver el power ranking entero')} onClick={onPower} />
-          </RosterBox>
-        </>
-      )}
-      {races.length > 0 && (
-        <>
-          <RosterHead title={t('Las carreras')} />
-          {(open ? races : races.slice(0, RACES)).map((r) => <RaceRows key={r.id} team={team} race={r} />)}
-          {races.length > RACES && <button type="button" className="rt-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('Ver solo las más igualadas') : t('Ver las otras carreras')}</button>}
-        </>
-      )}
+      <Strongest team={team} rows={power} onPower={onPower} />
+      <Races team={team} races={races} />
       {tracks}
       {notes.length > 0 && <p className="st-note">{notes.join(' ')}</p>}
     </div>
   );
 }
 
+/** A row for each story, under their title. */
+export function MoreStories({ franchise, title, list }: { franchise: Franchise; title: string; list: Story[] }) {
+  if (!list.length) return null;
+  return <><RosterHead title={title} /><RosterBox><ul>{list.map((s) => <StoryRow key={s.abbr} franchise={franchise} story={s} />)}</ul></RosterBox></>;
+}
+
+/** The first teams of the power ranking, with the way to all of them. */
+export function Strongest({ team, rows, onPower }: { team: (abbr: string) => TableTeam; rows: PowerRow[]; onPower: () => void }) {
+  if (!rows.length) return null;
+  return (
+    <>
+      <RosterHead title={t('Los más fuertes')} />
+      <RosterBox>
+        <ol>{rows.map((r) => <RosterPlayer key={r.abbr} team={team(r.abbr)} num={crestOf(team(r.abbr))} name={team(r.abbr).name} sub={r.why} value={<span className="ls-place"><Move move={r.move} />{r.place}</span>} />)}</ol>
+        <RosterMore label={t('Ver el power ranking entero')} onClick={onPower} />
+      </RosterBox>
+    </>
+  );
+}
+
+/** The closest races, and the rest behind a button. */
+export function Races({ team, races }: { team: (abbr: string) => TableTeam; races: Race[] }) {
+  const [open, setOpen] = useState(false);
+  if (!races.length) return null;
+  return (
+    <>
+      <RosterHead title={t('Las carreras')} />
+      {(open ? races : races.slice(0, RACES)).map((r) => <RaceRows key={r.id} team={team} race={r} />)}
+      {races.length > RACES && <button type="button" className="rt-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('Ver solo las más igualadas') : t('Ver las otras carreras')}</button>}
+    </>
+  );
+}
+
 /** The story that matters most, in the colours of its team. */
-function Lead({ team, story, label }: { team: TableTeam; story: Story; label: string }) {
+export function Lead({ team, story, label }: { team: TableTeam; story: Story; label: string }) {
   return (
     <RosterHero team={team} kicker={label} name={story.title}>
       <p className="rt-text">{story.text}</p>
