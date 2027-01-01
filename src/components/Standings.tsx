@@ -23,6 +23,7 @@ import { linesOf, playoffsStart } from '../playoffs';
 import { MyPlayoffs, RealPlayoffs } from './Playoffs';
 import RealGamePage from './RealGamePage';
 import LeagueStories from './LeagueStories';
+import RealStories from './RealStories';
 import { LeagueDay, RealResults } from './StandingsResults';
 import { t } from '../i18n';
 
@@ -32,7 +33,7 @@ const MODE_LABEL: Record<Mode, string> = { 'Liga Americana': 'Americana', 'Liga 
 /** Your league, one of the options of the home screen, or the real one, behind its logo. */
 type World = 'mine' | 'real';
 type Tab = 'stories' | 'table' | 'results' | 'playoffs';
-const TABS: Record<World, Tab[]> = { mine: ['results', 'stories', 'table', 'playoffs'], real: ['table', 'results', 'playoffs'] };
+const TABS: Record<World, Tab[]> = { mine: ['results', 'stories', 'table', 'playoffs'], real: ['table', 'results', 'stories', 'playoffs'] };
 const TAB_LABEL: Record<Tab, string> = { stories: 'Historias', table: 'Clasificación', results: 'Resultados', playoffs: 'Playoffs' };
 /** Each league opens on the tab you left it on. */
 const TAB_KEY: Record<World, string> = { mine: 'bfg-standings-tab', real: 'bfg-real-tab' };
@@ -77,6 +78,7 @@ export default function Standings({ franchise, onChange, world, inHome = false, 
   const listScroll = useRef(0);
   const openGame = (g: RealGame) => { listScroll.current = window.scrollY; setLastOpened(g); setGame(g); };
   useLayoutEffect(() => { if (lastOpened) window.scrollTo(0, game ? 0 : listScroll.current); }, [game, lastOpened]);
+  const openPower = () => { setMode('power'); pickTab('table'); window.scrollTo(0, 0); };
   const pickTab = (x: Tab) => { setTab(x); setLastOpened(null); store(TAB_KEY[world], x); };
   const [mode, setMode] = useState<Mode>(() => (stored(TAB_KEY.mine) === 'power' ? 'power' : (me?.league as Mode) ?? 'Liga Americana')); // 'power' was a tab of its own
   useEffect(() => {
@@ -166,7 +168,7 @@ export default function Standings({ franchise, onChange, world, inHome = false, 
       ))}
     </div></SectionTabs>
   );
-  const source = first && (tab === 'table' || tab === 'results') && (
+  const source = first && (tab === 'table' || tab === 'results' || (inReal && tab === 'stories')) && (
     <p className="st-note">
       {lastDay ? t('Liga real hasta el {date}', { date: longDate(lastDay) }) : t('La temporada real aún no ha empezado en tu día.')}
       {' · '}{t('Fuente: MLB Stats API')}
@@ -178,7 +180,8 @@ export default function Standings({ franchise, onChange, world, inHome = false, 
       {head}
       <div className={inReal ? 'st-real' : ''}>
         {tabBar}
-        {tab === 'stories' && <LeagueStories franchise={franchise} schedule={schedule} rows={save} ovrs={ovrs} onPower={() => { setMode('power'); pickTab('table'); window.scrollTo(0, 0); }} />}
+        {tab === 'stories' && (inReal ? <RealStories franchise={franchise} schedule={schedule} lastDay={lastDay} mine={save} onPower={openPower} />
+          : <LeagueStories franchise={franchise} schedule={schedule} rows={save} ovrs={ovrs} onPower={openPower} />)}
         {tab === 'table' && inReal && <NewsStrip franchise={franchise} changes={changes} />}
         {tab === 'table' && modeTabs}
         {tab === 'table' && mode !== 'power' && !inReal && (

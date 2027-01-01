@@ -36,8 +36,17 @@ export interface LeagueStory {
 }
 
 type Row = WL & { abbr: string };
-type Kind = 'climb' | 'playoffs' | 'pace' | 'week' | 'roster' | 'real' | 'power' | 'first' | 'runaway' | 'leader';
-interface Fact { kind: Kind; up: boolean; score: number; titles: string[]; text: string; versus?: [number, number] }
+type Kind = 'climb' | 'playoffs' | 'pace' | 'week' | 'roster' | 'real' | 'power' | 'first' | 'runaway' | 'leader' | 'streak' | 'series' | 'rout' | 'bats' | 'shutouts' | 'venue' | 'margin';
+/** Something worth telling about a team; `up`: for the better. */
+export interface Fact { kind: Kind; up: boolean; score: number; titles: string[]; text: string; versus?: [number, number] }
+
+/** What only a league with the result of every game knows (the real one): see src/realStory.ts. */
+export interface KnownLeague {
+  facts: (abbr: string) => Fact[];
+  /** Its own power ranking, best first, with the games played before a day */
+  ranking: (day: string) => { abbr: string; ovr?: number }[];
+  why: (abbr: string) => string;
+}
 
 /** Teams with a worse record for one to be among the last of its league. */
 const FAR_BEHIND = 4;
@@ -56,8 +65,8 @@ const shortLeague = (league: string) => tx(league.replace('Liga ', ''), leagueNa
 /** «Siete victorias seguidas» */
 const runText = (r: { won: boolean; n: number }) => (r.won ? tx(`${word(r.n)} victorias seguidas`, `${word(r.n)} wins in a row`) : tx(`${word(r.n)} derrotas seguidas`, `${word(r.n)} losses in a row`));
 
-/** `rows`: your standings today (see saveRows). `ovrs`: average overall of each team (see teamOvrs). */
-export function leagueStory(f: Franchise, s: Schedule, rows: Record<string, [number, number]> | undefined, ovrs: Record<string, number>): LeagueStory {
+/** `rows`: your standings today (see saveRows). `ovrs`: average overall of each team (see teamOvrs). `known`: only for the real league. */
+export function leagueStory(f: Franchise, s: Schedule, rows: Record<string, [number, number]> | undefined, ovrs: Record<string, number>, known?: KnownLeague): LeagueStory {
   const teams = teamsOf(f);
   const me = myTeam(f)?.abbr;
   const day = f.currentDate ?? OPENING_DAY;
@@ -80,11 +89,11 @@ export function leagueStory(f: Franchise, s: Schedule, rows: Record<string, [num
 
   /* Power ranking ------------------------------------------------------------------ */
   const abbrs = teams.map((x) => x.abbr);
-  const ranked = savePower(abbrs, rows, ovrs);
+  const ranked: { abbr: string; ovr?: number }[] = known?.ranking(day) ?? savePower(abbrs, rows, ovrs);
   const place = placesOf(ranked);
   const earlier = weekBefore(f);
   const comparable = earlier && abbrs.every((x) => !rows?.[x] === !earlier.rows[x]) ? earlier : undefined;
-  const was = comparable ? placesOf(savePower(abbrs, comparable.rows, ovrs)) : {};
+  const was = comparable ? placesOf(known?.ranking(comparable.date) ?? savePower(abbrs, comparable.rows, ovrs)) : {};
   const moveOf = (abbr: string) => (was[abbr] ? was[abbr] - place[abbr] : undefined);
   const rated = ranked.filter((x) => x.ovr).sort((a, b) => b.ovr! - a.ovr!);
   // From the second season on, only rosters read this season say who is better.
@@ -131,6 +140,7 @@ export function leagueStory(f: Franchise, s: Schedule, rows: Record<string, [num
     if (w && playedBy(w) >= 5 && (pctOf(w) >= 0.8 || pctOf(w) <= 0.2)) return tx(`${wlo(w)} desde el ${shortDate(comparable!.date)}`, `${wlo(w)} since ${shortDate(comparable!.date)}`);
     const lead = leads.get(abbr);
     if (lead) return tx(`Líderes de la ${divisionName(team!)}, con ${gapText(lead)} de ventaja`, `${gapText(lead)} clear in the ${divisionName(team!)}`);
+    if (known) return known.why(abbr);
     if (rosterPlace[abbr] <= 3) return rosterPlace[abbr] === 1 ? tx('La mejor plantilla de la liga', 'The best roster in the league') : tx(`La ${ordinal(rosterPlace[abbr])} mejor plantilla de la liga`, `The ${ordinal(rosterPlace[abbr])} best roster in the league`);
     const at = placeOf(teams, team, table);
     if (r && at) return tx(`${wlo(r)}, ${placeWord(at.rank, at.size)} de la ${divisionName(at)}`, `${wlo(r)}, ${placeWord(at.rank, at.size)} in the ${divisionName(at)}`);
@@ -213,6 +223,7 @@ export function leagueStory(f: Franchise, s: Schedule, rows: Record<string, [num
       add('runaway', true, lasting(abbr, 'runaway', 16 + Math.round(lead * 2)), [tx(`Nadie sigue a los ${x}`, `Nobody keeps up with the ${x}`)],
         tx(`Lideran la ${divisionName(team)} con ${gapText(lead)} de ventaja.`, `They lead the ${divisionName(team)} by ${gapText(lead)}.`));
     }
+    out.push(...(known?.facts(abbr) ?? []));
     return out.sort((a, b) => b.score - a.score);
   };
 
@@ -221,7 +232,7 @@ export function leagueStory(f: Franchise, s: Schedule, rows: Record<string, [num
     const [first, ...rest] = facts;
     // The rest of the story points the same way, or it would contradict its headline.
     // One line about the last weeks is enough, and one about places: two would tell the same with other numbers.
-    const about = (k: Kind) => (k === 'week' || k === 'pace' ? 'weeks' : k === 'climb' || k === 'playoffs' ? 'places' : k);
+    const about = (k: Kind) => (k === 'week' || k === 'pace' || k === 'streak' || k === 'series' ? 'weeks' : k === 'climb' || k === 'playoffs' ? 'places' : k);
     const also: Fact[] = [];
     for (const x of rest) if (x.up === first.up && x.kind !== 'leader' && ![first, ...also].some((y) => about(y.kind) === about(x.kind))) also.push(x);
     const lines = [first, ...also].slice(0, 1 + extra).map((x) => x.text);
@@ -310,7 +321,7 @@ export function leagueStory(f: Franchise, s: Schedule, rows: Record<string, [num
 
   /** Your next game goes with your story when it is special. */
   const withNext = (story?: Story): Story | undefined => {
-    const next = story && nextSpecial(f, s, rows);
+    const next = story && !known && nextSpecial(f, s, rows);
     if (!next) return story;
     const [on, them] = [shortDate(next.game.date), nickname(next.rival)];
     return { ...story, text: `${story.text} ${tx(`El ${on} tienen un partido especial contra los ${them}.`, `On ${on} they play a special game against the ${them}.`)} ${next.special.text}` };
