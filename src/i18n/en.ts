@@ -457,6 +457,8 @@ export const EN: Record<string, string> = {
   'Subir el logo': 'Upload the logo',
   '{n}.º Americana': '#{n} American',
   '{n}.º Nacional': '#{n} National',
+  '{n}.º Amer.': '#{n} AL',
+  '{n}.º Nac.': '#{n} NL',
   'La app no incluye logos. Si tienes los tuyos, sube un .zip con una imagen por equipo y se verán en lugar de las siglas. Se guardan solo en este dispositivo y nunca se suben a ningún servidor.': 'The app ships no logos. If you have your own, upload a .zip with one image per team and they will replace the abbreviations. They are saved on this device only and never uploaded to any server.',
   'Este navegador no pudo guardar las imágenes.': 'This browser could not save the images.',
   'Importando…': 'Importing…',
